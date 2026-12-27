@@ -54,8 +54,10 @@ describe('/api/auth with MySQL', () => {
     return token === undefined ? post : post.set('Cookie', `refresh=${token}`);
   };
 
-  const logout = (token?: string) => {
-    const post = request(app.getHttpServer()).post('/api/auth/logout');
+  const logout = (accessToken: string, token?: string) => {
+    const post = request(app.getHttpServer())
+      .post('/api/auth/logout')
+      .set('Authorization', `Bearer ${accessToken}`);
     return token === undefined ? post : post.set('Cookie', `refresh=${token}`);
   };
 
@@ -517,23 +519,23 @@ describe('/api/auth with MySQL', () => {
 
   describe('logout', () => {
     it('ends this session only and clears the cookie', async () => {
-      const { email, password } = await newAccount();
+      const { email, password, accessToken } = await newAccount();
       const first = refreshToken(await login({ email, password }).expect(200));
       const second = refreshToken(await login({ email, password }).expect(200));
 
-      await logout(first).expect(204).expect(clearsCookie);
+      await logout(accessToken, first).expect(204).expect(clearsCookie);
 
       await refresh(first).expect(401);
       await refresh(second).expect(200);
     });
 
     it('ends the session when its token was already replaced', async () => {
-      const { id: userId, email, password } = await newAccount();
+      const { id: userId, email, password, accessToken } = await newAccount();
       const old = refreshToken(await login({ email, password }).expect(200));
       const next = refreshToken(await refresh(old).expect(200));
       const start = logs.length;
 
-      await logout(old).expect(204).expect(clearsCookie);
+      await logout(accessToken, old).expect(204).expect(clearsCookie);
 
       await refresh(next).expect(401);
       const events = logs
@@ -548,7 +550,21 @@ describe('/api/auth with MySQL', () => {
       ['no cookie', undefined],
       ['an unknown token', 'A'.repeat(43)],
     ])('succeeds with %s', async (_case, token) => {
-      await logout(token).expect(204).expect(clearsCookie);
+      const { accessToken } = await newAccount();
+      await logout(accessToken, token).expect(204).expect(clearsCookie);
+    });
+
+    it('needs an access token, not just the cookie', async () => {
+      const { email, password } = await newAccount();
+      const token = refreshToken(await login({ email, password }).expect(200));
+
+      await request(app.getHttpServer())
+        .post('/api/auth/logout')
+        .set('Cookie', `refresh=${token}`)
+        .expect(401, { statusCode: 401, message: 'Login required' })
+        .expect(hasNoCookie);
+
+      await refresh(token).expect(200);
     });
   });
 
@@ -781,6 +797,7 @@ describe('/api/auth with MySQL', () => {
         ]);
         const loggedOut = await request(production.app.getHttpServer())
           .post('/api/auth/logout')
+          .set('Authorization', `Bearer ${accessTokenOf(response)}`)
           .set('Cookie', cookieParts(response)[0]!)
           .expect(204);
         expect(cookieParts(loggedOut)).toEqual([

@@ -80,8 +80,8 @@ export class AuthController {
   }
 
   @Post('logout')
-  @Public()
   @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiBearerAuth()
   @ApiNoContentResponse()
   async logout(
     @Req() request: Request,

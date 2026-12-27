@@ -59,7 +59,6 @@ describe('login by default', () => {
       'get /api/todos',
       'patch /api/todos/{id}',
       'post /api/auth/login',
-      'post /api/auth/logout',
       'post /api/auth/register',
       'post /api/todos',
     ]);
