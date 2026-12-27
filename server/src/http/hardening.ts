@@ -23,6 +23,19 @@ export function securityHeaders(): RequestHandler {
   });
 }
 
+// The docs page is a web page with its own scripts and inline styles.
+export function docsSecurityHeaders(): RequestHandler {
+  return helmet.contentSecurityPolicy({
+    useDefaults: false,
+    directives: {
+      defaultSrc: ["'self'"],
+      imgSrc: ["'self'", 'data:'],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      frameAncestors: ["'none'"],
+    },
+  });
+}
+
 // Per client IP, for all paths together. It counts in memory, which is enough
 // because the API runs as one process.
 export function globalRateLimit(limit = 300): RequestHandler {

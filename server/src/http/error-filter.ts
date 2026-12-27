@@ -4,14 +4,19 @@ import {
   type ExceptionFilter,
   HttpException,
 } from '@nestjs/common';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { Response } from 'express';
 import type { Logger } from 'pino';
 
 // The body of every error response.
-export interface ErrorBody {
-  statusCode: number;
-  message: string;
-  // One entry per invalid field.
+export class ErrorBody {
+  @ApiProperty({ type: 'integer' })
+  statusCode!: number;
+
+  @ApiProperty()
+  message!: string;
+
+  @ApiPropertyOptional({ description: 'What is wrong with each field' })
   details?: string[];
 }
 

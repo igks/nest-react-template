@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-vm-modules --disable-warning=ExperimentalWarning ../node_modules/jest/bin/jest.js",
     "build": "nest build",
+    "openapi": "nest build && node scripts/write-openapi.js dist/openapi.json",
     "db:migrate": "nest build && NODE_ENV=${NODE_ENV:-development} typeorm migration:run -d dist/database/data-source.js",
     "db:revert": "nest build && NODE_ENV=${NODE_ENV:-development} typeorm migration:revert -d dist/database/data-source.js",
     "test:e2e": "node --experimental-vm-modules --disable-warning=ExperimentalWarning ../node_modules/jest/bin/jest.js --config jest.e2e.config.js"
@@ -16,6 +17,7 @@
     "@nestjs/common": "^12.7.6",
     "@nestjs/core": "^12.7.6",
     "@nestjs/platform-express": "^12.7.6",
+    "@nestjs/swagger": "^12.2.0",
     "@nestjs/typeorm": "^12.0.4",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",

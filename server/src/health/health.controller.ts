@@ -1,8 +1,20 @@
 import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
+import {
+  ApiDefaultResponse,
+  ApiOkResponse,
+  ApiProperty,
+} from '@nestjs/swagger';
 import { DataSource } from 'typeorm';
+import { ErrorBody } from '../http/error-filter.js';
 
 const databaseTimeoutMs = 2_000;
 
+class HealthStatus {
+  @ApiProperty({ enum: ['ok'] })
+  status!: 'ok';
+}
+
+@ApiDefaultResponse({ type: ErrorBody })
 @Controller('health')
 export class HealthController {
   constructor(private readonly dataSource: DataSource) {}
@@ -10,12 +22,14 @@ export class HealthController {
   // The process is up. Says nothing about MySQL, so an outage there does not
   // make a process manager restart a healthy API.
   @Get('live')
-  live(): { status: 'ok' } {
+  @ApiOkResponse({ type: HealthStatus })
+  live(): HealthStatus {
     return { status: 'ok' };
   }
 
   @Get('ready')
-  async ready(): Promise<{ status: 'ok' }> {
+  @ApiOkResponse({ type: HealthStatus })
+  async ready(): Promise<HealthStatus> {
     try {
       await withTimeout(this.dataSource.query('SELECT 1'));
     } catch (cause) {

@@ -12,7 +12,7 @@ const app = await NestFactory.create<NestExpressApplication>(AppModule, {
   logger: new NestLogger(logger),
   bodyParser: false,
 });
-configureApp(app, logger);
+const { nodeEnv, host, port } = app.get(AppConfig);
+configureApp(app, logger, nodeEnv);
 app.enableShutdownHooks();
-const { host, port } = app.get(AppConfig);
 await app.listen(port, host);

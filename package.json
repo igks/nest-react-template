@@ -18,6 +18,8 @@
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm run test --workspaces",
     "build": "npm run build --workspaces",
+    "api:types": "npm run openapi --workspace server && openapi-typescript server/dist/openapi.json --output client/src/lib/api-schema.ts",
+    "api:check": "npm run api:types -- --check",
     "db:migrate": "npm run db:migrate --workspace server",
     "db:revert": "npm run db:revert --workspace server",
     "test:e2e": "npm run test:e2e --workspace server"
@@ -29,6 +31,7 @@
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.1",
+    "openapi-typescript": "^7.13.0",
     "prettier": "^3.10.3",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.77.0"
@@ -37,6 +40,9 @@
     "glob": "^14.0.9",
     "test-exclude": {
       "minimatch": "^11.0.28"
+    },
+    "openapi-typescript": {
+      "typescript": "$typescript"
     }
   }
 }

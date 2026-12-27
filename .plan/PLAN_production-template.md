@@ -29,7 +29,7 @@ npm run test
 npm run build
 ```
 
-From Phase 2 also: `npm run test:e2e`, against the separate test database (D-8).
+From Phase 2 also: `npm run test:e2e`, against the separate test database (D-8), and `npm run api:check`. The last one rebuilds `server/dist`, so do not run it at the same time as `npm run build`.
 
 ### 0.4 Self-review checklist
 - [ ] New behaviour has tests, including the refused and failing cases.
@@ -121,7 +121,7 @@ What follows from this:
   - Do: Helmet, a small JSON body limit, request and header timeouts, rejection of unknown body fields, and a global rate limit. Trust proxy headers from loopback only, so clients cannot fake their IP. Keep CORS off.
 - [x] **P2-5: Health, shutdown and paging**
   - Do: `/api/health/live` (process up) and `/api/health/ready` (MySQL answers, 503 if not). Finish open requests on shutdown. Page `GET /api/todos` by cursor with a maximum size.
-- [ ] **P2-6: API documentation**
+- [x] **P2-6: API documentation**
   - Do: generate OpenAPI and the client's types from it; serve the docs page only outside production. CI fails if the generated types are out of date.
 - [ ] **P2-7: Separate e2e database**
   - Do: point `test:e2e` to `.env.test` and refuse to run unless the database name ends in `_test`. Run it in CI on Node 22 with MySQL 8.0 and on Node 26 with MySQL 8.4, so the recommended upgrade stays tested.
@@ -245,6 +245,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | Shared rate-limit store | Needed only with more than one API process |
 | Error tracking service | Optional per project |
 | Remove the `overrides` for `glob` and `minimatch` in `package.json` | They replace vulnerable versions used by Jest; drop them once Jest itself depends on patched ones |
+| Remove the `overrides` for `openapi-typescript` in `package.json` | Version 7.13 lists only TypeScript 5 as supported, but works with 6 |
 
 ## 9. Progress log
 
@@ -267,6 +268,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-27 | 2 | P2-3 | JSON logs with pino. The request line holds only method, path, IP, status and duration; the query string, headers and body are never logged, and secret-looking fields in other logged objects are removed. Each request gets a server-made ID, returned as `X-Request-Id`. Errors are `{ statusCode, message, details? }`, also for unknown paths and malformed JSON. |
 | 2026-12-27 | 2 | P2-4 | Helmet with a CSP that allows nothing, JSON bodies up to 16 KB and no other body type, 10 s for headers and 30 s for a whole request, unknown fields refused, 300 requests per minute per client IP (IPv6 per /64). `X-Forwarded-For` counts only from loopback. CORS is off. Node checks timeouts every 30 s, so a slow client can last up to 30 s longer; Nginx is stricter. |
 | 2026-12-27 | 2 | P2-5 | `/api/health/live` and `/api/health/ready` replace `/api/health`; the MySQL check gives up after 2 s. Tests cover a stopped database (through a proxy, so the real one keeps running) and a request that finishes during shutdown. `GET /api/todos` returns `{ items, nextCursor }`, 50 by default and 100 at most, with a new index; the page has a "Load more" button. |
+| 2026-12-27 | 2 | P2-6 | `npm run api:types` writes `client/src/lib/api-schema.ts` from the server's OpenAPI document; `api:check` fails in CI when it is out of date (checked with a deliberate edit). Docs page at `/api/docs`, absent in production. An `overrides` entry lets `openapi-typescript` 7 use TypeScript 6, which it does not list yet. |
 
 ## 10. Nginx example (P4-1)
 
