@@ -62,6 +62,18 @@ npm run dev
 
 This one command starts both the API (port 3010) and the page (port 5000). Open <http://127.0.0.1:5000>; the page reaches the API through `/api`. Both listen on this machine only. Press Ctrl+C to stop both.
 
+## Accounts
+
+Anyone can create an account unless `REGISTRATION_ENABLED` is `false`. A session ends after 7 days without use, and after 30 days in any case. Changing the password ends all other sessions.
+
+There is no "forgot password" email. To set a new password for someone, run this on the server after `npm run build`:
+
+```bash
+npm run user:set-password
+```
+
+It asks for the email and the new password, and logs the account out everywhere. It takes no arguments, so a password never ends up in the shell history or the process list.
+
 ## Checks
 
 ```bash

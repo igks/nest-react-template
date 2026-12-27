@@ -151,7 +151,7 @@ What follows from this:
   - Do: send logout to the other tabs with `BroadcastChannel`, so they drop their token and show the login page.
   - Do: ESLint blocks `dangerouslySetInnerHTML`, `innerHTML`, `eval` and use of `localStorage` or `sessionStorage`. Links built from user input allow only `http:`, `https:` and `mailto:`, so `javascript:` URLs are refused.
   - Verify: tests cover staying logged in after a reload, two tabs refreshing at once, logout in one tab logging out the other, a refused `javascript:` URL, and no token in browser storage.
-- [ ] **P3-8: Account recovery command**
+- [x] **P3-8: Account recovery command**
   - Do: `npm run user:set-password`, run on the server, prompts for a new password and revokes all sessions. It never takes the password as an argument.
 
 **Exit:** e2e covers token rotation, reuse, expiry, logout, a wrong `Origin`, a forged or `alg: none` JWT, login limits, and user A trying to list, change and delete user B's todo.
@@ -279,6 +279,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-27 | 3 | P3-5 | Every `/api/auth` request except `GET` needs `Origin` equal to `APP_ORIGIN` and the header `X-CSRF: 1`; new endpoints there are covered by default. Everything else takes only the `Authorization` header. Tests: 38 e2e. |
 | 2026-12-27 | 3 | P3-6 | Every route needs an access token unless it is marked `@Public(true)`; a test compares all documented endpoints with the list of public ones. `todos.user_id` has a foreign key, every query uses it, and another user's todo gives 404. The migration stops instead of deleting anything when it finds todos without an owner. Migrations also checked by undoing and repeating them. Tests: 2 unit, 4 e2e. |
 | 2026-12-27 | 3 | P3-7 | Login, register and change-password pages, protected routes, and the access token in a module variable only. A browser lock keeps refreshes, logins and logouts of all tabs in sequence, and `BroadcastChannel` tells the other tabs about a logout or login. Todos have no links, so `SafeLink` is there for features that do; lint refuses other computed links, HTML from text, `eval` and browser storage (checked with deliberate violations). Token responses are sent with `no-store`. Also checked in Firefox: reloads, four tabs refreshing at once, logout and login across tabs. Tests: 26 client. |
+| 2026-12-27 | 3 | P3-8 | `npm run user:set-password` asks for the email and twice for the new password without showing it, applies the rules for new passwords and ends all sessions of that user. It refuses arguments and piped input. Also run in a real terminal, including Ctrl+C. Tests: 2 unit, 5 e2e. |
 
 ## 10. Nginx example (P4-1)
 
