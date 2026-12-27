@@ -24,6 +24,7 @@ const production = {
   PORT: '3010',
   APP_ORIGIN: 'https://app.example',
   DB_SOCKET: '/run/some.sock',
+  REGISTRATION_ENABLED: 'false',
 };
 
 function read(env: NodeJS.ProcessEnv): AppConfig {
@@ -49,6 +50,7 @@ describe('configuration', () => {
       host: '127.0.0.1',
       port: 3010,
       appOrigin: 'http://127.0.0.1:5000',
+      registrationEnabled: true,
       database: {
         username: 'someone',
         password: 'not-a-real-password',
@@ -64,6 +66,7 @@ describe('configuration', () => {
       host: '::1',
       port: 8080,
       appOrigin: 'https://app.example',
+      registrationEnabled: false,
       database: { connection: { socketPath: '/run/some.sock' } },
     });
   });
@@ -74,6 +77,7 @@ describe('configuration', () => {
       'HOST',
       'PORT',
       'APP_ORIGIN',
+      'REGISTRATION_ENABLED',
       'DB_HOST',
       'DB_PORT',
       'DB_USER',
@@ -108,10 +112,20 @@ describe('configuration', () => {
     ['APP_ORIGIN', 'app.example'],
     ['APP_ORIGIN', 'https://app.example/'],
     ['APP_ORIGIN', 'ftp://app.example'],
+    ['REGISTRATION_ENABLED', 'yes'],
+    ['REGISTRATION_ENABLED', 'TRUE'],
   ])('refuses %s=%s without showing the value', (name, value) => {
     const message = errorFor({ ...development, [name]: value });
     expect(message).toContain(name);
     expect(message).not.toContain(value);
+  });
+
+  it.each([
+    ['true', true],
+    ['false', false],
+  ])('reads REGISTRATION_ENABLED=%s', (value, registrationEnabled) => {
+    const env = { ...development, REGISTRATION_ENABLED: value };
+    expect(read(env)).toMatchObject({ registrationEnabled });
   });
 
   it('requires https for APP_ORIGIN in production', () => {
