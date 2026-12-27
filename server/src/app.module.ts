@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AuthModule } from './auth/auth.module.js';
 import { AppConfig } from './config/app-config.js';
 import { ConfigModule } from './config/config.module.js';
 import { databaseOptions } from './database/database-options.js';
@@ -13,6 +14,7 @@ import { TodosModule } from './todos/todos.module.js';
       inject: [AppConfig],
       useFactory: (config: AppConfig) => databaseOptions(config.database),
     }),
+    AuthModule,
     TodosModule,
   ],
   controllers: [HealthController],

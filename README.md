@@ -29,7 +29,7 @@ Todos are stored in one MySQL table, so they are still there after a restart.
 
    Fill in the values. `.env.example` explains each one. The API checks them at startup and stops with the names, never the values, of the ones that are missing or invalid.
 
-3. Install the packages and create the table:
+3. Install the packages and create the tables:
 
    ```bash
    npm ci
@@ -79,7 +79,7 @@ To test the API against MySQL, create `.env.test` in the same way as `.env`. Its
 npm run test:e2e
 ```
 
-It applies any pending migration and deletes only the todos it creates.
+It applies any pending migration and deletes only the todos and accounts it creates.
 
 ## API
 
@@ -96,5 +96,7 @@ The client's types in `client/src/lib/api-schema.ts` are generated from the serv
 Every response has an `X-Request-Id` header; the log lines of that request carry the same ID.
 
 ## Database changes
+
+The server finds entities and migrations by file name: `*.entity.ts` anywhere in `server/src/`, and every file in `server/src/database/migrations/`. An entity that extends `AuditableEntity` gets `id`, `created_at`, `created_by`, `updated_at` and `updated_by`; its migration must create those columns.
 
 `npm run db:migrate` applies pending migrations; run it again after pulling changes. `npm run db:revert` undoes the latest one. Undoing the first migration drops the `todos` table and every todo in it.
