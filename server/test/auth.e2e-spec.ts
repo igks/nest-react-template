@@ -116,6 +116,8 @@ describe('/api/auth with MySQL', () => {
     it.each([
       ['a password of 11 characters', { password: 'kvmwqzrtbnx' }],
       ['a password of 129 characters', { password: 'k'.repeat(129) }],
+      ['a common password', { password: '123456789012' }],
+      ['a common password in capitals', { password: 'QWERTY123456' }],
       ['no password', { password: undefined }],
       ['a password that is not text', { password: 123456789012 }],
       ['no email', { email: undefined }],

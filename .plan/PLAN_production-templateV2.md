@@ -173,7 +173,7 @@ Closed PR #3 (branch `phase/production-template/3-login`) holds an earlier versi
   - Files: about 16; `server/src/users/` and `server/src/auth/` (new: entity, user store, password hashing, module, controller, service, DTO, specs), a migration, `database-options.ts`, `app.module.ts`, `server/test/auth.e2e-spec.ts`, `server/package.json`, `client/src/lib/api-schema.ts`
   - Test: run `npm run db:migrate`, then `POST /api/auth/register` with an email and a password of 12 characters; expect 201. Repeat it with the email in capitals and expect a refusal. Try 11 characters and expect 400. In MySQL the password column starts with `$argon2id$`.
   - Verify: e2e covers a new account, the same email in other letter case, and passwords of 11, 12, 128 and 129 characters; a unit test checks the Argon2id parameters.
-- [ ] **P3-1b — Refuse common passwords and closed registration**
+- [x] **P3-1b — Refuse common passwords and closed registration**
   - Do: passwords are refused if on a common-password list.
   - Do: `REGISTRATION_ENABLED` turns public sign-up off (D-10).
   - Files: about 10; `server/src/auth/` (password list, password check, service, specs), `server/src/config/app-config.ts`, `config.spec.ts`, `.env.example`, `README.md`, `server/test/auth.e2e-spec.ts`
@@ -449,6 +449,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-27 | 3 | P3-0 | The tables of closed PR #3 were empty and are dropped; `db:migrate` recreated `todos`, and the 16 e2e tests pass through the socket. `DB_SOCKET` and `ACCESS_TOKEN_KEY` are set in both env files. After the owner restarted MySQL, `db:migrate` connects with nothing to run and the whole gate passes. Private vulnerability reporting is on (D-15). |
 | 2026-12-27 | 3 | P3-1a | `POST /api/auth/register` creates an account and answers 201 without a body; an email in use gives 409. New `users` table with a case-insensitive unique email (stored trimmed and in lower case; accents count). Passwords of 12 to 128 characters are hashed with Argon2id (19 MiB, 2 iterations, parallelism 1) by `@node-rs/argon2`. Tests added: 3 unit, 17 e2e. Totals: 113 unit (93 server, 20 client), 33 e2e. |
 | 2026-12-27 | 3 | P3-1a | Owner's review comments on PR #5: entities and migrations are found by file name, and `users` and `todos` extend a new `AuditableEntity` (`id`, `created_at`, `created_by`, `updated_at`, `updated_by`) through a new migration. `created_by` and `updated_by` stay empty until requests have a logged-in user (P3-3). The todo API is unchanged. Argon2id stays, as the task asks. Tests added: 2 e2e. Totals: 113 unit, 35 e2e. |
+| 2026-12-27 | 3 | P3-1b | Registration refuses the 9,998 passwords in `server/src/auth/common-passwords.txt` (from SecLists, 12 or more characters, any letter case) with 400. `REGISTRATION_ENABLED=false` turns sign-up off with 403; the setting is `true` or `false`, required in production and `true` by default elsewhere. Tests added: 11 unit, 3 e2e. Totals: 124 unit (104 server, 20 client), 38 e2e. |
 
 ## 14. Nginx example (P4-1)
 

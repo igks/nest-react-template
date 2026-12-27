@@ -12,6 +12,7 @@ export class AppConfig {
   port!: number;
   // The origin of the SPA, exactly as a browser sends it in "Origin".
   appOrigin!: string;
+  registrationEnabled!: boolean;
   database!: DatabaseConfig;
 }
 
@@ -45,6 +46,10 @@ export function readAppConfig(reader: EnvReader): AppConfig {
     host,
     port,
     appOrigin,
+    registrationEnabled: reader.boolean(
+      'REGISTRATION_ENABLED',
+      reader.production ? undefined : 'true',
+    ),
     database: readDatabaseConfig(reader),
   };
 }

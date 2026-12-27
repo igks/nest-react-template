@@ -31,6 +31,14 @@ export class EnvReader {
     return Number(value);
   }
 
+  boolean(name: string, fallback?: string): boolean {
+    const value = this.optional(name) ?? fallback ?? this.required(name);
+    if (value && value !== 'true' && value !== 'false') {
+      this.fail(name, 'must be true or false');
+    }
+    return value === 'true';
+  }
+
   fail(name: string, rule: string): void {
     this.problems.push(`${name} ${rule}`);
   }
