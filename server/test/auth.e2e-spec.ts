@@ -53,6 +53,14 @@ describe('/api/auth with MySQL', () => {
     return token === undefined ? post : post.set('Cookie', `refresh=${token}`);
   };
 
+  const logout = (token?: string) => {
+    const post = request(app.getHttpServer()).post('/api/auth/logout');
+    return token === undefined ? post : post.set('Cookie', `refresh=${token}`);
+  };
+
+  const logoutAll = () =>
+    request(app.getHttpServer()).post('/api/auth/logout-all');
+
   const me = (accessToken?: string) => {
     const get = request(app.getHttpServer()).get('/api/auth/me');
     return accessToken === undefined
@@ -494,6 +502,77 @@ describe('/api/auth with MySQL', () => {
     });
   });
 
+  describe('logout', () => {
+    it('ends this session only and clears the cookie', async () => {
+      const { email, password } = await newAccount();
+      const first = refreshToken(await login({ email, password }).expect(200));
+      const second = refreshToken(await login({ email, password }).expect(200));
+
+      await logout(first).expect(204).expect(clearsCookie);
+
+      await refresh(first).expect(401);
+      await refresh(second).expect(200);
+    });
+
+    it('ends the session when its token was already replaced', async () => {
+      const { id: userId, email, password } = await newAccount();
+      const old = refreshToken(await login({ email, password }).expect(200));
+      const next = refreshToken(await refresh(old).expect(200));
+      const start = logs.length;
+
+      await logout(old).expect(204).expect(clearsCookie);
+
+      await refresh(next).expect(401);
+      const events = logs
+        .slice(start)
+        .filter(({ context }) => context === 'Security');
+      expect(events).toMatchObject([
+        { level: 'warn', data: { event: 'refresh token reused', userId } },
+      ]);
+    });
+
+    it.each([
+      ['no cookie', undefined],
+      ['an unknown token', 'A'.repeat(43)],
+    ])('succeeds with %s', async (_case, token) => {
+      await logout(token).expect(204).expect(clearsCookie);
+    });
+  });
+
+  describe('logout-all', () => {
+    it("ends all sessions of the user, but not another user's", async () => {
+      const { id: userId, email, password, accessToken } = await newAccount();
+      const other = await newAccount();
+      const otherToken = refreshToken(
+        await login({ email: other.email, password: other.password }),
+      );
+      const first = refreshToken(await login({ email, password }).expect(200));
+      const second = refreshToken(await login({ email, password }).expect(200));
+
+      await logoutAll()
+        .set('Authorization', `Bearer ${accessToken}`)
+        .expect(204)
+        .expect(clearsCookie);
+
+      expect(await sessions.countBy({ userId })).toBe(0);
+      await refresh(first).expect(401);
+      await refresh(second).expect(401);
+      await refresh(otherToken).expect(200);
+    });
+
+    it('needs an access token, not just the cookie', async () => {
+      const { email, password } = await newAccount();
+      const token = refreshToken(await login({ email, password }).expect(200));
+
+      await logoutAll()
+        .set('Cookie', `refresh=${token}`)
+        .expect(401, { statusCode: 401, message: 'Login required' })
+        .expect(hasNoCookie);
+
+      await refresh(token).expect(200);
+    });
+  });
+
   describe('session cookie', () => {
     it('has its own name and no Secure on a local http page', async () => {
       const { email, password } = await newAccount();
@@ -531,6 +610,18 @@ describe('/api/auth with MySQL', () => {
           'Secure',
           'SameSite=Strict',
         ]);
+        const loggedOut = await request(production.app.getHttpServer())
+          .post('/api/auth/logout')
+          .set('Cookie', cookieParts(response)[0]!)
+          .expect(204);
+        expect(cookieParts(loggedOut)).toEqual([
+          '__Secure-refresh=',
+          'Path=/api/auth',
+          'Expires=Thu, 01 Jan 1970 00:00:00 GMT',
+          'HttpOnly',
+          'Secure',
+          'SameSite=Strict',
+        ]);
       } finally {
         await production.app.close();
       }
@@ -558,6 +649,16 @@ function accessTokenOf(response: request.Response): string {
   expect(response.body).toEqual({ accessToken: expect.any(String) });
   expect(response.get('Cache-Control')).toBe('no-store');
   return response.body.accessToken;
+}
+
+function clearsCookie(response: request.Response): void {
+  expect(cookieParts(response)).toEqual([
+    'refresh=',
+    'Path=/api/auth',
+    'Expires=Thu, 01 Jan 1970 00:00:00 GMT',
+    'HttpOnly',
+    'SameSite=Strict',
+  ]);
 }
 
 function hasNoCookie(response: request.Response): void {

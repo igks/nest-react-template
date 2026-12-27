@@ -13,10 +13,11 @@ export interface Session {
   expiresAt: Date;
 }
 
-export type Rotation =
-  | { status: 'rotated'; session: Session }
-  | { status: 'reused'; userId: number }
-  | { status: 'invalid' };
+type Refusal = { status: 'reused'; userId: number } | { status: 'invalid' };
+
+export type Rotation = { status: 'rotated'; session: Session } | Refusal;
+
+export type Ending = { status: 'ended' } | Refusal;
 
 @Injectable()
 export class SessionsService {
@@ -69,6 +70,16 @@ export class SessionsService {
     return replaced ? { status: 'rotated', session } : this.endReused(current);
   }
 
+  async end(token: string): Promise<Ending> {
+    const tokenHash = hashToken(token);
+    const { affected } = await this.sessions.delete({ tokenHash });
+    return affected ? { status: 'ended' } : this.endIfReplaced(tokenHash);
+  }
+
+  async endAll(userId: number): Promise<void> {
+    await this.sessions.delete({ userId });
+  }
+
   async removeExpired(): Promise<void> {
     await this.sessions.delete({ expiresAt: LessThanOrEqual(new Date()) });
   }
@@ -90,14 +101,14 @@ export class SessionsService {
     });
   }
 
-  private async endIfReplaced(tokenHash: Buffer): Promise<Rotation> {
+  private async endIfReplaced(tokenHash: Buffer): Promise<Refusal> {
     const replaced = await this.replacedTokens.findOneBy({ tokenHash });
     const session =
       replaced && (await this.sessions.findOneBy({ id: replaced.sessionId }));
     return session ? this.endReused(session) : { status: 'invalid' };
   }
 
-  private async endReused({ id, userId }: SessionEntity): Promise<Rotation> {
+  private async endReused({ id, userId }: SessionEntity): Promise<Refusal> {
     const { affected } = await this.sessions.delete({ id });
     return affected ? { status: 'reused', userId } : { status: 'invalid' };
   }
