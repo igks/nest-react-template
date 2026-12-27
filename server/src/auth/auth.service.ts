@@ -5,6 +5,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { AppConfig } from '../config/app-config.js';
+import { UnitOfWork } from '../database/unit-of-work.js';
 import { type Session, SessionsService } from '../sessions/sessions.service.js';
 import { UsersService } from '../users/users.service.js';
 import { hashPassword, verifyPassword } from './password-hasher.js';
@@ -17,14 +18,21 @@ export class AuthService {
     private readonly config: AppConfig,
     private readonly users: UsersService,
     private readonly sessions: SessionsService,
+    private readonly unitOfWork: UnitOfWork,
   ) {}
 
   async register(email: string, password: string): Promise<Session> {
     if (!this.config.registrationEnabled) {
       throw new ForbiddenException('Registration is closed');
     }
-    const userId = await this.users.create(email, await hashPassword(password));
-    return this.startSession(userId);
+    const passwordHash = await hashPassword(password);
+    const { userId, session } = await this.unitOfWork.run(async () => {
+      const userId = await this.users.create(email, passwordHash);
+      const session = await this.sessions.start(userId);
+      return { userId, session };
+    });
+    this.logLogin(userId);
+    return session;
   }
 
   async login(email: string, password: string): Promise<Session> {
@@ -34,12 +42,12 @@ export class AuthService {
       this.securityLog.warn({ event: 'login failed', userId: user?.id });
       throw new UnauthorizedException('Wrong email or password');
     }
-    return this.startSession(user.id);
+    const session = await this.sessions.start(user.id);
+    this.logLogin(user.id);
+    return session;
   }
 
-  private async startSession(userId: number): Promise<Session> {
-    const session = await this.sessions.start(userId);
+  private logLogin(userId: number): void {
     this.securityLog.log({ event: 'login', userId });
-    return session;
   }
 }

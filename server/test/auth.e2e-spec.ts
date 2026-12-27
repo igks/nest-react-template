@@ -179,9 +179,9 @@ describe('/api/auth with MySQL', () => {
 
     it('gives each login its own session', async () => {
       const { id: userId, email, password } = await newAccount();
-      const first = refreshToken(await login({ email, password }).expect(200));
-      const second = refreshToken(await login({ email, password }).expect(200));
-      expect(first).not.toBe(second);
+      const first = await login({ email, password }).expect(200);
+      const second = await login({ email, password }).expect(200);
+      expect(refreshToken(first)).not.toBe(refreshToken(second));
       expect(await sessions.countBy({ userId })).toBe(3);
     });
 

@@ -15,7 +15,9 @@ describe('password hashing', () => {
 
   it('salts each hash', async () => {
     const password = 'correct horse battery';
-    expect(await hashPassword(password)).not.toBe(await hashPassword(password));
+    const first = await hashPassword(password);
+    const second = await hashPassword(password);
+    expect(first).not.toBe(second);
   });
 
   it('keeps every character of the password', async () => {

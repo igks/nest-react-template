@@ -32,7 +32,8 @@ export class MysqlTodoStore extends TodoStore {
 
   async create(title: string): Promise<Todo> {
     const { id } = await this.todos.save({ title });
-    return toTodo(await this.todos.findOneByOrFail({ id }));
+    const todo = await this.todos.findOneByOrFail({ id });
+    return toTodo(todo);
   }
 
   async setDone(id: number, done: boolean): Promise<Todo | null> {

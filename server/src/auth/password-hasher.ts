@@ -18,6 +18,7 @@ export async function verifyPassword(
   passwordHash: string | undefined,
   password: string,
 ): Promise<boolean> {
-  const matches = await verify(passwordHash ?? (await unusedHash), password);
+  const comparedHash = passwordHash ?? (await unusedHash);
+  const matches = await verify(comparedHash, password);
   return matches && passwordHash !== undefined;
 }
