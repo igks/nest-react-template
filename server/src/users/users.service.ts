@@ -39,6 +39,10 @@ export class UsersService {
       throw error;
     }
   }
+
+  async changePassword(id: number, passwordHash: string): Promise<void> {
+    await this.users.update({ id }, { passwordHash, updatedBy: id });
+  }
 }
 
 function isDuplicate(error: unknown): boolean {

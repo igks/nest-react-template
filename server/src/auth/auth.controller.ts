@@ -22,6 +22,7 @@ import { ErrorBody } from '../http/error-filter.js';
 import type { Session } from '../sessions/sessions.service.js';
 import { AccessTokens } from './access-tokens.js';
 import { AuthService } from './auth.service.js';
+import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { AccessTokenBody, Account } from './dto/responses.js';
@@ -96,6 +97,20 @@ export class AuthController {
   ): Promise<void> {
     await this.auth.logoutAll(userId);
     this.cookie.clear(response);
+  }
+
+  @Post('change-password')
+  @UseGuards(LoginGuard)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiBearerAuth()
+  @ApiNoContentResponse()
+  async changePassword(
+    @CurrentUserId() userId: number,
+    @Body() { currentPassword, newPassword }: ChangePasswordDto,
+    @Req() request: Request,
+  ): Promise<void> {
+    const token = this.cookie.read(request) ?? '';
+    await this.auth.changePassword(userId, token, currentPassword, newPassword);
   }
 
   @Get('me')

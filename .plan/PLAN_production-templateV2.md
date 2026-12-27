@@ -206,7 +206,7 @@ Closed PR #3 (branch `phase/production-template/3-login`) holds an earlier versi
   - Files: about 7; `server/src/auth/` (controller, service, spec), `server/src/sessions/` (service, spec), `server/test/auth.e2e-spec.ts`, `client/src/lib/api-schema.ts`
   - Test: log in twice with two cookie jars. `logout` with the first: its refresh gives 401, the second still works. Log in again and call `logout-all`: refresh gives 401 with both.
   - Verify: e2e covers both endpoints, and that another user's sessions stay valid.
-- [ ] **P3-4b — Change the password**
+- [x] **P3-4b — Change the password**
   - Do: `change-password` under `/api/auth`. Changing the password needs the current one and revokes all other sessions.
   - Do: log the password change as a security event.
   - Files: about 9; `server/src/auth/` (DTO, controller, service, spec), `server/src/users/` (user store), `server/src/sessions/` (service, spec), `server/test/auth.e2e-spec.ts`, `client/src/lib/api-schema.ts`
@@ -458,6 +458,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-27 | 3 | P3-2b | Owner's second review of PR #8: the cleanup is a cron job of the new dependency `@nestjs/schedule` instead of a timer of our own, and runs at the start of every hour. The library logs a failure, skips a run while one is still busy, and waits for it on shutdown. The e2e test runs the registered job. Tests added: 1 unit. Totals: 134 unit, 69 e2e. |
 | 2026-12-27 | 3 | P3-3 | `register`, `login` and `refresh` return `{ accessToken }`, an HS256 JWT valid for 10 minutes, made and checked by the new dependency `jose`. Its only personal reference is the user's ID; `iss` and `aud` are `APP_ORIGIN`. `GET /api/auth/me` needs it and returns `id`, `email` and `createdAt`; every refusal is the same 401. `ACCESS_TOKEN_KEY` is required everywhere, at least 32 bytes in base64; `ACCESS_TOKEN_PREVIOUS_KEY` is optional and only checks tokens. CI makes a random key for e2e. Tests added: 22 unit, 5 e2e. Totals: 156 unit (136 server, 20 client), 74 e2e. |
 | 2026-12-27 | 3 | P3-4a | `POST /api/auth/logout` ends the session of the cookie and always answers 204, also without a valid session; `POST /api/auth/logout-all` needs an access token and ends all sessions of the user. Both clear the cookie. Logging out with a token that was already replaced also ends its session and is logged as `refresh token reused`. Tests added: 6 e2e. Totals: 156 unit (136 server, 20 client), 80 e2e. |
+| 2026-12-27 | 3 | P3-4b | `POST /api/auth/change-password` needs an access token, the current password and a new one that follows the registration rules, and answers 204. It saves the password and ends all other sessions in one transaction. The session of the cookie stays; without a cookie of this user, all sessions end. A wrong current password gives 403. Changes and failures are logged as security events with the user's ID only. `updated_by` is set on the user. Tests added: 13 e2e. Totals: 156 unit (136 server, 20 client), 93 e2e. |
 
 ## 14. Nginx example (P4-1)
 

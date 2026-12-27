@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { LessThanOrEqual, Repository } from 'typeorm';
+import { LessThanOrEqual, Not, Repository } from 'typeorm';
 import { UnitOfWork } from '../database/unit-of-work.js';
 import { ReplacedTokenEntity } from './replaced-token.entity.js';
 import { sessionExpiry } from './session-expiry.js';
@@ -78,6 +78,15 @@ export class SessionsService {
 
   async endAll(userId: number): Promise<void> {
     await this.sessions.delete({ userId });
+  }
+
+  async endOthers(userId: number, token: string): Promise<void> {
+    const tokenHash = hashToken(token);
+    const current = await this.sessions.findOneBy({ userId, tokenHash });
+    if (!current) {
+      return this.endAll(userId);
+    }
+    await this.sessions.delete({ userId, id: Not(current.id) });
   }
 
   async removeExpired(): Promise<void> {
