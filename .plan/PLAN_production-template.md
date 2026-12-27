@@ -132,7 +132,7 @@ What follows from this:
 
 - [x] **P3-1: Users and passwords**
   - Do: `users` table with a unique normalised email and `created_at`. Hash with Argon2id, at least OWASP's minimum (19 MiB, 2 iterations, parallelism 1). Passwords are 12 to 128 characters, any character allowed, no composition rules, and refused if on a common-password list.
-- [ ] **P3-2: Sessions and refresh tokens**
+- [x] **P3-2: Sessions and refresh tokens**
   - Do: `sessions` table. The refresh token is 256 random bits; store only its SHA-256 hash. Replace it on every use; reuse of an old one revokes the whole session. 7 days idle, 30 days maximum.
   - Do: cookie `__Secure-refresh` with `HttpOnly; Secure; SameSite=Strict; Path=/api/auth`. Local development may use a different name without `Secure`.
 - [ ] **P3-3: Access tokens**
@@ -273,6 +273,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-27 | 2 | none | All tasks done, PR #2 open, CI green. Docs page and paging also checked in Firefox. Left for the owner: switch `.env` and `.env.test` to `DB_SOCKET`, then restart MySQL and confirm the app and `db:migrate` connect (the P2-2 check on the real server). |
 | 2026-12-27 | 2 | none | Phase 2 approved by owner: PR #2 is merged. |
 | 2026-12-27 | 3 | P3-1 | `users` table with a unique normalised email, Argon2id at 19 MiB, 2 iterations and parallelism 1, and the rules for new passwords. The common-password list is the 10,000 most common ones of 12 or more characters from SecLists (MIT), because shorter ones are refused anyway. Tests: 16 unit, 3 e2e. |
+| 2026-12-27 | 3 | P3-2 | `sessions` table and the refresh cookie. The cookie value is the session ID plus 256 random bits, and only the SHA-256 of those bits is stored, so any replaced token is recognised without keeping old hashes. An expired session is deleted when it is used or at the user's next login. The cookie is `__Secure-refresh` when `APP_ORIGIN` is https, otherwise `refresh` without `Secure`. Tests: 4 unit, 13 e2e. |
 
 ## 10. Nginx example (P4-1)
 
