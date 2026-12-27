@@ -34,7 +34,9 @@ describe('/api/todos', () => {
 
   describe('GET', () => {
     it('returns an empty list at first', async () => {
-      await api().get('/api/todos').expect(200, []);
+      await api()
+        .get('/api/todos')
+        .expect(200, { items: [], nextCursor: null });
     });
 
     it('returns the newest todo first', async () => {
@@ -44,11 +46,42 @@ describe('/api/todos', () => {
 
       const response = await api().get('/api/todos').expect(200);
 
-      expect(response.body.map((todo: { id: number }) => todo.id)).toEqual([
-        third,
-        second,
-        first,
-      ]);
+      expect(
+        response.body.items.map((todo: { id: number }) => todo.id),
+      ).toEqual([third, second, first]);
+    });
+
+    it('gives every todo once, page by page', async () => {
+      const ids: number[] = [];
+      for (const title of ['a', 'b', 'c', 'd']) {
+        ids.unshift(await add(title));
+      }
+
+      const first = await api().get('/api/todos?limit=2').expect(200);
+      // A new todo belongs before the first page and must not shift the second.
+      await add('added in between');
+      const second = await api()
+        .get('/api/todos')
+        .query({ limit: 2, cursor: first.body.nextCursor })
+        .expect(200);
+
+      const pages = [...first.body.items, ...second.body.items];
+      expect(pages.map((todo: { id: number }) => todo.id)).toEqual(ids);
+      expect(second.body.nextCursor).toBeNull();
+    });
+
+    it.each([
+      'limit=0',
+      'limit=101',
+      'limit=1.5',
+      'limit=abc',
+      'cursor=',
+      'cursor=abc',
+      'cursor=a&cursor=b',
+      `cursor=${Buffer.from("1_1' OR 1").toString('base64url')}`,
+      'unknown=1',
+    ])('refuses ?%s', async (query) => {
+      await api().get(`/api/todos?${query}`).expect(400);
     });
   });
 
@@ -95,7 +128,9 @@ describe('/api/todos', () => {
       ['a title that is not text', { title: 42 }],
     ])('rejects %s', async (_case, body) => {
       await api().post('/api/todos').send(body).expect(400);
-      await api().get('/api/todos').expect(200, []);
+      await api()
+        .get('/api/todos')
+        .expect(200, { items: [], nextCursor: null });
     });
   });
 
@@ -109,7 +144,7 @@ describe('/api/todos', () => {
         .expect(200);
       expect(done.body).toMatchObject({ id, title: 'Buy milk', done: true });
       const list = await api().get('/api/todos').expect(200);
-      expect(list.body).toEqual([done.body]);
+      expect(list.body.items).toEqual([done.body]);
 
       const undone = await api()
         .patch(`/api/todos/${id}`)
@@ -141,9 +176,9 @@ describe('/api/todos', () => {
       await api().delete(`/api/todos/${drop}`).expect(204, {});
 
       const response = await api().get('/api/todos').expect(200);
-      expect(response.body.map((todo: { id: number }) => todo.id)).toEqual([
-        keep,
-      ]);
+      expect(
+        response.body.items.map((todo: { id: number }) => todo.id),
+      ).toEqual([keep]);
     });
 
     it.each(['999999', 'abc'])('gives 404 for unknown id %s', async (id) => {

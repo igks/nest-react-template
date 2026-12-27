@@ -10,14 +10,17 @@ export function TodosPage() {
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>(
     'loading',
   );
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     listTodos().then(
-      (loaded) => {
+      (page) => {
         if (active) {
-          setTodos(loaded);
+          setTodos(page.items);
+          setNextCursor(page.nextCursor);
           setStatus('ready');
         }
       },
@@ -45,6 +48,16 @@ export function TodosPage() {
       setError(failure);
       return false;
     }
+  }
+
+  async function handleLoadMore(cursor: string) {
+    setLoadingMore(true);
+    await run(async () => {
+      const page = await listTodos(cursor);
+      setTodos((current) => [...current, ...page.items]);
+      setNextCursor(page.nextCursor);
+    }, 'Could not load more todos.');
+    setLoadingMore(false);
   }
 
   function handleAdd(title: string) {
@@ -80,7 +93,9 @@ export function TodosPage() {
         </p>
       )}
       {status === 'loading' && <p>Loading…</p>}
-      {status === 'ready' && todos.length === 0 && <p>No todos yet.</p>}
+      {status === 'ready' && todos.length === 0 && !nextCursor && (
+        <p>No todos yet.</p>
+      )}
       {todos.length > 0 && (
         <ul className="todo-list">
           {todos.map((todo) => (
@@ -92,6 +107,15 @@ export function TodosPage() {
             />
           ))}
         </ul>
+      )}
+      {nextCursor && (
+        <button
+          type="button"
+          disabled={loadingMore}
+          onClick={() => handleLoadMore(nextCursor)}
+        >
+          Load more
+        </button>
       )}
     </main>
   );

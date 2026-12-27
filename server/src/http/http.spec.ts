@@ -46,6 +46,12 @@ class ProbeController {
     throw new Error('too late');
   }
 
+  @Get('slow')
+  async slow(): Promise<string> {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    return 'finished';
+  }
+
   @Post()
   echo(@Body() body: NameDto): NameDto {
     return body;
@@ -191,6 +197,21 @@ describe('HTTP basics', () => {
         response.headers['x-request-id'],
       );
     });
+  });
+
+  it('finishes an open request on shutdown and takes no new ones', async () => {
+    await app.listen(0, '127.0.0.1');
+    const url = `${await app.getUrl()}/api/probe/slow`;
+    const open = fetch(url);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    const closed = app.close();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await expect(request(url).get('')).rejects.toThrow('ECONNREFUSED');
+
+    const response = await open;
+    expect(await response.text()).toBe('finished');
+    await closed;
   });
 
   describe('hardening', () => {

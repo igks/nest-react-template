@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { TodoStore } from './todo-store.js';
 import { TodoEntity } from './todo.entity.js';
+import type { TodoCursor } from './todo-cursor.js';
 import type { Todo } from './todo.js';
 
 @Injectable()
@@ -14,8 +15,19 @@ export class MysqlTodoStore extends TodoStore {
     super();
   }
 
-  list(): Promise<Todo[]> {
-    return this.todos.find({ order: { createdAt: 'DESC', id: 'DESC' } });
+  list(limit: number, after?: TodoCursor): Promise<Todo[]> {
+    const query = this.todos
+      .createQueryBuilder('todo')
+      .orderBy('todo.createdAt', 'DESC')
+      .addOrderBy('todo.id', 'DESC')
+      .limit(limit);
+    if (after) {
+      // The first condition lets MySQL jump to the right place in the index.
+      query
+        .where('todo.createdAt <= :createdAt', after)
+        .andWhere('(todo.createdAt < :createdAt OR todo.id < :id)', after);
+    }
+    return query.getMany();
   }
 
   async create(title: string): Promise<Todo> {

@@ -7,8 +7,14 @@ export interface Todo {
   createdAt: string;
 }
 
-export async function listTodos(): Promise<Todo[]> {
-  return (await send('/todos')).json();
+export interface TodoPage {
+  items: Todo[];
+  nextCursor: string | null;
+}
+
+export async function listTodos(cursor?: string): Promise<TodoPage> {
+  const query = cursor ? `?${new URLSearchParams({ cursor })}` : '';
+  return (await send(`/todos${query}`)).json();
 }
 
 export async function createTodo(title: string): Promise<Todo> {

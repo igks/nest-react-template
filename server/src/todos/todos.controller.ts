@@ -9,10 +9,12 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { CreateTodoDto } from './dto/create-todo.dto.js';
+import { ListTodosQuery } from './dto/list-todos.query.js';
 import { UpdateTodoDto } from './dto/update-todo.dto.js';
-import type { Todo } from './todo.js';
+import type { Todo, TodoPage } from './todo.js';
 import { TodosService } from './todos.service.js';
 
 const todoId = new ParseIntPipe({
@@ -24,8 +26,8 @@ export class TodosController {
   constructor(private readonly todos: TodosService) {}
 
   @Get()
-  list(): Promise<Todo[]> {
-    return this.todos.list();
+  list(@Query() query: ListTodosQuery): Promise<TodoPage> {
+    return this.todos.list(query.limit, query.cursor);
   }
 
   @Post()
