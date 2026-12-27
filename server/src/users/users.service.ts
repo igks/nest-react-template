@@ -11,9 +11,17 @@ export class UsersService {
     private readonly users: Repository<UserEntity>,
   ) {}
 
-  async create(email: string, passwordHash: string): Promise<void> {
+  findByEmail(email: string): Promise<UserEntity | null> {
+    return this.users.findOneBy({ email: normalizeEmail(email) });
+  }
+
+  async create(email: string, passwordHash: string): Promise<number> {
     try {
-      await this.users.insert({ email: normalizeEmail(email), passwordHash });
+      const { identifiers } = await this.users.insert({
+        email: normalizeEmail(email),
+        passwordHash,
+      });
+      return identifiers[0]!.id;
     } catch (error) {
       if (isDuplicate(error)) {
         throw new ConflictException('This email already has an account');

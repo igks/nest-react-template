@@ -179,7 +179,7 @@ Closed PR #3 (branch `phase/production-template/3-login`) holds an earlier versi
   - Files: about 10; `server/src/auth/` (password list, password check, service, specs), `server/src/config/app-config.ts`, `config.spec.ts`, `.env.example`, `README.md`, `server/test/auth.e2e-spec.ts`
   - Test: register with a well-known password of at least 12 characters, such as `123456789012`; expect 400. Start the API with `REGISTRATION_ENABLED=false` and register with a good password; expect a refusal and no new row in `users`.
   - Verify: tests cover a listed password, an unlisted one, registration turned off, and an invalid value of the setting.
-- [ ] **P3-2a — Log in with a session cookie**
+- [x] **P3-2a — Log in with a session cookie**
   - Do: `sessions` table. The refresh token is 256 random bits; store only its SHA-256 hash. 7 days idle, 30 days maximum.
   - Do: cookie `__Secure-refresh` with `HttpOnly; Secure; SameSite=Strict; Path=/api/auth`. Local development may use a different name without `Secure`.
   - Do: `login` gives the same answer, with similar timing, for a wrong password and an unknown email. `register` creates the account and logs the user in.
@@ -450,6 +450,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-27 | 3 | P3-1a | `POST /api/auth/register` creates an account and answers 201 without a body; an email in use gives 409. New `users` table with a case-insensitive unique email (stored trimmed and in lower case; accents count). Passwords of 12 to 128 characters are hashed with Argon2id (19 MiB, 2 iterations, parallelism 1) by `@node-rs/argon2`. Tests added: 3 unit, 17 e2e. Totals: 113 unit (93 server, 20 client), 33 e2e. |
 | 2026-12-27 | 3 | P3-1a | Owner's review comments on PR #5: entities and migrations are found by file name, and `users` and `todos` extend a new `AuditableEntity` (`id`, `created_at`, `created_by`, `updated_at`, `updated_by`) through a new migration. `created_by` and `updated_by` stay empty until requests have a logged-in user (P3-3). The todo API is unchanged. Argon2id stays, as the task asks. Tests added: 2 e2e. Totals: 113 unit, 35 e2e. |
 | 2026-12-27 | 3 | P3-1b | Registration refuses the 9,998 passwords in `server/src/auth/common-passwords.txt` (from SecLists, 12 or more characters, any letter case) with 400. `REGISTRATION_ENABLED=false` turns sign-up off with 403; the setting is `true` or `false`, required in production and `true` by default elsewhere. Tests added: 11 unit, 3 e2e. Totals: 124 unit (104 server, 20 client), 38 e2e. |
+| 2026-12-27 | 3 | P3-2a | `POST /api/auth/login` answers 200 without a body and sets the session cookie; `register` now does the same with 201. New `sessions` table with the SHA-256 hash of a 256-bit token and an expiry of 7 idle days, 30 days at most. The cookie is `__Secure-refresh` when `APP_ORIGIN` is https, otherwise `refresh` without `Secure`. A wrong password and an unknown email both give 401 after one Argon2id check. Logins and failures are logged as security events with the user's ID only. Tests added: 6 unit, 14 e2e. Totals: 130 unit (110 server, 20 client), 52 e2e. |
 
 ## 14. Nginx example (P4-1)
 

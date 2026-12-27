@@ -1,10 +1,13 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { verify } from '@node-rs/argon2';
 import request from 'supertest';
 import { DataSource, Like, type Repository } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
+import { AppConfig } from '../src/config/app-config.js';
+import { loadAppConfig } from '../src/config/load-config.js';
+import { SessionEntity } from '../src/sessions/session.entity.js';
 import { UserEntity } from '../src/users/user.entity.js';
 import { type LogLine, startTestApp } from './support/test-app.js';
 
@@ -14,6 +17,7 @@ describe('/api/auth with MySQL', () => {
   let app: NestExpressApplication;
   let logs: LogLine[];
   let users: Repository<UserEntity>;
+  let sessions: Repository<SessionEntity>;
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -22,6 +26,7 @@ describe('/api/auth with MySQL', () => {
     ({ app, logs } = await startTestApp(moduleRef));
     await app.get(DataSource).runMigrations();
     users = app.get(DataSource).getRepository(UserEntity);
+    sessions = app.get(DataSource).getRepository(SessionEntity);
   });
 
   afterAll(async () => {
@@ -34,6 +39,16 @@ describe('/api/auth with MySQL', () => {
   const register = (body: object) =>
     request(app.getHttpServer()).post('/api/auth/register').send(body);
 
+  const login = (body: object) =>
+    request(app.getHttpServer()).post('/api/auth/login').send(body);
+
+  async function newAccount() {
+    const credentials = { email: newEmail(), password: randomUUID() };
+    await register(credentials).expect(201);
+    const { id } = await users.findOneByOrFail({ email: credentials.email });
+    return { ...credentials, id };
+  }
+
   describe('register', () => {
     it('creates an account with a hashed password', async () => {
       const email = newEmail();
@@ -42,7 +57,6 @@ describe('/api/auth with MySQL', () => {
       const response = await register({ email, password }).expect(201);
 
       expect(response.text).toBe('');
-      expect(response.get('Set-Cookie')).toBeUndefined();
       const user = await users.findOneByOrFail({ email });
       expect(user.passwordHash).toMatch(/^\$argon2id\$/);
       expect(await verify(user.passwordHash, password)).toBe(true);
@@ -53,6 +67,17 @@ describe('/api/auth with MySQL', () => {
       const logged = JSON.stringify(logs);
       expect(logged).not.toContain(email);
       expect(logged).not.toContain(password);
+    });
+
+    it('logs the new user in', async () => {
+      const email = newEmail();
+      const response = await register({
+        email,
+        password: randomUUID(),
+      }).expect(201);
+      const { id: userId } = await users.findOneByOrFail({ email });
+      const { tokenHash } = await sessions.findOneByOrFail({ userId });
+      expect(tokenHash).toEqual(sha256(refreshToken(response)));
     });
 
     it('stores the email in lower case without spaces around it', async () => {
@@ -72,10 +97,12 @@ describe('/api/auth with MySQL', () => {
       await register({
         email: email.toUpperCase(),
         password: randomUUID(),
-      }).expect(409, {
-        statusCode: 409,
-        message: 'This email already has an account',
-      });
+      })
+        .expect(409, {
+          statusCode: 409,
+          message: 'This email already has an account',
+        })
+        .expect(hasNoCookie);
 
       expect((await users.findOneByOrFail({ email })).passwordHash).toBe(
         passwordHash,
@@ -132,4 +159,159 @@ describe('/api/auth with MySQL', () => {
       expect(await users.countBy({ email: Like(`%${run}%`) })).toBe(before);
     });
   });
+
+  describe('login', () => {
+    it('starts a session and stores only the hash of its token', async () => {
+      const { id: userId, email, password } = await newAccount();
+      await sessions.delete({ userId });
+
+      const response = await login({ email, password }).expect(200);
+
+      expect(response.text).toBe('');
+      const token = refreshToken(response);
+      expect(Buffer.from(token, 'base64url')).toHaveLength(32);
+      const session = await sessions.findOneByOrFail({ userId });
+      expect(session.tokenHash).toEqual(sha256(token));
+      expect(session.tokenHash.toString('latin1')).not.toContain(token);
+      const lifetime = session.expiresAt.getTime() - Date.now();
+      expect(Math.abs(lifetime - 7 * day)).toBeLessThan(60_000);
+    });
+
+    it('gives each login its own session', async () => {
+      const { id: userId, email, password } = await newAccount();
+      const first = refreshToken(await login({ email, password }).expect(200));
+      const second = refreshToken(await login({ email, password }).expect(200));
+      expect(first).not.toBe(second);
+      expect(await sessions.countBy({ userId })).toBe(3);
+    });
+
+    it('ignores letter case and spaces around the email', async () => {
+      const { email, password } = await newAccount();
+      await login({ email: ` ${email.toUpperCase()} `, password }).expect(200);
+    });
+
+    it('gives the same answer for a wrong password and an unknown email', async () => {
+      const { id: userId, email, password } = await newAccount();
+      const failures = [
+        { email, password: randomUUID() },
+        { email, password: password.toUpperCase() },
+        { email: newEmail(), password },
+      ];
+      for (const credentials of failures) {
+        await login(credentials)
+          .expect(401, {
+            statusCode: 401,
+            message: 'Wrong email or password',
+          })
+          .expect(hasNoCookie);
+      }
+      expect(await sessions.countBy({ userId })).toBe(1);
+    });
+
+    it('logs one line per login and per failure, without secrets', async () => {
+      const { id: userId, email, password } = await newAccount();
+      const wrongPassword = randomUUID();
+      const unknownEmail = newEmail();
+      const start = logs.length;
+
+      const response = await login({ email, password }).expect(200);
+      await login({ email, password: wrongPassword }).expect(401);
+      await login({ email: unknownEmail, password }).expect(401);
+
+      const lines = logs.slice(start);
+      const events = lines.filter(({ context }) => context === 'Security');
+      expect(events).toMatchObject([
+        { level: 'info', data: { event: 'login', userId } },
+        { level: 'warn', data: { event: 'login failed', userId } },
+        { level: 'warn', data: { event: 'login failed' } },
+      ]);
+      expect(events[2]!.data).not.toHaveProperty('userId');
+      const logged = JSON.stringify(lines);
+      for (const secret of [
+        email,
+        unknownEmail,
+        password,
+        wrongPassword,
+        refreshToken(response),
+      ]) {
+        expect(logged).not.toContain(secret);
+      }
+    });
+
+    it.each([
+      ['no email', { email: undefined }],
+      ['an email that is not text', { email: { a: 1 } }],
+      ['no password', { password: undefined }],
+      ['a password that is not text', { password: ['a'] }],
+      ['a password of 129 characters', { password: 'k'.repeat(129) }],
+      ['an unknown field', { admin: true }],
+    ])('refuses %s', async (_case, changes) => {
+      const body = { email: newEmail(), password: randomUUID(), ...changes };
+      const response = await login(body).expect(400).expect(hasNoCookie);
+      expect(response.body).toMatchObject({ message: 'Validation failed' });
+    });
+  });
+
+  describe('session cookie', () => {
+    it('has its own name and no Secure on a local http page', async () => {
+      const { email, password } = await newAccount();
+      const response = await login({ email, password }).expect(200);
+      expect(cookieParts(response)).toEqual([
+        expect.stringMatching(/^refresh=[\w-]{43}$/),
+        'Path=/api/auth',
+        expect.stringMatching(/^Expires=/),
+        'HttpOnly',
+        'SameSite=Strict',
+      ]);
+    });
+
+    it('is Secure in production', async () => {
+      const { email, password } = await newAccount();
+      const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+        .overrideProvider(AppConfig)
+        .useValue({
+          ...loadAppConfig(),
+          nodeEnv: 'production',
+          appOrigin: 'https://app.example',
+        })
+        .compile();
+      const production = await startTestApp(moduleRef, 'production');
+      try {
+        const response = await request(production.app.getHttpServer())
+          .post('/api/auth/login')
+          .send({ email, password })
+          .expect(200);
+        expect(cookieParts(response)).toEqual([
+          expect.stringMatching(/^__Secure-refresh=[\w-]{43}$/),
+          'Path=/api/auth',
+          expect.stringMatching(/^Expires=/),
+          'HttpOnly',
+          'Secure',
+          'SameSite=Strict',
+        ]);
+      } finally {
+        await production.app.close();
+      }
+    });
+  });
 });
+
+const day = 24 * 60 * 60 * 1000;
+
+function sha256(text: string): Buffer {
+  return createHash('sha256').update(text).digest();
+}
+
+function cookieParts(response: request.Response): string[] {
+  const cookies = response.get('Set-Cookie') ?? [];
+  expect(cookies).toHaveLength(1);
+  return cookies[0]!.split('; ');
+}
+
+function refreshToken(response: request.Response): string {
+  return cookieParts(response)[0]!.split('=')[1]!;
+}
+
+function hasNoCookie(response: request.Response): void {
+  expect(response.get('Set-Cookie')).toBeUndefined();
+}
