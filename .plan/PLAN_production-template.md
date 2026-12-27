@@ -117,7 +117,7 @@ What follows from this:
   - Verify: the app and `db:migrate` connect right after a MySQL restart, before any other login has filled the cache. The owner restarts MySQL, because that affects every database on this machine.
 - [x] **P2-3: Logs and errors**
   - Do: JSON logs with a request ID, and one error format for all endpoints. Remove passwords, tokens, cookies and `Authorization` from logs. Unexpected errors return a generic 500 and are logged in full on the server.
-- [ ] **P2-4: HTTP hardening**
+- [x] **P2-4: HTTP hardening**
   - Do: Helmet, a small JSON body limit, request and header timeouts, rejection of unknown body fields, and a global rate limit. Trust proxy headers from loopback only, so clients cannot fake their IP. Keep CORS off.
 - [ ] **P2-5: Health, shutdown and paging**
   - Do: `/api/health/live` (process up) and `/api/health/ready` (MySQL answers, 503 if not). Finish open requests on shutdown. Page `GET /api/todos` by cursor with a maximum size.
@@ -223,7 +223,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | A03 Software Supply Chain Failures | P1-1, P1-4, P5-3 |
 | A04 Cryptographic Failures | P2-2, P3-1, P3-2, P3-3, P4-1, P4-5 |
 | A05 Injection | P2-4, P3-7, P4-1; TypeORM parameters |
-| A06 Insecure Design | §3, P3-4, P4-1, P5-2 |
+| A06 Insecure Design | §3, P2-4, P3-4, P4-1, P5-2 |
 | A07 Authentication Failures | P3-1 to P3-4, P4-1 |
 | A08 Software or Data Integrity Failures | P1-4, P4-4 |
 | A09 Security Logging and Alerting Failures | P2-3, P3-4, P4-6 |
@@ -265,6 +265,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-27 | 2 | P2-1 | Unblocked: the owner created the database, its user and `.env.test`. The user can access only `nest_react_template_test`; migrations and the 14 existing e2e tests pass on MySQL 8.0.46. Fix planned in P2-2: `mysql2` refuses the first `caching_sha2_password` login over TCP without TLS (`PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED`) until MySQL has cached the login, so it can return after a MySQL restart. |
 | 2026-12-27 | 2 | P2-2 | Settings in `server/src/config/`; `.env` in development, `.env.test` in tests, no file in production. MySQL through a socket or TLS with a checked certificate; plain TCP is refused in production. Checked on a throwaway MySQL 8.0.46, restarted before each attempt: migrations and the app connect through the socket and TLS; a wrong CA, a wrong host name and an uncached plain TCP login are refused. For the owner: `.env` and `.env.test` still use plain TCP, so replace `DB_HOST` and `DB_PORT` with `DB_SOCKET=/var/run/mysqld/mysqld.sock`, or logins fail after the next MySQL restart. |
 | 2026-12-27 | 2 | P2-3 | JSON logs with pino. The request line holds only method, path, IP, status and duration; the query string, headers and body are never logged, and secret-looking fields in other logged objects are removed. Each request gets a server-made ID, returned as `X-Request-Id`. Errors are `{ statusCode, message, details? }`, also for unknown paths and malformed JSON. |
+| 2026-12-27 | 2 | P2-4 | Helmet with a CSP that allows nothing, JSON bodies up to 16 KB and no other body type, 10 s for headers and 30 s for a whole request, unknown fields refused, 300 requests per minute per client IP (IPv6 per /64). `X-Forwarded-For` counts only from loopback. CORS is off. Node checks timeouts every 30 s, so a slow client can last up to 30 s longer; Nginx is stricter. |
 
 ## 10. Nginx example (P4-1)
 

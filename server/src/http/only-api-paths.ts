@@ -1,13 +1,9 @@
+import { NotFoundException } from '@nestjs/common';
 import type { RequestHandler } from 'express';
-import type { ErrorBody } from './error-filter.js';
 
-// Nest handles errors only below its global prefix. Other paths would get the
-// HTML error page of Express, which shows a stack trace outside production.
-export const onlyApiPaths: RequestHandler = (request, response, next) => {
-  if (/^\/api(\/|$)/i.test(request.path)) {
-    next();
-    return;
-  }
-  const body: ErrorBody = { statusCode: 404, message: 'Not found' };
-  response.status(404).json(body);
+// Nest answers unknown paths only below its global prefix. Without this, other
+// paths would get the HTML page of Express.
+export const onlyApiPaths: RequestHandler = (request, _response, next) => {
+  const known = /^\/api(\/|$)/i.test(request.path);
+  next(known ? undefined : new NotFoundException('Not found'));
 };

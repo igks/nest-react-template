@@ -129,7 +129,7 @@ describe('HTTP basics', () => {
       },
     );
 
-    it('does not reach the error page of Express outside /api', async () => {
+    it('refuses a path outside /api before reading the body', async () => {
       await api()
         .post('/apiary')
         .type('json')
@@ -138,7 +138,9 @@ describe('HTTP basics', () => {
     });
 
     it('cuts the connection when a response has already started', async () => {
-      await expect(api().get('/api/probe/partial')).rejects.toThrow('aborted');
+      await expect(api().get('/api/probe/partial')).rejects.toThrow(
+        /aborted|socket hang up/,
+      );
     });
   });
 
@@ -188,6 +190,101 @@ describe('HTTP basics', () => {
       expect((await requestLine()).requestId).toBe(
         response.headers['x-request-id'],
       );
+    });
+  });
+
+  describe('hardening', () => {
+    it.each(['/api/probe/unavailable', '/nothing'])(
+      'sends security headers for %s',
+      async (path) => {
+        const { headers } = await api().get(path);
+        expect(headers).toMatchObject({
+          'content-security-policy':
+            "default-src 'none';frame-ancestors 'none'",
+          'x-content-type-options': 'nosniff',
+          'strict-transport-security': expect.stringContaining('max-age='),
+        });
+        expect(headers).not.toHaveProperty('x-powered-by');
+      },
+    );
+
+    it('does not allow other origins', async () => {
+      const { headers } = await api()
+        .options('/api/probe')
+        .set('Origin', 'https://other.example')
+        .set('Access-Control-Request-Method', 'POST');
+      expect(Object.keys(headers).join()).not.toContain('access-control');
+    });
+
+    it('refuses an unknown field', async () => {
+      const response = await api()
+        .post('/api/probe')
+        .send({ name: 'a', admin: true })
+        .expect(400);
+      expect(response.body.details).toEqual([
+        'property admin should not exist',
+      ]);
+    });
+
+    it('refuses an oversized body', async () => {
+      await api()
+        .post('/api/probe')
+        .send({ name: 'a'.repeat(17 * 1024) })
+        .expect(413, { statusCode: 413, message: 'request entity too large' });
+    });
+
+    it('refuses a body that is not JSON', async () => {
+      await api().post('/api/probe').type('form').send('name=a').expect(400);
+    });
+
+    it('limits how long a request may take to arrive', () => {
+      expect(app.getHttpServer()).toMatchObject({
+        headersTimeout: 10_000,
+        requestTimeout: 30_000,
+      });
+    });
+
+    describe('rate limit', () => {
+      // Nginx sets X-Forwarded-For; here the test client is the local proxy.
+      const from = (forwardedFor: string) =>
+        api()
+          .get('/api/probe/unavailable')
+          .set('X-Forwarded-For', forwardedFor);
+
+      async function useUp(forwardedFor: string): Promise<void> {
+        for (let i = 0; i < 6; i++) {
+          await Promise.all(
+            Array.from({ length: 50 }, () => from(forwardedFor).expect(503)),
+          );
+        }
+      }
+
+      it('answers 429 to one client and still serves the others', async () => {
+        await useUp('203.0.113.1');
+
+        const limited = await from('203.0.113.1').expect(429, {
+          statusCode: 429,
+          message: 'Too many requests',
+        });
+        expect(Number(limited.headers['retry-after'])).toBeGreaterThan(0);
+        // An address the client made up comes before the one its proxy saw.
+        await from('198.51.100.7, 203.0.113.1').expect(429);
+        await from('203.0.113.2').expect(503);
+      });
+
+      it('counts a whole IPv6 /64 as one client', async () => {
+        await useUp('2001:db8:0:1::1');
+        await from('2001:db8:0:1:ffff::2').expect(429);
+        await from('2001:db8:0:2::1').expect(503);
+      });
+
+      it('ignores X-Forwarded-For from other machines', () => {
+        const trusts = app.getHttpAdapter().getInstance().get('trust proxy fn');
+        expect(trusts('127.0.0.1', 0)).toBe(true);
+        expect(trusts('::1', 0)).toBe(true);
+        expect(trusts('10.0.0.5', 0)).toBe(false);
+        expect(trusts('203.0.113.1', 0)).toBe(false);
+      });
     });
   });
 });
