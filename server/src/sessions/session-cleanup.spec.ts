@@ -1,33 +1,43 @@
 import { jest } from '@jest/globals';
-import { Logger } from '@nestjs/common';
+import { type INestApplicationContext, Logger } from '@nestjs/common';
+import { ScheduleModule } from '@nestjs/schedule';
+import { Test } from '@nestjs/testing';
 import { SessionCleanup } from './session-cleanup.js';
-import type { SessionsService } from './sessions.service.js';
+import { SessionsService } from './sessions.service.js';
 
-const hour = 60 * 60 * 1000;
+const minute = 60 * 1000;
+const hour = 60 * minute;
 
 describe('SessionCleanup', () => {
   const removeExpired = jest.fn<SessionsService['removeExpired']>();
-  let cleanup: SessionCleanup;
+  let app: INestApplicationContext;
 
-  beforeEach(() => {
-    jest.useFakeTimers();
+  beforeEach(async () => {
+    jest.useFakeTimers({
+      now: new Date('2026-01-01T10:30:00Z'),
+      doNotFake: ['nextTick', 'setImmediate'],
+    });
     removeExpired.mockReset().mockResolvedValue();
-    cleanup = new SessionCleanup({
-      removeExpired,
-    } as unknown as SessionsService);
-    cleanup.onApplicationBootstrap();
+    const module = await Test.createTestingModule({
+      imports: [ScheduleModule.forRoot()],
+      providers: [
+        SessionCleanup,
+        { provide: SessionsService, useValue: { removeExpired } },
+      ],
+    }).compile();
+    app = await module.init();
   });
 
   afterEach(async () => {
-    await cleanup.onModuleDestroy();
+    await app.close();
     jest.restoreAllMocks();
     jest.useRealTimers();
   });
 
-  it('removes expired sessions every hour', async () => {
-    await jest.advanceTimersByTimeAsync(hour - 1);
+  it('removes expired sessions at the start of every hour', async () => {
+    await jest.advanceTimersByTimeAsync(29 * minute);
     expect(removeExpired).not.toHaveBeenCalled();
-    await jest.advanceTimersByTimeAsync(1);
+    await jest.advanceTimersByTimeAsync(minute);
     expect(removeExpired).toHaveBeenCalledTimes(1);
     await jest.advanceTimersByTimeAsync(hour);
     expect(removeExpired).toHaveBeenCalledTimes(2);
@@ -47,6 +57,19 @@ describe('SessionCleanup', () => {
     expect(logged).toHaveBeenCalledTimes(1);
   });
 
+  it('does not start a cleanup while one is still running', async () => {
+    let finish = () => {};
+    removeExpired.mockReturnValueOnce(
+      new Promise<void>((done) => (finish = done)),
+    );
+    await jest.advanceTimersByTimeAsync(3 * hour);
+    expect(removeExpired).toHaveBeenCalledTimes(1);
+
+    finish();
+    await jest.advanceTimersByTimeAsync(hour);
+    expect(removeExpired).toHaveBeenCalledTimes(2);
+  });
+
   it('stops on shutdown, after a cleanup that is still running', async () => {
     let finish = () => {};
     removeExpired.mockReturnValueOnce(
@@ -55,10 +78,11 @@ describe('SessionCleanup', () => {
     await jest.advanceTimersByTimeAsync(hour);
 
     let stopped = false;
-    const stopping = cleanup.onModuleDestroy().then(() => (stopped = true));
+    const stopping = app.close().then(() => (stopped = true));
     await jest.advanceTimersByTimeAsync(2 * hour);
     expect(stopped).toBe(false);
     finish();
+    await jest.advanceTimersByTimeAsync(minute);
     await stopping;
     expect(removeExpired).toHaveBeenCalledTimes(1);
   });

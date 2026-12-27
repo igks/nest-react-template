@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { SchedulerRegistry } from '@nestjs/schedule';
 import { Test } from '@nestjs/testing';
 import { verify } from '@node-rs/argon2';
 import request from 'supertest';
@@ -391,7 +392,10 @@ describe('/api/auth with MySQL', () => {
       await letDaysPass(expired.id, 7);
       await letDaysPass(active.id, 6.9);
 
-      await app.get(SessionsService).removeExpired();
+      await app
+        .get(SchedulerRegistry)
+        .getCronJob('session-cleanup')
+        .fireOnTick();
 
       expect(await sessions.countBy({ id: expired.id })).toBe(0);
       expect(await replacedTokens.countBy({ sessionId: expired.id })).toBe(0);
