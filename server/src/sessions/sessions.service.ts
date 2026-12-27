@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { LessThanOrEqual, Repository } from 'typeorm';
 import { UnitOfWork } from '../database/unit-of-work.js';
 import { ReplacedTokenEntity } from './replaced-token.entity.js';
 import { sessionExpiry } from './session-expiry.js';
@@ -65,6 +65,10 @@ export class SessionsService {
     };
     const replaced = await this.replaceToken(current, session);
     return replaced ? { status: 'rotated', session } : this.endReused(current);
+  }
+
+  async removeExpired(): Promise<void> {
+    await this.sessions.delete({ expiresAt: LessThanOrEqual(new Date()) });
   }
 
   private replaceToken(

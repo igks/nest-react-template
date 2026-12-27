@@ -8,6 +8,7 @@ import { AppModule } from '../src/app.module.js';
 import { AppConfig } from '../src/config/app-config.js';
 import { loadAppConfig } from '../src/config/load-config.js';
 import { UnitOfWork } from '../src/database/unit-of-work.js';
+import { ReplacedTokenEntity } from '../src/sessions/replaced-token.entity.js';
 import { SessionEntity } from '../src/sessions/session.entity.js';
 import { SessionsService } from '../src/sessions/sessions.service.js';
 import { UserEntity } from '../src/users/user.entity.js';
@@ -377,6 +378,26 @@ describe('/api/auth with MySQL', () => {
       token = refreshToken(await refresh(token).expect(200));
       await letDaysPass(session.id, 0.1);
       await refresh(token).expect(401, refused).expect(hasNoCookie);
+    });
+
+    it('removes only expired sessions, with their replaced tokens', async () => {
+      const replacedTokens = app
+        .get(DataSource)
+        .getRepository(ReplacedTokenEntity);
+      const expired = await newSession();
+      const active = await newSession();
+      await refresh(expired.token).expect(200);
+      const next = refreshToken(await refresh(active.token).expect(200));
+      await letDaysPass(expired.id, 7);
+      await letDaysPass(active.id, 6.9);
+
+      await app.get(SessionsService).removeExpired();
+
+      expect(await sessions.countBy({ id: expired.id })).toBe(0);
+      expect(await replacedTokens.countBy({ sessionId: expired.id })).toBe(0);
+      expect(await sessions.countBy({ id: active.id })).toBe(1);
+      expect(await replacedTokens.countBy({ sessionId: active.id })).toBe(1);
+      await refresh(next).expect(200);
     });
 
     it.each([
