@@ -6,6 +6,7 @@ import { AccessTokens } from './access-tokens.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { LoginGuard } from './login.guard.js';
+import { LoginLimits } from './login-limits.js';
 import { RefreshCookie } from './refresh-cookie.js';
 
 @Module({
@@ -14,6 +15,7 @@ import { RefreshCookie } from './refresh-cookie.js';
   providers: [
     AccessTokens,
     AuthService,
+    LoginLimits,
     RefreshCookie,
     { provide: APP_GUARD, useClass: LoginGuard },
   ],

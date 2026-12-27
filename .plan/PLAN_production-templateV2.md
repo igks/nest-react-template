@@ -212,7 +212,7 @@ Closed PR #3 (branch `phase/production-template/3-login`) holds an earlier versi
   - Files: about 9; `server/src/auth/` (DTO, controller, service, spec), `server/src/users/` (user store), `server/src/sessions/` (service, spec), `server/test/auth.e2e-spec.ts`, `client/src/lib/api-schema.ts`
   - Test: log in twice, then change the password from the first session. The first still refreshes, the second gives 401. Login works only with the new password. A wrong current password is refused.
   - Verify: e2e covers the change, a wrong current password, a new password that breaks the rules, and the revoked sessions.
-- [ ] **P3-4c — Limit login attempts**
+- [x] **P3-4c — Limit login attempts**
   - Do: limit attempts per IP and per account with growing delays, not a permanent lock that an attacker could trigger.
   - Files: about 8; `server/src/auth/` (login limits, spec, controller, service, module, HTTP spec), `server/test/auth.e2e-spec.ts`, `README.md`
   - Test: send wrong passwords for one account until you get 429, then wait the time it names and log in with the right password; expect success. An unknown email is limited in the same way.
@@ -461,6 +461,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-27 | 3 | P3-4b | `POST /api/auth/change-password` needs an access token, the current password and a new one that follows the registration rules, and answers 204. It saves the password and ends all other sessions in one transaction. The session of the cookie stays; without a cookie of this user, all sessions end. A wrong current password gives 403. Changes and failures are logged as security events with the user's ID only. `updated_by` is set on the user. Tests added: 13 e2e. Totals: 156 unit (136 server, 20 client), 93 e2e. |
 | 2026-12-27 | 3 | P3-4b | Owner's review comment on PR #11: `LoginGuard` is now global, so every route needs an access token unless it is marked `@Public()`. A new `RefreshGuard`, used only on `refresh`, requires the session cookie. This brings the guard and the route test of P3-6a forward; left for P3-6a is to remove `@Public()` from the todos, which stay open until the page can log in (P3-7a). Tests added: 2 e2e. Totals: 156 unit (136 server, 20 client), 95 e2e. |
 | 2026-12-27 | 3 | P3-4b | Owner's review comments on PR #11: `POST /api/auth/logout` now needs an access token too, like `logout-all`; without one it gives 401 and the session stays. This replaces "always answers 204, also without a valid session" in the P3-4a row. With an expired access token, the browser refreshes first and then logs out (P3-7a, P3-7b). Tests added: 1 e2e. Totals: 156 unit (136 server, 20 client), 96 e2e. |
+| 2026-12-28 | 3 | P3-4c | `POST /api/auth/login` answers 429 with `Retry-After` while a delay runs. Delays start after 5 failures per account (up to 1 minute) or 20 per IP (up to 15 minutes; an IPv6 /64 counts as one) and double each time. A login resets the account, an hour without attempts resets both. An IP that logged in to the account before has its own count, so strangers cannot keep the owner out. Refused attempts are logged as `login limited`. Counts are in memory, for one API process. `change-password` and `register` are not limited here. Tests added: 15 unit, 4 e2e. Totals: 171 unit (151 server, 20 client), 100 e2e. |
 
 ## 14. Nginx example (P4-1)
 

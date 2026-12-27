@@ -10,6 +10,7 @@ import { type Session, SessionsService } from '../sessions/sessions.service.js';
 import type { UserEntity } from '../users/user.entity.js';
 import { UsersService } from '../users/users.service.js';
 import type { Account } from './dto/responses.js';
+import { type LoginAttempt, LoginLimits } from './login-limits.js';
 import { hashPassword, verifyPassword } from './password-hasher.js';
 
 @Injectable()
@@ -21,6 +22,7 @@ export class AuthService {
     private readonly users: UsersService,
     private readonly sessions: SessionsService,
     private readonly unitOfWork: UnitOfWork,
+    private readonly loginLimits: LoginLimits,
   ) {}
 
   async register(email: string, password: string): Promise<Session> {
@@ -37,13 +39,15 @@ export class AuthService {
     return session;
   }
 
-  async login(email: string, password: string): Promise<Session> {
+  async login(email: string, password: string, ip: string): Promise<Session> {
+    const attempt = this.startLogin(email, ip);
     const user = await this.users.findByEmail(email);
     const correct = await verifyPassword(user?.passwordHash, password);
     if (!user || !correct) {
       this.securityLog.warn({ event: 'login failed', userId: user?.id });
       throw new UnauthorizedException('Wrong email or password');
     }
+    attempt.succeeded();
     const session = await this.sessions.start(user.id);
     this.logLogin(user.id);
     return session;
@@ -93,6 +97,15 @@ export class AuthService {
   async account(userId: number): Promise<Account> {
     const { id, email, createdAt } = await this.userOrFail(userId);
     return { id, email, createdAt };
+  }
+
+  private startLogin(email: string, ip: string): LoginAttempt {
+    try {
+      return this.loginLimits.start(email, ip);
+    } catch (error) {
+      this.securityLog.warn({ event: 'login limited' });
+      throw error;
+    }
   }
 
   private async userOrFail(userId: number): Promise<UserEntity> {

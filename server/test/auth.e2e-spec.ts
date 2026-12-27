@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { setTimeout } from 'node:timers/promises';
 import { jest } from '@jest/globals';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { SchedulerRegistry } from '@nestjs/schedule';
@@ -306,6 +307,81 @@ describe('/api/auth with MySQL', () => {
       const body = { email: newEmail(), password: randomUUID(), ...changes };
       const response = await login(body).expect(400).expect(hasNoCookie);
       expect(response.body).toMatchObject({ message: 'Validation failed' });
+    });
+  });
+
+  describe('login limits', () => {
+    const loginFrom = (ip: string, body: object) =>
+      login(body).set('X-Forwarded-For', ip);
+
+    const wrong = (email: string) => ({ email, password: randomUUID() });
+
+    function expectLimited(response: request.Response): number {
+      const seconds = Number(response.get('Retry-After'));
+      expect(seconds).toBeGreaterThan(0);
+      expect(response.status).toBe(429);
+      expect(response.body).toEqual({
+        statusCode: 429,
+        message: `Too many login attempts. Try again in ${seconds} s`,
+      });
+      hasNoCookie(response);
+      return seconds;
+    }
+
+    it('delays an account after 6 failures from several IPs, then lets it in', async () => {
+      const { email, password } = await newAccount();
+      for (let i = 1; i <= 6; i++) {
+        await loginFrom(`198.51.100.${i}`, wrong(email)).expect(401);
+      }
+
+      const limited = await loginFrom('198.51.100.7', { email, password });
+
+      const seconds = expectLimited(limited);
+      await setTimeout(seconds * 1000);
+      await loginFrom('198.51.100.7', { email, password }).expect(200);
+      await loginFrom('198.51.100.7', wrong(email)).expect(401);
+    });
+
+    it('limits an unknown email in the same way', async () => {
+      const email = newEmail();
+      for (let i = 11; i <= 16; i++) {
+        await loginFrom(`198.51.100.${i}`, wrong(email)).expect(401);
+      }
+      expectLimited(await loginFrom('198.51.100.17', wrong(email)));
+    });
+
+    it('limits one IP that tries many accounts, and no other IP', async () => {
+      const { email, password } = await newAccount();
+      const responses: request.Response[] = [];
+      for (let i = 0; i < 22; i++) {
+        responses.push(await loginFrom('203.0.113.9', wrong(newEmail())));
+      }
+      const limited = responses.filter(({ status }) => status === 429);
+      expect(responses.slice(0, 20).map(({ status }) => status)).toEqual(
+        Array(20).fill(401),
+      );
+      expect(limited.length).toBeGreaterThan(0);
+      expectLimited(limited[0]!);
+      await loginFrom('203.0.113.10', { email, password }).expect(200);
+    });
+
+    it('logs a refused attempt without the email or password', async () => {
+      const credentials = wrong(newEmail());
+      for (let i = 21; i <= 26; i++) {
+        await loginFrom(`198.51.100.${i}`, credentials).expect(401);
+      }
+      const start = logs.length;
+
+      expectLimited(await loginFrom('198.51.100.27', credentials));
+
+      const lines = logs.slice(start);
+      const events = lines.filter(({ context }) => context === 'Security');
+      expect(events).toMatchObject([
+        { level: 'warn', data: { event: 'login limited' } },
+      ]);
+      const logged = JSON.stringify(lines);
+      expect(logged).not.toContain(credentials.email);
+      expect(logged).not.toContain(credentials.password);
     });
   });
 

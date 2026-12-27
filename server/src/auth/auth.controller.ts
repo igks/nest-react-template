@@ -5,6 +5,7 @@ import {
   Header,
   HttpCode,
   HttpStatus,
+  Ip,
   Post,
   Req,
   Res,
@@ -59,9 +60,10 @@ export class AuthController {
   @ApiOkResponse({ type: AccessTokenBody })
   async login(
     @Body() { email, password }: LoginDto,
+    @Ip() ip: string,
     @Res({ passthrough: true }) response: Response,
   ): Promise<AccessTokenBody> {
-    const session = await this.auth.login(email, password);
+    const session = await this.auth.login(email, password, ip);
     return this.answer(response, session);
   }
 
