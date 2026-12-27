@@ -1,6 +1,8 @@
+type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+
 export async function send(
   path: string,
-  method = 'GET',
+  method: HttpMethod = 'GET',
   body?: unknown,
 ): Promise<Response> {
   const response = await fetch(`/api${path}`, {
