@@ -8,7 +8,7 @@ import {
 import { docsSecurityHeaders } from './http/hardening.js';
 
 export function createApiDocument(app: INestApplication): OpenAPIObject {
-  const config = new DocumentBuilder().setTitle('API').build();
+  const config = new DocumentBuilder().setTitle('API').addBearerAuth().build();
   return SwaggerModule.createDocument(app, config);
 }
 

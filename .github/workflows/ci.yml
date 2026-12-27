@@ -68,6 +68,11 @@ jobs:
             --env MYSQL_RANDOM_ROOT_PASSWORD=yes --env MYSQL_DATABASE="$DB_NAME" \
             --env MYSQL_USER="$DB_USER" --env MYSQL_PASSWORD="$DB_PASSWORD" \
             mysql:${{ matrix.mysql }} --socket=/var/run/mysqld/mysqld.sock
+      - name: Make an access token key
+        run: |
+          ACCESS_TOKEN_KEY="$(openssl rand -base64 32)"
+          echo "::add-mask::$ACCESS_TOKEN_KEY"
+          echo "ACCESS_TOKEN_KEY=$ACCESS_TOKEN_KEY" >> "$GITHUB_ENV"
       - run: npm ci
       # The image first runs a temporary server without TCP, so wait for TCP.
       - name: Wait for MySQL

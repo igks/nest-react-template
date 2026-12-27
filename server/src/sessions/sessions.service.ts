@@ -8,6 +8,7 @@ import { sessionExpiry } from './session-expiry.js';
 import { SessionEntity } from './session.entity.js';
 
 export interface Session {
+  userId: number;
   token: string;
   expiresAt: Date;
 }
@@ -46,7 +47,7 @@ export class SessionsService {
       updatedAt: createdAt,
       expiresAt,
     });
-    return { token, expiresAt };
+    return { userId, token, expiresAt };
   }
 
   async rotate(token: string): Promise<Rotation> {
@@ -60,6 +61,7 @@ export class SessionsService {
       return { status: 'invalid' };
     }
     const session = {
+      userId: current.userId,
       token: newToken(),
       expiresAt: sessionExpiry(current.createdAt, now),
     };
