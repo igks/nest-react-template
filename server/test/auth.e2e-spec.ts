@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { SchedulerRegistry } from '@nestjs/schedule';
 import { Test } from '@nestjs/testing';
 import { verify } from '@node-rs/argon2';
 import request from 'supertest';
@@ -8,6 +9,7 @@ import { AppModule } from '../src/app.module.js';
 import { AppConfig } from '../src/config/app-config.js';
 import { loadAppConfig } from '../src/config/load-config.js';
 import { UnitOfWork } from '../src/database/unit-of-work.js';
+import { ReplacedTokenEntity } from '../src/sessions/replaced-token.entity.js';
 import { SessionEntity } from '../src/sessions/session.entity.js';
 import { SessionsService } from '../src/sessions/sessions.service.js';
 import { UserEntity } from '../src/users/user.entity.js';
@@ -44,6 +46,11 @@ describe('/api/auth with MySQL', () => {
 
   const login = (body: object) =>
     request(app.getHttpServer()).post('/api/auth/login').send(body);
+
+  const refresh = (token?: string) => {
+    const post = request(app.getHttpServer()).post('/api/auth/refresh');
+    return token === undefined ? post : post.set('Cookie', `refresh=${token}`);
+  };
 
   async function newAccount() {
     const credentials = { email: newEmail(), password: randomUUID() };
@@ -265,6 +272,145 @@ describe('/api/auth with MySQL', () => {
       const body = { email: newEmail(), password: randomUUID(), ...changes };
       const response = await login(body).expect(400).expect(hasNoCookie);
       expect(response.body).toMatchObject({ message: 'Validation failed' });
+    });
+  });
+
+  describe('refresh', () => {
+    const refused = { statusCode: 401, message: 'Login required' };
+
+    async function newSession() {
+      const { id: userId, email, password } = await newAccount();
+      await sessions.delete({ userId });
+      const response = await login({ email, password }).expect(200);
+      const { id } = await sessions.findOneByOrFail({ userId });
+      return { id, userId, email, password, token: refreshToken(response) };
+    }
+
+    async function letDaysPass(id: number, days: number) {
+      const { createdAt, expiresAt } = await sessions.findOneByOrFail({ id });
+      await sessions.update(id, {
+        createdAt: new Date(createdAt.getTime() - days * day),
+        expiresAt: new Date(expiresAt.getTime() - days * day),
+      });
+    }
+
+    it('replaces the token and keeps the session', async () => {
+      const { id, userId, token } = await newSession();
+      await letDaysPass(id, 2);
+
+      const response = await refresh(token).expect(200);
+
+      expect(response.text).toBe('');
+      expect(cookieParts(response)).toEqual([
+        expect.stringMatching(/^refresh=[\w-]{43}$/),
+        'Path=/api/auth',
+        expect.stringMatching(/^Expires=/),
+        'HttpOnly',
+        'SameSite=Strict',
+      ]);
+      const next = refreshToken(response);
+      expect(next).not.toBe(token);
+      expect(await sessions.countBy({ userId })).toBe(1);
+      const session = await sessions.findOneByOrFail({ id });
+      expect(session.tokenHash).toEqual(sha256(next));
+      const lifetime = session.expiresAt.getTime() - Date.now();
+      expect(Math.abs(lifetime - 7 * day)).toBeLessThan(60_000);
+      await refresh(next).expect(200);
+    });
+
+    it('ends the whole session when an old token is used again', async () => {
+      const { id, email, password, token: first } = await newSession();
+      const other = refreshToken(await login({ email, password }).expect(200));
+      const second = refreshToken(await refresh(first).expect(200));
+      const third = refreshToken(await refresh(second).expect(200));
+
+      await refresh(first).expect(401, refused).expect(hasNoCookie);
+
+      expect(await sessions.countBy({ id })).toBe(0);
+      await refresh(third).expect(401, refused);
+      await refresh(other).expect(200);
+    });
+
+    it('logs the reuse of a token once, without the token', async () => {
+      const { userId, token } = await newSession();
+      const next = refreshToken(await refresh(token).expect(200));
+      const start = logs.length;
+
+      await refresh(token).expect(401);
+      await refresh(token).expect(401);
+
+      const lines = logs.slice(start);
+      expect(lines.filter(({ context }) => context === 'Security')).toEqual([
+        expect.objectContaining({
+          level: 'warn',
+          data: { event: 'refresh token reused', userId },
+        }),
+      ]);
+      const logged = JSON.stringify(lines);
+      expect(logged).not.toContain(token);
+      expect(logged).not.toContain(next);
+    });
+
+    it('lets one of two refreshes at once succeed, then ends the session', async () => {
+      const { id, token } = await newSession();
+      const responses = await Promise.all([refresh(token), refresh(token)]);
+      expect(responses.map(({ status }) => status).sort()).toEqual([200, 401]);
+      expect(await sessions.countBy({ id })).toBe(0);
+      const winner = responses.find(({ status }) => status === 200)!;
+      await refresh(refreshToken(winner)).expect(401, refused);
+    });
+
+    it('refuses a session that was idle for 7 days', async () => {
+      const { id, token } = await newSession();
+      await letDaysPass(id, 6.9);
+      const next = refreshToken(await refresh(token).expect(200));
+      await letDaysPass(id, 7);
+      await refresh(next).expect(401, refused).expect(hasNoCookie);
+    });
+
+    it('refuses a session after 30 days, however often it was used', async () => {
+      const session = await newSession();
+      let { token } = session;
+      for (let used = 0; used < 4; used++) {
+        await letDaysPass(session.id, 6);
+        token = refreshToken(await refresh(token).expect(200));
+      }
+      await letDaysPass(session.id, 5.9);
+      token = refreshToken(await refresh(token).expect(200));
+      await letDaysPass(session.id, 0.1);
+      await refresh(token).expect(401, refused).expect(hasNoCookie);
+    });
+
+    it('removes only expired sessions, with their replaced tokens', async () => {
+      const replacedTokens = app
+        .get(DataSource)
+        .getRepository(ReplacedTokenEntity);
+      const expired = await newSession();
+      const active = await newSession();
+      await refresh(expired.token).expect(200);
+      const next = refreshToken(await refresh(active.token).expect(200));
+      await letDaysPass(expired.id, 7);
+      await letDaysPass(active.id, 6.9);
+
+      await app
+        .get(SchedulerRegistry)
+        .getCronJob('session-cleanup')
+        .fireOnTick();
+
+      expect(await sessions.countBy({ id: expired.id })).toBe(0);
+      expect(await replacedTokens.countBy({ sessionId: expired.id })).toBe(0);
+      expect(await sessions.countBy({ id: active.id })).toBe(1);
+      expect(await replacedTokens.countBy({ sessionId: active.id })).toBe(1);
+      await refresh(next).expect(200);
+    });
+
+    it.each([
+      ['no cookie', undefined],
+      ['an empty cookie', ''],
+      ['an unknown token', 'A'.repeat(43)],
+      ['a malformed token', '%E0%A4%A'],
+    ])('refuses %s', async (_case, token) => {
+      await refresh(token).expect(401, refused).expect(hasNoCookie);
     });
   });
 

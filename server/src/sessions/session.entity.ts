@@ -17,5 +17,6 @@ export class SessionEntity extends AuditableEntity {
   tokenHash!: Buffer;
 
   @Column({ name: 'expires_at', type: 'datetime', precision: 3 })
+  @Index('idx_sessions_expires_at')
   expiresAt!: Date;
 }

@@ -1,8 +1,9 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { LessThanOrEqual, Repository } from 'typeorm';
 import { UnitOfWork } from '../database/unit-of-work.js';
+import { ReplacedTokenEntity } from './replaced-token.entity.js';
 import { sessionExpiry } from './session-expiry.js';
 import { SessionEntity } from './session.entity.js';
 
@@ -11,11 +12,18 @@ export interface Session {
   expiresAt: Date;
 }
 
+export type Rotation =
+  | { status: 'rotated'; session: Session }
+  | { status: 'reused'; userId: number }
+  | { status: 'invalid' };
+
 @Injectable()
 export class SessionsService {
   constructor(
     @InjectRepository(SessionEntity)
     private readonly ownRepository: Repository<SessionEntity>,
+    @InjectRepository(ReplacedTokenEntity)
+    private readonly ownReplacedTokens: Repository<ReplacedTokenEntity>,
     private readonly unitOfWork: UnitOfWork,
   ) {}
 
@@ -23,8 +31,12 @@ export class SessionsService {
     return this.unitOfWork.repositoryFor(this.ownRepository);
   }
 
+  private get replacedTokens(): Repository<ReplacedTokenEntity> {
+    return this.unitOfWork.repositoryFor(this.ownReplacedTokens);
+  }
+
   async start(userId: number): Promise<Session> {
-    const token = randomBytes(32).toString('base64url');
+    const token = newToken();
     const createdAt = new Date();
     const expiresAt = sessionExpiry(createdAt, createdAt);
     await this.sessions.insert({
@@ -36,6 +48,61 @@ export class SessionsService {
     });
     return { token, expiresAt };
   }
+
+  async rotate(token: string): Promise<Rotation> {
+    const tokenHash = hashToken(token);
+    const current = await this.sessions.findOneBy({ tokenHash });
+    if (!current) {
+      return this.endIfReplaced(tokenHash);
+    }
+    const now = new Date();
+    if (current.expiresAt <= now) {
+      return { status: 'invalid' };
+    }
+    const session = {
+      token: newToken(),
+      expiresAt: sessionExpiry(current.createdAt, now),
+    };
+    const replaced = await this.replaceToken(current, session);
+    return replaced ? { status: 'rotated', session } : this.endReused(current);
+  }
+
+  async removeExpired(): Promise<void> {
+    await this.sessions.delete({ expiresAt: LessThanOrEqual(new Date()) });
+  }
+
+  private replaceToken(
+    { id, tokenHash }: SessionEntity,
+    { token, expiresAt }: Session,
+  ): Promise<boolean> {
+    return this.unitOfWork.run(async () => {
+      const { affected } = await this.sessions.update(
+        { id, tokenHash },
+        { tokenHash: hashToken(token), expiresAt },
+      );
+      if (!affected) {
+        return false;
+      }
+      await this.replacedTokens.insert({ sessionId: id, tokenHash });
+      return true;
+    });
+  }
+
+  private async endIfReplaced(tokenHash: Buffer): Promise<Rotation> {
+    const replaced = await this.replacedTokens.findOneBy({ tokenHash });
+    const session =
+      replaced && (await this.sessions.findOneBy({ id: replaced.sessionId }));
+    return session ? this.endReused(session) : { status: 'invalid' };
+  }
+
+  private async endReused({ id, userId }: SessionEntity): Promise<Rotation> {
+    const { affected } = await this.sessions.delete({ id });
+    return affected ? { status: 'reused', userId } : { status: 'invalid' };
+  }
+}
+
+function newToken(): string {
+  return randomBytes(32).toString('base64url');
 }
 
 function hashToken(token: string): Buffer {

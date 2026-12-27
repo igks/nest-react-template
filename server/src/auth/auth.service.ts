@@ -47,6 +47,18 @@ export class AuthService {
     return session;
   }
 
+  async refresh(token: string): Promise<Session> {
+    const rotation = await this.sessions.rotate(token);
+    if (rotation.status === 'rotated') {
+      return rotation.session;
+    }
+    if (rotation.status === 'reused') {
+      const { userId } = rotation;
+      this.securityLog.warn({ event: 'refresh token reused', userId });
+    }
+    throw new UnauthorizedException('Login required');
+  }
+
   private logLogin(userId: number): void {
     this.securityLog.log({ event: 'login', userId });
   }

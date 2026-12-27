@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import type { CookieOptions, Response } from 'express';
+import { parseCookie } from 'cookie';
+import type { CookieOptions, Request, Response } from 'express';
 import { AppConfig } from '../config/app-config.js';
 
 @Injectable()
@@ -16,6 +17,10 @@ export class RefreshCookie {
       sameSite: 'strict',
       path: '/api/auth',
     };
+  }
+
+  read(request: Request): string | undefined {
+    return parseCookie(request.headers.cookie ?? '')[this.name];
   }
 
   set(response: Response, token: string, expires: Date): void {
