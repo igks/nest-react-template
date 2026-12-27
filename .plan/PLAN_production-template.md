@@ -61,7 +61,7 @@ SPA and API share one origin, so CORS stays off.
 | # | Phase | Status | Depends on |
 |---|-------|--------|------------|
 | 1 | Template structure and CI | DONE | D-2 |
-| 2 | Production-ready server and security baseline | IN PROGRESS | 1, D-8 |
+| 2 | Production-ready server and security baseline | IN REVIEW | 1, D-8 |
 | 3 | Login | NOT STARTED | 2 |
 | 4 | VPS deployment | NOT STARTED | 3, D-9 |
 | 5 | Security verification and template docs | NOT STARTED | 4 |
@@ -270,6 +270,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-27 | 2 | P2-5 | `/api/health/live` and `/api/health/ready` replace `/api/health`; the MySQL check gives up after 2 s. Tests cover a stopped database (through a proxy, so the real one keeps running) and a request that finishes during shutdown. `GET /api/todos` returns `{ items, nextCursor }`, 50 by default and 100 at most, with a new index; the page has a "Load more" button. |
 | 2026-12-27 | 2 | P2-6 | `npm run api:types` writes `client/src/lib/api-schema.ts` from the server's OpenAPI document; `api:check` fails in CI when it is out of date (checked with a deliberate edit). Docs page at `/api/docs`, absent in production. An `overrides` entry lets `openapi-typescript` 7 use TypeScript 6, which it does not list yet. |
 | 2026-12-27 | 2 | P2-7 | E2e reads only `.env.test` and refuses a database whose name does not end in `_test`. CI runs it on Node 22 with MySQL 8.0.46 and Node 26 with MySQL 8.4.13. |
+| 2026-12-27 | 2 | none | All tasks done, PR #2 open, CI green. Docs page and paging also checked in Firefox. Left for the owner: switch `.env` and `.env.test` to `DB_SOCKET`, then restart MySQL and confirm the app and `db:migrate` connect (the P2-2 check on the real server). |
 
 ## 10. Nginx example (P4-1)
 
