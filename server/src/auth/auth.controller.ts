@@ -4,6 +4,7 @@ import {
   HttpCode,
   HttpStatus,
   Post,
+  Req,
   Res,
 } from '@nestjs/common';
 import {
@@ -11,7 +12,7 @@ import {
   ApiDefaultResponse,
   ApiOkResponse,
 } from '@nestjs/swagger';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { ErrorBody } from '../http/error-filter.js';
 import { AuthService } from './auth.service.js';
 import { LoginDto } from './dto/login.dto.js';
@@ -44,6 +45,18 @@ export class AuthController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<void> {
     const { token, expiresAt } = await this.auth.login(email, password);
+    this.cookie.set(response, token, expiresAt);
+  }
+
+  @Post('refresh')
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse()
+  async refresh(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<void> {
+    const current = this.cookie.read(request) ?? '';
+    const { token, expiresAt } = await this.auth.refresh(current);
     this.cookie.set(response, token, expiresAt);
   }
 }

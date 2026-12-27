@@ -187,7 +187,7 @@ Closed PR #3 (branch `phase/production-template/3-login`) holds an earlier versi
   - Files: about 15; `server/src/sessions/` (new: entity, service, spec), a migration, `database-options.ts`, `server/src/auth/` (cookie, login DTO, controller, service, module, specs), `server/test/auth.e2e-spec.ts`, `client/src/lib/api-schema.ts`
   - Test: log in with curl and `-i`; expect a `Set-Cookie` with `HttpOnly`, `SameSite=Strict` and `Path=/api/auth`. A wrong password and an unknown email give the same status and body. The API log has one line for the login and one per failure, without email, password or cookie.
   - Verify: e2e covers login, both failures, the cookie attributes in development and production, and a stored hash that differs from the cookie value.
-- [ ] **P3-2b — Refresh the session with token rotation**
+- [x] **P3-2b — Refresh the session with token rotation**
   - Do: `refresh` under `/api/auth`. Replace the refresh token on every use; reuse of an old one revokes the whole session.
   - Do: refuse a session that is past its idle or maximum time.
   - Do: log token reuse as a security event.
@@ -453,6 +453,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-27 | 3 | P3-2a | `POST /api/auth/login` answers 200 without a body and sets the session cookie; `register` now does the same with 201. New `sessions` table with the SHA-256 hash of a 256-bit token and an expiry of 7 idle days, 30 days at most. The cookie is `__Secure-refresh` when `APP_ORIGIN` is https, otherwise `refresh` without `Secure`. A wrong password and an unknown email both give 401 after one Argon2id check. Logins and failures are logged as security events with the user's ID only. Tests added: 6 unit, 14 e2e. Totals: 130 unit (110 server, 20 client), 52 e2e. |
 | 2026-12-27 | 3 | P3-2a | Owner's review comments on PR #7: new `UnitOfWork` in `server/src/database/`, so `register` saves the account and its session together or not at all; services get their repositories from it. The password is hashed before the transaction starts. Results are awaited before they are passed to a function. `client/src/lib/api-schema.ts` is unchanged, because it is generated. Tests added: 4 e2e. Totals: 130 unit, 56 e2e. |
 | 2026-12-27 | 3 | P3-2a | Owner's second review of PR #7: `UsersService` and `SessionsService` have their own injected repository again. They use it when they run alone, and the transaction's repository inside `UnitOfWork.run`. Commit and rollback stay with TypeORM's `transaction`; the SQL of a registration shows one `START TRANSACTION` with `COMMIT`, or `ROLLBACK` when the session fails. Tests added: 2 e2e. Totals: 130 unit, 58 e2e. |
+| 2026-12-27 | 3 | P3-2b | `POST /api/auth/refresh` answers 200 without a body and replaces the session cookie. New `replaced_tokens` table with the hashes of used tokens; using one again deletes the session and logs `refresh token reused` with the user's ID. A session past 7 idle days or 30 days in total gives 401, as does a missing or unknown cookie. Two refreshes at once with one token count as reuse: one succeeds, then the session ends. New dependency `cookie`, to read the cookie. Tests added: 10 e2e. Totals: 130 unit, 68 e2e. |
 
 ## 14. Nginx example (P4-1)
 
