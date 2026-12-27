@@ -4,12 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "nest start --watch",
+    "dev": "NODE_ENV=development nest start --watch",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-vm-modules --disable-warning=ExperimentalWarning ../node_modules/jest/bin/jest.js",
     "build": "nest build",
-    "db:migrate": "nest build && typeorm migration:run -d dist/database/data-source.js",
-    "db:revert": "nest build && typeorm migration:revert -d dist/database/data-source.js",
+    "db:migrate": "nest build && NODE_ENV=${NODE_ENV:-development} typeorm migration:run -d dist/database/data-source.js",
+    "db:revert": "nest build && NODE_ENV=${NODE_ENV:-development} typeorm migration:revert -d dist/database/data-source.js",
     "test:e2e": "node --experimental-vm-modules --disable-warning=ExperimentalWarning ../node_modules/jest/bin/jest.js --config jest.e2e.config.js"
   },
   "dependencies": {

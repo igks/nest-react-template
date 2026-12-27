@@ -1,12 +1,18 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { databaseOptions } from './database/database-config.js';
+import { AppConfig } from './config/app-config.js';
+import { ConfigModule } from './config/config.module.js';
+import { databaseOptions } from './database/database-options.js';
 import { HealthController } from './health.controller.js';
 import { TodosModule } from './todos/todos.module.js';
 
 @Module({
   imports: [
-    TypeOrmModule.forRootAsync({ useFactory: databaseOptions }),
+    ConfigModule,
+    TypeOrmModule.forRootAsync({
+      inject: [AppConfig],
+      useFactory: (config: AppConfig) => databaseOptions(config.database),
+    }),
     TodosModule,
   ],
   controllers: [HealthController],

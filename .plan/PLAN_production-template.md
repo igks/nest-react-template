@@ -110,7 +110,7 @@ What follows from this:
 
 - [x] **P2-1: OWNER: create the test database**
   - Do (owner): create `nest_react_template_test`, a user for it, and `.env.test`.
-- [ ] **P2-2: Validated configuration**
+- [x] **P2-2: Validated configuration**
   - Do: add `server/src/config/`, which checks every variable at startup (`NODE_ENV`, `HOST`, `PORT`, `DB_*`, `APP_ORIGIN`) and stops with the names, never values, of invalid ones. Read `.env` only outside production.
   - Do: read the Vite port and allowed hosts from local environment variables.
   - Do: fix the MySQL connection. Over TCP without TLS, `mysql2` refuses a `caching_sha2_password` login that MySQL has not cached (`PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED`), for example after a MySQL restart. Support a Unix socket through an optional setting, and TLS with a verified certificate for TCP. Do not set `allowPublicKeyRetrieval` or turn off certificate checks. Update `.env.example`; the owner updates `.env` and `.env.test`.
@@ -263,6 +263,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-27 | 1 | none | Phase 1 approved by owner: PR #1 is merged. |
 | 2026-12-27 | 2 | P2-1 | Blocked, waiting for the owner: `.env.test` does not exist in the repo root, so the e2e part of the Phase 2 gate cannot run. No other Phase 2 task was started. |
 | 2026-12-27 | 2 | P2-1 | Unblocked: the owner created the database, its user and `.env.test`. The user can access only `nest_react_template_test`; migrations and the 14 existing e2e tests pass on MySQL 8.0.46. Fix planned in P2-2: `mysql2` refuses the first `caching_sha2_password` login over TCP without TLS (`PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED`) until MySQL has cached the login, so it can return after a MySQL restart. |
+| 2026-12-27 | 2 | P2-2 | Settings in `server/src/config/`; `.env` in development, `.env.test` in tests, no file in production. MySQL through a socket or TLS with a checked certificate; plain TCP is refused in production. Checked on a throwaway MySQL 8.0.46, restarted before each attempt: migrations and the app connect through the socket and TLS; a wrong CA, a wrong host name and an uncached plain TCP login are refused. For the owner: `.env` and `.env.test` still use plain TCP, so replace `DB_HOST` and `DB_PORT` with `DB_SOCKET=/var/run/mysqld/mysqld.sock`, or logins fail after the next MySQL restart. |
 
 ## 10. Nginx example (P4-1)
 
