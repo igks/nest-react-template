@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -17,6 +18,7 @@ const development = {
   DB_HOST: 'db.example',
   DB_PORT: '3307',
 };
+const accessTokenKey = randomBytes(32);
 const production = {
   ...database,
   NODE_ENV: 'production',
@@ -24,6 +26,7 @@ const production = {
   PORT: '3010',
   APP_ORIGIN: 'https://app.example',
   DB_SOCKET: '/run/some.sock',
+  ACCESS_TOKEN_KEY: accessTokenKey.toString('base64'),
 };
 
 function read(env: NodeJS.ProcessEnv): AppConfig {
@@ -49,6 +52,7 @@ describe('configuration', () => {
       host: '127.0.0.1',
       port: 3010,
       appOrigin: 'http://127.0.0.1:5000',
+      accessTokenKeys: [expect.any(Uint8Array)],
       database: {
         username: 'someone',
         password: 'not-a-real-password',
@@ -64,6 +68,7 @@ describe('configuration', () => {
       host: '::1',
       port: 8080,
       appOrigin: 'https://app.example',
+      accessTokenKeys: [accessTokenKey],
       database: { connection: { socketPath: '/run/some.sock' } },
     });
   });
@@ -74,6 +79,7 @@ describe('configuration', () => {
       'HOST',
       'PORT',
       'APP_ORIGIN',
+      'ACCESS_TOKEN_KEY',
       'DB_HOST',
       'DB_PORT',
       'DB_USER',
@@ -117,6 +123,35 @@ describe('configuration', () => {
   it('requires https for APP_ORIGIN in production', () => {
     const env = { ...production, APP_ORIGIN: 'http://app.example' };
     expect(errorFor(env)).toContain('APP_ORIGIN');
+  });
+
+  describe('access token keys', () => {
+    it('makes a new random key for each start in development', () => {
+      const [first] = read(development).accessTokenKeys;
+      const [second] = read(development).accessTokenKeys;
+      expect(first).toHaveLength(32);
+      expect(first).not.toEqual(second);
+    });
+
+    it('puts the previous key after the current one', () => {
+      const previous = randomBytes(48);
+      const env = {
+        ...production,
+        ACCESS_TOKEN_PREVIOUS_KEY: previous.toString('base64'),
+      };
+      expect(read(env).accessTokenKeys).toEqual([accessTokenKey, previous]);
+    });
+
+    it.each([
+      ['a short key', randomBytes(31).toString('base64')],
+      ['a key that is not base64', 'not base64! '.repeat(8)],
+    ])('refuses %s without showing it', (_case, value) => {
+      for (const name of ['ACCESS_TOKEN_KEY', 'ACCESS_TOKEN_PREVIOUS_KEY']) {
+        const message = errorFor({ ...production, [name]: value });
+        expect(message).toContain(name);
+        expect(message).not.toContain(value);
+      }
+    });
   });
 
   describe('database connection', () => {

@@ -48,7 +48,9 @@ Settings come from environment variables. `NODE_ENV` decides which file is read 
 | `test`        | `.env.test` | the test runner                                                  |
 | `production`  | none        | you                                                              |
 
-In production, `HOST`, `PORT`, `APP_ORIGIN` (with `https`) and the database settings are all required.
+In production, `HOST`, `PORT`, `APP_ORIGIN` (with `https`), `ACCESS_TOKEN_KEY` and the database settings are all required.
+
+**Access token key.** Create one with `openssl rand -base64 32`, and use a different one for each installation. To replace it without logging anyone out, move the old value to `ACCESS_TOKEN_PREVIOUS_KEY`, set the new one and restart; remove the old one after 10 minutes. If a key may have leaked, do not keep it as the previous key.
 
 **Connecting to MySQL.** Use the Unix socket (`DB_SOCKET`) when MySQL is on the same machine, and TCP with TLS (`DB_HOST`, `DB_PORT`, `DB_SSL_CA`) when it is not. The certificate and its host name are always checked. Plain TCP is refused in production and unreliable elsewhere: MySQL 8 only accepts such a login while it remembers an earlier one, so it fails with `PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED` after a MySQL restart.
 

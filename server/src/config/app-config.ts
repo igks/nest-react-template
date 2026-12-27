@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { isIP } from 'node:net';
 import { type DatabaseConfig, readDatabaseConfig } from './database-config.js';
 import type { EnvReader } from './env-reader.js';
@@ -12,6 +13,7 @@ export class AppConfig {
   port!: number;
   // The origin of the SPA, exactly as a browser sends it in "Origin".
   appOrigin!: string;
+  accessTokenKeys!: Uint8Array[];
   database!: DatabaseConfig;
 }
 
@@ -45,8 +47,33 @@ export function readAppConfig(reader: EnvReader): AppConfig {
     host,
     port,
     appOrigin,
+    accessTokenKeys: readAccessTokenKeys(reader),
     database: readDatabaseConfig(reader),
   };
+}
+
+function readAccessTokenKeys(reader: EnvReader): Uint8Array[] {
+  const current = reader.production
+    ? reader.required('ACCESS_TOKEN_KEY')
+    : reader.optional('ACCESS_TOKEN_KEY');
+  const previous = reader.optional('ACCESS_TOKEN_PREVIOUS_KEY');
+  const keys = [
+    current === undefined
+      ? randomBytes(32)
+      : decodeKey(reader, 'ACCESS_TOKEN_KEY', current),
+  ];
+  if (previous !== undefined) {
+    keys.push(decodeKey(reader, 'ACCESS_TOKEN_PREVIOUS_KEY', previous));
+  }
+  return keys;
+}
+
+function decodeKey(reader: EnvReader, name: string, value: string): Buffer {
+  const key = Buffer.from(value, 'base64');
+  if (value && (key.length < 32 || key.toString('base64') !== value)) {
+    reader.fail(name, 'must be at least 32 random bytes in base64');
+  }
+  return key;
 }
 
 function isOrigin(value: string, httpsOnly: boolean): boolean {
