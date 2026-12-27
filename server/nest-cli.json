@@ -3,6 +3,7 @@
   "sourceRoot": "src",
   "compilerOptions": {
     "deleteOutDir": true,
+    "assets": ["auth/common-passwords*.txt"],
     "tsConfigPath": "tsconfig.build.json"
   }
 }

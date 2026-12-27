@@ -61,8 +61,8 @@ SPA and API share one origin, so CORS stays off.
 | # | Phase | Status | Depends on |
 |---|-------|--------|------------|
 | 1 | Template structure and CI | DONE | D-2 |
-| 2 | Production-ready server and security baseline | IN REVIEW | 1, D-8 |
-| 3 | Login | NOT STARTED | 2 |
+| 2 | Production-ready server and security baseline | DONE | 1, D-8 |
+| 3 | Login | IN PROGRESS | 2 |
 | 4 | VPS deployment | NOT STARTED | 3, D-9 |
 | 5 | Security verification and template docs | NOT STARTED | 4 |
 
@@ -130,7 +130,7 @@ What follows from this:
 
 ### Phase 3: Login
 
-- [ ] **P3-1: Users and passwords**
+- [x] **P3-1: Users and passwords**
   - Do: `users` table with a unique normalised email and `created_at`. Hash with Argon2id, at least OWASP's minimum (19 MiB, 2 iterations, parallelism 1). Passwords are 12 to 128 characters, any character allowed, no composition rules, and refused if on a common-password list.
 - [ ] **P3-2: Sessions and refresh tokens**
   - Do: `sessions` table. The refresh token is 256 random bits; store only its SHA-256 hash. Replace it on every use; reuse of an old one revokes the whole session. 7 days idle, 30 days maximum.
@@ -271,6 +271,8 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-27 | 2 | P2-6 | `npm run api:types` writes `client/src/lib/api-schema.ts` from the server's OpenAPI document; `api:check` fails in CI when it is out of date (checked with a deliberate edit). Docs page at `/api/docs`, absent in production. An `overrides` entry lets `openapi-typescript` 7 use TypeScript 6, which it does not list yet. |
 | 2026-12-27 | 2 | P2-7 | E2e reads only `.env.test` and refuses a database whose name does not end in `_test`. CI runs it on Node 22 with MySQL 8.0.46 and Node 26 with MySQL 8.4.13. |
 | 2026-12-27 | 2 | none | All tasks done, PR #2 open, CI green. Docs page and paging also checked in Firefox. Left for the owner: switch `.env` and `.env.test` to `DB_SOCKET`, then restart MySQL and confirm the app and `db:migrate` connect (the P2-2 check on the real server). |
+| 2026-12-27 | 2 | none | Phase 2 approved by owner: PR #2 is merged. |
+| 2026-12-27 | 3 | P3-1 | `users` table with a unique normalised email, Argon2id at 19 MiB, 2 iterations and parallelism 1, and the rules for new passwords. The common-password list is the 10,000 most common ones of 12 or more characters from SecLists (MIT), because shorter ones are refused anyway. Tests: 16 unit, 3 e2e. |
 
 ## 10. Nginx example (P4-1)
 

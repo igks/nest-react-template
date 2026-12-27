@@ -5,6 +5,7 @@ import { ConfigModule } from './config/config.module.js';
 import { databaseOptions } from './database/database-options.js';
 import { HealthController } from './health/health.controller.js';
 import { TodosModule } from './todos/todos.module.js';
+import { UsersModule } from './users/users.module.js';
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { TodosModule } from './todos/todos.module.js';
       useFactory: (config: AppConfig) => databaseOptions(config.database),
     }),
     TodosModule,
+    UsersModule,
   ],
   controllers: [HealthController],
 })
