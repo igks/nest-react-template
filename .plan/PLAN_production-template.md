@@ -96,7 +96,7 @@ What follows from this:
 - [x] **P1-1: Toolchain**
   - Do: allow Node 22.22.2 and newer in `engines`, so Node 26 is accepted too. Set `.nvmrc` to 22 and keep `@types/node` on 22, so newer-only APIs fail the type check. Resolve the 18 moderate `npm audit` findings in the Jest development packages without `--force`; if no fix exists, record them in the backlog.
   - Verify: gate passes; `npm audit --omit=dev` reports 0.
-- [ ] **P1-2: Organise the client by feature**
+- [x] **P1-2: Organise the client by feature**
   - Do: move the todo UI to `client/src/features/todos/` and split it into components; put the shared HTTP client in `client/src/lib/`. Add routing, an error boundary and a not-found page.
   - Verify: the existing client tests pass from their new location.
 - [ ] **P1-3: Tidy the server**
@@ -253,6 +253,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-27 | none | none | D-9 decided by the owner: Nginx instead of Caddy. Example config with strict headers and rate limits added in §10. |
 | 2026-12-27 | none | none | Decided by the owner: D-2 and D-8 stay on this machine's Node 22 and MySQL 8.0, with LTS recommendations and upgrade steps in §11; D-6 uses PM2; D-7 approved; D-10 is normal registration without approval. |
 | 2026-12-27 | 1 | P1-1 | `npm audit` reports 0 for all packages: `overrides` move Jest to patched `glob` 14 and `minimatch` 11. Tests and coverage still pass. |
+| 2026-12-27 | 1 | P1-2 | Todo UI in `client/src/features/todos/`, HTTP client in `client/src/lib/`, routes with error and not-found pages in `client/src/app/` (React Router 8). The 11 existing client tests pass from their new location. |
 
 ## 10. Nginx example (P4-1)
 
