@@ -282,6 +282,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-27 | 3 | P3-8 | `npm run user:set-password` asks for the email and twice for the new password without showing it, applies the rules for new passwords and ends all sessions of that user. It refuses arguments and piped input. Also run in a real terminal, including Ctrl+C. Tests: 2 unit, 5 e2e. |
 | 2026-12-27 | 3 | none | Phase 3 closed, awaiting review. Gate green: 144 server, 46 client and 108 e2e tests; the production audit reports 0. |
 | 2026-12-27 | 3 | P3-8 | CI failed on Node 26 only: a test read a stream once, and Node 26 returns one chunk per read. The test now reads all chunks; the command itself was not affected. |
+| 2026-12-27 | 3 | P3-7 | CI showed a race in a client test, which went offline before the todos had loaded. The tests now wait for the list; checked under load and with a slow fake API. |
 
 ## 10. Nginx example (P4-1)
 

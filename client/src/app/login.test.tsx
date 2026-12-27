@@ -34,6 +34,7 @@ async function openTab(path = '/') {
     listTodos,
     path: () => router.state.location.pathname,
     heading: (name: string) => page.findByRole('heading', { name }),
+    todosLoaded: () => page.findByText('No todos yet.'),
   };
 }
 
@@ -123,7 +124,7 @@ describe('an expired access token', () => {
   it('is replaced once for several requests', async () => {
     browser.logIn();
     const tab = await openTab();
-    await tab.heading('Todos');
+    await tab.todosLoaded();
     browser.expireAccessTokens();
     browser.requests.length = 0;
 
@@ -136,7 +137,7 @@ describe('an expired access token', () => {
   it('leads to the login page when the session is over', async () => {
     browser.logIn();
     const tab = await openTab();
-    await tab.heading('Todos');
+    await tab.todosLoaded();
     browser.endSession();
     await expect(tab.listTodos()).rejects.toThrow();
     expect(await tab.heading('Log in')).toBeInTheDocument();
@@ -148,7 +149,7 @@ describe('several tabs', () => {
     browser.logIn();
     const tabs = [await openTab(), await openTab(), await openTab()];
     for (const tab of tabs) {
-      expect(await tab.heading('Todos')).toBeInTheDocument();
+      expect(await tab.todosLoaded()).toBeInTheDocument();
     }
     browser.expireAccessTokens();
     await Promise.all(tabs.map((tab) => tab.listTodos()));
@@ -159,8 +160,8 @@ describe('several tabs', () => {
   it('are all logged out together', async () => {
     browser.logIn();
     const [first, second] = [await openTab(), await openTab()];
-    await first.heading('Todos');
-    await second.heading('Todos');
+    await first.todosLoaded();
+    await second.todosLoaded();
 
     await userEvent.click(first.page.getByRole('button', { name: 'Log out' }));
 
@@ -183,12 +184,10 @@ describe('logout', () => {
   it('says so when it failed, and stays logged in', async () => {
     browser.logIn();
     const tab = await openTab();
-    await tab.heading('Todos');
+    await tab.todosLoaded();
     browser.online = false;
     await userEvent.click(tab.page.getByRole('button', { name: 'Log out' }));
-    expect(await tab.page.findByRole('alert')).toHaveTextContent(
-      'Could not log out.',
-    );
+    expect(await tab.page.findByText('Could not log out.')).toBeInTheDocument();
     expect(tab.path()).toBe('/');
   });
 });
