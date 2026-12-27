@@ -115,7 +115,7 @@ What follows from this:
   - Do: read the Vite port and allowed hosts from local environment variables.
   - Do: fix the MySQL connection. Over TCP without TLS, `mysql2` refuses a `caching_sha2_password` login that MySQL has not cached (`PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED`), for example after a MySQL restart. Support a Unix socket through an optional setting, and TLS with a verified certificate for TCP. Do not set `allowPublicKeyRetrieval` or turn off certificate checks. Update `.env.example`; the owner updates `.env` and `.env.test`.
   - Verify: the app and `db:migrate` connect right after a MySQL restart, before any other login has filled the cache. The owner restarts MySQL, because that affects every database on this machine.
-- [ ] **P2-3: Logs and errors**
+- [x] **P2-3: Logs and errors**
   - Do: JSON logs with a request ID, and one error format for all endpoints. Remove passwords, tokens, cookies and `Authorization` from logs. Unexpected errors return a generic 500 and are logged in full on the server.
 - [ ] **P2-4: HTTP hardening**
   - Do: Helmet, a small JSON body limit, request and header timeouts, rejection of unknown body fields, and a global rate limit. Trust proxy headers from loopback only, so clients cannot fake their IP. Keep CORS off.
@@ -221,7 +221,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | A01 Broken Access Control | P3-5, P3-6 |
 | A02 Security Misconfiguration | P2-2, P2-4, P4-1, P4-2, P4-6 |
 | A03 Software Supply Chain Failures | P1-1, P1-4, P5-3 |
-| A04 Cryptographic Failures | P3-1, P3-2, P3-3, P4-1, P4-5 |
+| A04 Cryptographic Failures | P2-2, P3-1, P3-2, P3-3, P4-1, P4-5 |
 | A05 Injection | P2-4, P3-7, P4-1; TypeORM parameters |
 | A06 Insecure Design | §3, P3-4, P4-1, P5-2 |
 | A07 Authentication Failures | P3-1 to P3-4, P4-1 |
@@ -264,6 +264,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-27 | 2 | P2-1 | Blocked, waiting for the owner: `.env.test` does not exist in the repo root, so the e2e part of the Phase 2 gate cannot run. No other Phase 2 task was started. |
 | 2026-12-27 | 2 | P2-1 | Unblocked: the owner created the database, its user and `.env.test`. The user can access only `nest_react_template_test`; migrations and the 14 existing e2e tests pass on MySQL 8.0.46. Fix planned in P2-2: `mysql2` refuses the first `caching_sha2_password` login over TCP without TLS (`PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED`) until MySQL has cached the login, so it can return after a MySQL restart. |
 | 2026-12-27 | 2 | P2-2 | Settings in `server/src/config/`; `.env` in development, `.env.test` in tests, no file in production. MySQL through a socket or TLS with a checked certificate; plain TCP is refused in production. Checked on a throwaway MySQL 8.0.46, restarted before each attempt: migrations and the app connect through the socket and TLS; a wrong CA, a wrong host name and an uncached plain TCP login are refused. For the owner: `.env` and `.env.test` still use plain TCP, so replace `DB_HOST` and `DB_PORT` with `DB_SOCKET=/var/run/mysqld/mysqld.sock`, or logins fail after the next MySQL restart. |
+| 2026-12-27 | 2 | P2-3 | JSON logs with pino. The request line holds only method, path, IP, status and duration; the query string, headers and body are never logged, and secret-looking fields in other logged objects are removed. Each request gets a server-made ID, returned as `X-Request-Id`. Errors are `{ statusCode, message, details? }`, also for unknown paths and malformed JSON. |
 
 ## 10. Nginx example (P4-1)
 

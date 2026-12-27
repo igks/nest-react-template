@@ -1,26 +1,23 @@
-import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request, { type Response } from 'supertest';
-import type { App } from 'supertest/types.js';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
-import { configureApp } from '../src/app-setup.js';
+import { startTestApp } from './support/test-app.js';
 import { TodoEntity } from '../src/todos/todo.entity.js';
 import type { Todo } from '../src/todos/todo.js';
 
 type TodoJson = Omit<Todo, 'createdAt'> & { createdAt: string };
 
 describe('/api/todos with MySQL', () => {
-  let app: INestApplication<App>;
+  let app: NestExpressApplication;
   const createdIds: number[] = [];
 
   async function startApp(): Promise<void> {
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
-    app = moduleRef.createNestApplication();
-    configureApp(app);
-    await app.init();
+    ({ app } = await startTestApp(moduleRef));
   }
 
   beforeAll(async () => {

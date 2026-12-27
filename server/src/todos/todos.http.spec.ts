@@ -1,15 +1,14 @@
-import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
-import type { App } from 'supertest/types.js';
 import request from 'supertest';
 import { InMemoryTodoStore } from '../../test/support/in-memory-todo-store.js';
-import { configureApp } from '../app-setup.js';
+import { startTestApp } from '../../test/support/test-app.js';
 import { TodoStore } from './todo-store.js';
 import { TodosController } from './todos.controller.js';
 import { TodosService } from './todos.service.js';
 
 describe('/api/todos', () => {
-  let app: INestApplication<App>;
+  let app: NestExpressApplication;
 
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -19,9 +18,7 @@ describe('/api/todos', () => {
         { provide: TodoStore, useClass: InMemoryTodoStore },
       ],
     }).compile();
-    app = moduleRef.createNestApplication();
-    configureApp(app);
-    await app.init();
+    ({ app } = await startTestApp(moduleRef));
   });
 
   afterEach(async () => {

@@ -1,20 +1,17 @@
-import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
-import type { App } from 'supertest/types.js';
 import request from 'supertest';
-import { configureApp } from './app-setup.js';
+import { startTestApp } from '../test/support/test-app.js';
 import { HealthController } from './health.controller.js';
 
 describe('GET /api/health', () => {
-  let app: INestApplication<App>;
+  let app: NestExpressApplication;
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       controllers: [HealthController],
     }).compile();
-    app = moduleRef.createNestApplication();
-    configureApp(app);
-    await app.init();
+    ({ app } = await startTestApp(moduleRef));
   });
 
   afterAll(async () => {
