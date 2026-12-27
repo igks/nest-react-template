@@ -2,6 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { InMemoryTodoStore } from '../../test/support/in-memory-todo-store.js';
+import { loggedIn, loginProviders } from '../../test/support/logged-in.js';
 import { startTestApp } from '../../test/support/test-app.js';
 import { TodoStore } from './todo-store.js';
 import { TodosController } from './todos.controller.js';
@@ -9,23 +10,42 @@ import { TodosService } from './todos.service.js';
 
 describe('/api/todos', () => {
   let app: NestExpressApplication;
+  let user: Awaited<ReturnType<typeof loggedIn>>;
 
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
       controllers: [TodosController],
       providers: [
+        ...loginProviders,
         TodosService,
         { provide: TodoStore, useClass: InMemoryTodoStore },
       ],
     }).compile();
     ({ app } = await startTestApp(moduleRef));
+    user = await loggedIn(app);
   });
 
   afterEach(async () => {
     await app?.close();
   });
 
-  const api = () => request(app.getHttpServer());
+  const api = () => user;
+
+  it('requires login', async () => {
+    await request(app.getHttpServer())
+      .get('/api/todos')
+      .expect(401, { statusCode: 401, message: 'Login required' });
+  });
+
+  it("does not show or change another user's todo", async () => {
+    const id = await add('private');
+    const other = await loggedIn(app, 2);
+    await other.get('/api/todos').expect(200, { items: [], nextCursor: null });
+    await other.patch(`/api/todos/${id}`).send({ done: true }).expect(404);
+    await other.delete(`/api/todos/${id}`).expect(404);
+    const { body } = await api().get('/api/todos').expect(200);
+    expect(body.items).toMatchObject([{ id, done: false }]);
+  });
 
   async function add(title: string): Promise<number> {
     const response = await api().post('/api/todos').send({ title }).expect(201);

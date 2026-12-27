@@ -1,8 +1,8 @@
 # nest-react-template
 
-A small todo app for one person: add a todo, see the list, mark a todo done or not done, and delete it. The page is React (`client/`) and the API is NestJS (`server/`).
+A small todo app: create an account, then add a todo, see your list, mark a todo done or not done, and delete it. Each user sees only their own todos. The page is React (`client/`) and the API is NestJS (`server/`).
 
-Todos are stored in one MySQL table, so they are still there after a restart.
+Everything is stored in MySQL, so it is still there after a restart.
 
 ## Requirements
 
@@ -60,7 +60,7 @@ In production, `HOST`, `PORT`, `APP_ORIGIN` (with `https`), `ACCESS_TOKEN_KEY`, 
 npm run dev
 ```
 
-This one command starts both the API (port 3010) and the page (port 5000). Open <http://127.0.0.1:5000>; the page reaches the API through `/api`. Both listen on this machine only, because there is no login. Press Ctrl+C to stop both.
+This one command starts both the API (port 3010) and the page (port 5000). Open <http://127.0.0.1:5000>; the page reaches the API through `/api`. Both listen on this machine only. Press Ctrl+C to stop both.
 
 ## Checks
 
@@ -81,7 +81,7 @@ To test the API against MySQL, create `.env.test` in the same way as `.env`. Its
 npm run test:e2e
 ```
 
-It applies any pending migration and deletes only the todos it creates.
+It applies any pending migration and deletes only the users and todos it creates.
 
 ## API
 
@@ -95,10 +95,14 @@ The client's types in `client/src/lib/api-schema.ts` are generated from the serv
 | `/api/health/ready` | 200 when MySQL answers too, otherwise 503                          |
 | any error           | `{ "statusCode", "message" }`, plus `"details"` for invalid fields |
 
+Every endpoint needs an access token (`Authorization: Bearer ...`), except the ones marked `@Public(true)`: health, `register`, `login`, `refresh` and `logout`.
+
 Requests other than `GET` to `/api/auth` must come from the page itself: `Origin` has to equal `APP_ORIGIN`, and the header `X-CSRF: 1` is required. So the "Try it out" button of the API documentation cannot log in.
 
 Every response has an `X-Request-Id` header; the log lines of that request carry the same ID.
 
 ## Database changes
 
-`npm run db:migrate` applies pending migrations; run it again after pulling changes. `npm run db:revert` undoes the latest one. Undoing the first migration drops the `todos` table and every todo in it.
+`npm run db:migrate` applies pending migrations; run it again after pulling changes. `npm run db:revert` undoes the latest one. Undoing a migration that created a table drops that table with everything in it.
+
+Todos from before there were users have no owner. The migration that adds the owner stops when it finds any, so delete them first.

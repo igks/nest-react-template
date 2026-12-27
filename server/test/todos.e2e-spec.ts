@@ -1,50 +1,37 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Test } from '@nestjs/testing';
-import request, { type Response } from 'supertest';
+import type { Response } from 'supertest';
 import { DataSource } from 'typeorm';
-import { AppModule } from '../src/app.module.js';
-import { startTestApp } from './support/test-app.js';
 import { TodoEntity } from '../src/todos/todo.entity.js';
 import { encodeCursor } from '../src/todos/todo-cursor.js';
 import type { Todo } from '../src/todos/todo.js';
+import { startE2eApp } from './support/e2e-app.js';
+import { type TestUser, TestUsers } from './support/test-users.js';
 
 type TodoJson = Omit<Todo, 'createdAt'> & { createdAt: string };
 
 describe('/api/todos with MySQL', () => {
   let app: NestExpressApplication;
-  const createdIds: number[] = [];
-
-  async function startApp(): Promise<void> {
-    const moduleRef = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-    ({ app } = await startTestApp(moduleRef));
-  }
+  let user: TestUser;
+  const users = new TestUsers(() => app);
 
   beforeAll(async () => {
-    await startApp();
-    await app.get(DataSource).runMigrations();
+    ({ app } = await startE2eApp());
   });
 
-  afterEach(async () => {
-    const ids = createdIds.splice(0);
-    if (ids.length > 0) {
-      await app.get(DataSource).getRepository(TodoEntity).delete(ids);
-    }
+  beforeEach(async () => {
+    user = await users.register();
+    user.browser.set('Authorization', `Bearer ${user.accessToken}`);
   });
 
   afterAll(async () => {
+    await users.remove();
     await app?.close();
   });
 
-  const api = () => request(app.getHttpServer());
+  const api = () => user.browser;
 
   async function post(body: object): Promise<Response> {
-    const response = await api().post('/api/todos').send(body);
-    if (Number.isInteger(response.body.id)) {
-      createdIds.push(response.body.id);
-    }
-    return response;
+    return api().post('/api/todos').send(body);
   }
 
   async function add(title: string): Promise<TodoJson> {
@@ -207,7 +194,14 @@ describe('/api/todos with MySQL', () => {
     const todo = await add('survives');
 
     await app.close();
-    await startApp();
+    ({ app } = await startE2eApp());
+    const browser = users.browser();
+    const { body } = await browser
+      .post('/api/auth/login')
+      .send({ email: user.email, password: user.password })
+      .expect(200);
+    browser.set('Authorization', `Bearer ${body.accessToken}`);
+    user = { ...user, browser };
 
     expect(await find(todo.id)).toEqual(todo);
   });

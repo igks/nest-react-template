@@ -1,4 +1,5 @@
-import { Column, Entity, Index, PrimaryColumn } from 'typeorm';
+import { Column, Entity, ForeignKey, Index, PrimaryColumn } from 'typeorm';
+import { UserEntity } from '../users/user.entity.js';
 
 @Entity('sessions')
 export class SessionEntity {
@@ -7,6 +8,10 @@ export class SessionEntity {
 
   @Column({ name: 'user_id', type: 'int', unsigned: true })
   @Index('idx_sessions_user_id')
+  @ForeignKey(() => UserEntity, {
+    name: 'fk_sessions_user_id',
+    onDelete: 'CASCADE',
+  })
   userId!: number;
 
   @Column({ name: 'token_hash', type: 'binary', length: 32 })

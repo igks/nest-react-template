@@ -13,6 +13,11 @@ export async function startE2eApp(
     .useValue({ ...loadAppConfig(), ...overrides })
     .compile();
   const testApp = await startTestApp(moduleRef);
-  await testApp.app.get(DataSource).runMigrations();
+  try {
+    await testApp.app.get(DataSource).runMigrations();
+  } catch (error) {
+    await testApp.app.close();
+    throw error;
+  }
   return testApp;
 }

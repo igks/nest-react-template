@@ -20,13 +20,14 @@ import {
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { ErrorBody } from '../http/error-filter.js';
-import { AccessTokenGuard, CurrentLogin } from './access-token.guard.js';
+import { CurrentLogin } from './access-token.guard.js';
 import { AccessTokens, type Login } from './access-tokens.js';
 import { AuthService } from './auth.service.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { AccessTokenBody, Account } from './dto/responses.js';
+import { Public } from './public.js';
 import { RefreshCookie } from './refresh-cookie.js';
 import { SameOriginGuard } from './same-origin.guard.js';
 import type { Session } from './sessions.service.js';
@@ -42,6 +43,7 @@ export class AuthController {
   ) {}
 
   @Post('register')
+  @Public(true)
   @ApiCreatedResponse({ type: AccessTokenBody })
   async register(
     @Body() { email, password }: RegisterDto,
@@ -55,6 +57,7 @@ export class AuthController {
   }
 
   @Post('login')
+  @Public(true)
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: AccessTokenBody })
   async login(
@@ -69,6 +72,7 @@ export class AuthController {
   }
 
   @Post('refresh')
+  @Public(true)
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: AccessTokenBody })
   async refresh(
@@ -86,6 +90,7 @@ export class AuthController {
   }
 
   @Post('logout')
+  @Public(true)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
   async logout(
@@ -97,7 +102,6 @@ export class AuthController {
   }
 
   @Post('logout-all')
-  @UseGuards(AccessTokenGuard)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiBearerAuth()
   @ApiNoContentResponse()
@@ -111,7 +115,6 @@ export class AuthController {
   }
 
   @Get('me')
-  @UseGuards(AccessTokenGuard)
   @ApiBearerAuth()
   @ApiOkResponse({ type: Account })
   me(@CurrentLogin() { userId }: Login): Promise<Account> {
@@ -119,7 +122,6 @@ export class AuthController {
   }
 
   @Post('change-password')
-  @UseGuards(AccessTokenGuard)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiBearerAuth()
   @ApiNoContentResponse()

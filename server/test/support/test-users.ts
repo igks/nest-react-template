@@ -49,7 +49,7 @@ export class TestUsers {
 
   async remove(): Promise<void> {
     await this.app()
-      .get(DataSource)
+      ?.get(DataSource)
       .getRepository(UserEntity)
       .delete({ email: Like(`${this.run}-%`) });
   }

@@ -5,6 +5,7 @@ import {
   ApiProperty,
 } from '@nestjs/swagger';
 import { DataSource } from 'typeorm';
+import { Public } from '../auth/public.js';
 import { ErrorBody } from '../http/error-filter.js';
 
 const databaseTimeoutMs = 2_000;
@@ -16,6 +17,7 @@ class HealthStatus {
 
 @ApiDefaultResponse({ type: ErrorBody })
 @Controller('health')
+@Public(true)
 export class HealthController {
   constructor(private readonly dataSource: DataSource) {}
 

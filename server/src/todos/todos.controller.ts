@@ -12,11 +12,14 @@ import {
   Query,
 } from '@nestjs/common';
 import {
+  ApiBearerAuth,
   ApiCreatedResponse,
   ApiDefaultResponse,
   ApiNoContentResponse,
   ApiOkResponse,
 } from '@nestjs/swagger';
+import { CurrentLogin } from '../auth/access-token.guard.js';
+import type { Login } from '../auth/access-tokens.js';
 import { ErrorBody } from '../http/error-filter.js';
 import { CreateTodoDto } from './dto/create-todo.dto.js';
 import { ListTodosQuery } from './dto/list-todos.query.js';
@@ -28,6 +31,7 @@ const todoId = new ParseIntPipe({
   errorHttpStatusCode: HttpStatus.NOT_FOUND,
 });
 
+@ApiBearerAuth()
 @ApiDefaultResponse({ type: ErrorBody })
 @Controller('todos')
 export class TodosController {
@@ -35,29 +39,39 @@ export class TodosController {
 
   @Get()
   @ApiOkResponse({ type: TodoPage })
-  list(@Query() query: ListTodosQuery): Promise<TodoPage> {
-    return this.todos.list(query.limit, query.cursor);
+  list(
+    @CurrentLogin() { userId }: Login,
+    @Query() query: ListTodosQuery,
+  ): Promise<TodoPage> {
+    return this.todos.list(userId, query.limit, query.cursor);
   }
 
   @Post()
   @ApiCreatedResponse({ type: Todo })
-  create(@Body() body: CreateTodoDto): Promise<Todo> {
-    return this.todos.create(body.title);
+  create(
+    @CurrentLogin() { userId }: Login,
+    @Body() body: CreateTodoDto,
+  ): Promise<Todo> {
+    return this.todos.create(userId, body.title);
   }
 
   @Patch(':id')
   @ApiOkResponse({ type: Todo })
   setDone(
+    @CurrentLogin() { userId }: Login,
     @Param('id', todoId) id: number,
     @Body() body: UpdateTodoDto,
   ): Promise<Todo> {
-    return this.todos.setDone(id, body.done);
+    return this.todos.setDone(userId, id, body.done);
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
-  remove(@Param('id', todoId) id: number): Promise<void> {
-    return this.todos.remove(id);
+  remove(
+    @CurrentLogin() { userId }: Login,
+    @Param('id', todoId) id: number,
+  ): Promise<void> {
+    return this.todos.remove(userId, id);
   }
 }

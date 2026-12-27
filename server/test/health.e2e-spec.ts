@@ -3,12 +3,10 @@ import { connect, createServer, type Server, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Test } from '@nestjs/testing';
-import request from 'supertest';
-import { AppModule } from '../src/app.module.js';
-import { AppConfig } from '../src/config/app-config.js';
+import type { AppConfig } from '../src/config/app-config.js';
 import { loadAppConfig } from '../src/config/load-config.js';
-import { startTestApp } from './support/test-app.js';
+import { startE2eApp } from './support/e2e-app.js';
+import { type TestUser, TestUsers } from './support/test-users.js';
 
 // Stands between the API and MySQL, so a test can "stop" the database without
 // touching the real one.
@@ -53,27 +51,31 @@ class DatabaseProxy {
 describe('a stopped database', () => {
   let app: NestExpressApplication;
   let proxy: DatabaseProxy;
+  let user: TestUser;
+  const users = new TestUsers(() => app);
 
   beforeAll(async () => {
     const config = loadAppConfig();
     proxy = new DatabaseProxy(config.database.connection);
     await proxy.start();
     const connection = { socketPath: proxy.socketPath };
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(AppConfig)
-      .useValue({ ...config, database: { ...config.database, connection } })
-      .compile();
-    ({ app } = await startTestApp(moduleRef));
+    ({ app } = await startE2eApp({
+      database: { ...config.database, connection },
+    }));
+    user = await users.register();
   });
 
   afterAll(async () => {
+    await users.remove();
     await app?.close();
     await proxy.stop();
   });
 
   it('makes the API not ready until it is back', async () => {
     const get = (path: string) =>
-      request(app.getHttpServer()).get(`/api/${path}`);
+      user.browser
+        .get(`/api/${path}`)
+        .set('Authorization', `Bearer ${user.accessToken}`);
     await get('health/ready').expect(200, { status: 'ok' });
 
     await proxy.stop();

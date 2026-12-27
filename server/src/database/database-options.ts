@@ -8,6 +8,7 @@ import { CreateTodos1798156800000 } from './migrations/1798156800000-create-todo
 import { IndexTodosForPaging1798329600000 } from './migrations/1798329600000-index-todos-for-paging.js';
 import { CreateUsers1798336800000 } from './migrations/1798336800000-create-users.js';
 import { CreateSessions1798340400000 } from './migrations/1798340400000-create-sessions.js';
+import { AddUserToTodos1798344000000 } from './migrations/1798344000000-add-user-to-todos.js';
 
 export function databaseOptions(config: DatabaseConfig): DataSourceOptions {
   const { username, password, database, connection } = config;
@@ -26,6 +27,7 @@ export function databaseOptions(config: DatabaseConfig): DataSourceOptions {
       IndexTodosForPaging1798329600000,
       CreateUsers1798336800000,
       CreateSessions1798340400000,
+      AddUserToTodos1798344000000,
     ],
   };
 }
