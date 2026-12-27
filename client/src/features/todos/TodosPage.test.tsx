@@ -19,17 +19,22 @@ const bread: api.Todo = {
   createdAt: '2026-01-02T10:00:00.000Z',
 };
 
+const page = (
+  items: api.Todo[],
+  nextCursor: string | null = null,
+): api.TodoPage => ({ items, nextCursor });
+
 const titles = () =>
   screen.getAllByRole('listitem').map((item) => item.textContent);
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(api.listTodos).mockResolvedValue([bread, milk]);
+  vi.mocked(api.listTodos).mockResolvedValue(page([bread, milk]));
 });
 
 describe('list', () => {
   it('shows a loading state until the todos arrive', async () => {
-    let resolve: (todos: api.Todo[]) => void = () => {};
+    let resolve: (page: api.TodoPage) => void = () => {};
     vi.mocked(api.listTodos).mockReturnValue(
       new Promise((done) => {
         resolve = done;
@@ -40,7 +45,7 @@ describe('list', () => {
     expect(screen.getByText('Loading…')).toBeInTheDocument();
     expect(screen.queryByText('No todos yet.')).not.toBeInTheDocument();
 
-    resolve([milk]);
+    resolve(page([milk]));
     expect(await screen.findByText('Buy milk')).toBeInTheDocument();
     expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
   });
@@ -59,7 +64,7 @@ describe('list', () => {
   });
 
   it('shows an empty state', async () => {
-    vi.mocked(api.listTodos).mockResolvedValue([]);
+    vi.mocked(api.listTodos).mockResolvedValue(page([]));
     render(<TodosPage />);
     expect(await screen.findByText('No todos yet.')).toBeInTheDocument();
   });
@@ -73,6 +78,44 @@ describe('list', () => {
     expect(screen.queryByText('No todos yet.')).not.toBeInTheDocument();
     expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
+  });
+});
+
+describe('load more', () => {
+  const button = () => screen.queryByRole('button', { name: 'Load more' });
+
+  it('adds the next page below and stops at the last one', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.listTodos)
+      .mockResolvedValueOnce(page([bread], 'next'))
+      .mockResolvedValueOnce(page([milk]));
+    render(<TodosPage />);
+    await screen.findByText('Bake bread');
+
+    await user.click(button()!);
+
+    expect(await screen.findByText('Buy milk')).toBeInTheDocument();
+    expect(api.listTodos).toHaveBeenLastCalledWith('next');
+    expect(titles()[0]).toContain('Bake bread');
+    expect(titles()[1]).toContain('Buy milk');
+    expect(button()).not.toBeInTheDocument();
+  });
+
+  it('can be tried again after a failure', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.listTodos)
+      .mockResolvedValueOnce(page([bread], 'next'))
+      .mockRejectedValueOnce(new Error('down'));
+    render(<TodosPage />);
+    await screen.findByText('Bake bread');
+
+    await user.click(button()!);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not load more todos.',
+    );
+    expect(screen.getByText('Bake bread')).toBeInTheDocument();
+    expect(button()).toBeEnabled();
   });
 });
 

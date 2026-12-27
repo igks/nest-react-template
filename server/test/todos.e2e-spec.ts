@@ -1,26 +1,24 @@
-import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request, { type Response } from 'supertest';
-import type { App } from 'supertest/types.js';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
-import { configureApp } from '../src/app-setup.js';
+import { startTestApp } from './support/test-app.js';
 import { TodoEntity } from '../src/todos/todo.entity.js';
+import { encodeCursor } from '../src/todos/todo-cursor.js';
 import type { Todo } from '../src/todos/todo.js';
 
 type TodoJson = Omit<Todo, 'createdAt'> & { createdAt: string };
 
 describe('/api/todos with MySQL', () => {
-  let app: INestApplication<App>;
+  let app: NestExpressApplication;
   const createdIds: number[] = [];
 
   async function startApp(): Promise<void> {
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
-    app = moduleRef.createNestApplication();
-    configureApp(app);
-    await app.init();
+    ({ app } = await startTestApp(moduleRef));
   }
 
   beforeAll(async () => {
@@ -56,8 +54,17 @@ describe('/api/todos with MySQL', () => {
   }
 
   async function list(): Promise<TodoJson[]> {
-    const response = await api().get('/api/todos').expect(200);
-    return response.body;
+    const todos: TodoJson[] = [];
+    let cursor: string | undefined;
+    do {
+      const response = await api()
+        .get('/api/todos')
+        .query({ limit: 100, cursor })
+        .expect(200);
+      todos.push(...response.body.items);
+      cursor = response.body.nextCursor ?? undefined;
+    } while (cursor);
+    return todos;
   }
 
   async function find(id: number): Promise<TodoJson | undefined> {
@@ -109,6 +116,31 @@ describe('/api/todos with MySQL', () => {
     const listed = (await list()).map((todo) => todo.id);
 
     expect(listed.filter((id) => ids.includes(id))).toEqual([a.id, c.id, b.id]);
+  });
+
+  it('continues a page between todos of the same moment', async () => {
+    const createdAt = new Date('2001-01-01T00:00:00.123Z');
+    const ids: number[] = [];
+    for (const title of ['a', 'b', 'c']) {
+      ids.unshift((await add(title)).id);
+    }
+    await app
+      .get(DataSource)
+      .getRepository(TodoEntity)
+      .update(ids, { createdAt });
+
+    const found: number[] = [];
+    let cursor = encodeCursor({ createdAt, id: ids[0]! + 1 });
+    for (let page = 0; page < ids.length; page++) {
+      const { body } = await api()
+        .get('/api/todos')
+        .query({ limit: 1, cursor })
+        .expect(200);
+      found.push(body.items[0].id);
+      cursor = body.nextCursor;
+    }
+
+    expect(found).toEqual(ids);
   });
 
   it('marks only the given todo done and not done again', async () => {

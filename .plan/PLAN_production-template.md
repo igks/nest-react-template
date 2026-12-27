@@ -29,7 +29,7 @@ npm run test
 npm run build
 ```
 
-From Phase 2 also: `npm run test:e2e`, against the separate test database (D-8).
+From Phase 2 also: `npm run test:e2e`, against the separate test database (D-8), and `npm run api:check`. The last one rebuilds `server/dist`, so do not run it at the same time as `npm run build`.
 
 ### 0.4 Self-review checklist
 - [ ] New behaviour has tests, including the refused and failing cases.
@@ -60,8 +60,8 @@ SPA and API share one origin, so CORS stays off.
 
 | # | Phase | Status | Depends on |
 |---|-------|--------|------------|
-| 1 | Template structure and CI | IN REVIEW | D-2 |
-| 2 | Production-ready server and security baseline | NOT STARTED | 1, D-8 |
+| 1 | Template structure and CI | DONE | D-2 |
+| 2 | Production-ready server and security baseline | IN REVIEW | 1, D-8 |
 | 3 | Login | NOT STARTED | 2 |
 | 4 | VPS deployment | NOT STARTED | 3, D-9 |
 | 5 | Security verification and template docs | NOT STARTED | 4 |
@@ -108,20 +108,22 @@ What follows from this:
 
 ### Phase 2: Production-ready server and security baseline
 
-- [ ] **P2-1: OWNER: create the test database**
+- [x] **P2-1: OWNER: create the test database**
   - Do (owner): create `nest_react_template_test`, a user for it, and `.env.test`.
-- [ ] **P2-2: Validated configuration**
+- [x] **P2-2: Validated configuration**
   - Do: add `server/src/config/`, which checks every variable at startup (`NODE_ENV`, `HOST`, `PORT`, `DB_*`, `APP_ORIGIN`) and stops with the names, never values, of invalid ones. Read `.env` only outside production.
   - Do: read the Vite port and allowed hosts from local environment variables.
-- [ ] **P2-3: Logs and errors**
+  - Do: fix the MySQL connection. Over TCP without TLS, `mysql2` refuses a `caching_sha2_password` login that MySQL has not cached (`PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED`), for example after a MySQL restart. Support a Unix socket through an optional setting, and TLS with a verified certificate for TCP. Do not set `allowPublicKeyRetrieval` or turn off certificate checks. Update `.env.example`; the owner updates `.env` and `.env.test`.
+  - Verify: the app and `db:migrate` connect right after a MySQL restart, before any other login has filled the cache. The owner restarts MySQL, because that affects every database on this machine.
+- [x] **P2-3: Logs and errors**
   - Do: JSON logs with a request ID, and one error format for all endpoints. Remove passwords, tokens, cookies and `Authorization` from logs. Unexpected errors return a generic 500 and are logged in full on the server.
-- [ ] **P2-4: HTTP hardening**
+- [x] **P2-4: HTTP hardening**
   - Do: Helmet, a small JSON body limit, request and header timeouts, rejection of unknown body fields, and a global rate limit. Trust proxy headers from loopback only, so clients cannot fake their IP. Keep CORS off.
-- [ ] **P2-5: Health, shutdown and paging**
+- [x] **P2-5: Health, shutdown and paging**
   - Do: `/api/health/live` (process up) and `/api/health/ready` (MySQL answers, 503 if not). Finish open requests on shutdown. Page `GET /api/todos` by cursor with a maximum size.
-- [ ] **P2-6: API documentation**
+- [x] **P2-6: API documentation**
   - Do: generate OpenAPI and the client's types from it; serve the docs page only outside production. CI fails if the generated types are out of date.
-- [ ] **P2-7: Separate e2e database**
+- [x] **P2-7: Separate e2e database**
   - Do: point `test:e2e` to `.env.test` and refuse to run unless the database name ends in `_test`. Run it in CI on Node 22 with MySQL 8.0 and on Node 26 with MySQL 8.4, so the recommended upgrade stays tested.
 
 **Exit:** gate and e2e pass; tests cover a missing setting, an oversized body, an unknown field, a rate-limited client and a stopped database.
@@ -219,9 +221,9 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | A01 Broken Access Control | P3-5, P3-6 |
 | A02 Security Misconfiguration | P2-2, P2-4, P4-1, P4-2, P4-6 |
 | A03 Software Supply Chain Failures | P1-1, P1-4, P5-3 |
-| A04 Cryptographic Failures | P3-1, P3-2, P3-3, P4-1, P4-5 |
+| A04 Cryptographic Failures | P2-2, P3-1, P3-2, P3-3, P4-1, P4-5 |
 | A05 Injection | P2-4, P3-7, P4-1; TypeORM parameters |
-| A06 Insecure Design | §3, P3-4, P4-1, P5-2 |
+| A06 Insecure Design | §3, P2-4, P3-4, P4-1, P5-2 |
 | A07 Authentication Failures | P3-1 to P3-4, P4-1 |
 | A08 Software or Data Integrity Failures | P1-4, P4-4 |
 | A09 Security Logging and Alerting Failures | P2-3, P3-4, P4-6 |
@@ -243,6 +245,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | Shared rate-limit store | Needed only with more than one API process |
 | Error tracking service | Optional per project |
 | Remove the `overrides` for `glob` and `minimatch` in `package.json` | They replace vulnerable versions used by Jest; drop them once Jest itself depends on patched ones |
+| Remove the `overrides` for `openapi-typescript` in `package.json` | Version 7.13 lists only TypeScript 5 as supported, but works with 6 |
 
 ## 9. Progress log
 
@@ -258,6 +261,16 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-27 | 1 | P1-4 | Workflow and Dependabot files written; the gate passes locally on Node 22 and 26. Blocked: the GitHub token on this machine has no `workflow` scope, so the commit cannot be pushed and CI has not run yet. |
 | 2026-12-27 | 1 | P1-4 | Unblocked: the token now has `workflow` scope. CI is green on PR #1: the five gate commands on Node 22 and 26, and the production audit. |
 | 2026-12-27 | 1 | P1-2 | Owner's review comment on PR #1: `send` in `client/src/lib/http.ts` now accepts only the HTTP methods the client uses. |
+| 2026-12-27 | 1 | none | Phase 1 approved by owner: PR #1 is merged. |
+| 2026-12-27 | 2 | P2-1 | Blocked, waiting for the owner: `.env.test` does not exist in the repo root, so the e2e part of the Phase 2 gate cannot run. No other Phase 2 task was started. |
+| 2026-12-27 | 2 | P2-1 | Unblocked: the owner created the database, its user and `.env.test`. The user can access only `nest_react_template_test`; migrations and the 14 existing e2e tests pass on MySQL 8.0.46. Fix planned in P2-2: `mysql2` refuses the first `caching_sha2_password` login over TCP without TLS (`PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED`) until MySQL has cached the login, so it can return after a MySQL restart. |
+| 2026-12-27 | 2 | P2-2 | Settings in `server/src/config/`; `.env` in development, `.env.test` in tests, no file in production. MySQL through a socket or TLS with a checked certificate; plain TCP is refused in production. Checked on a throwaway MySQL 8.0.46, restarted before each attempt: migrations and the app connect through the socket and TLS; a wrong CA, a wrong host name and an uncached plain TCP login are refused. For the owner: `.env` and `.env.test` still use plain TCP, so replace `DB_HOST` and `DB_PORT` with `DB_SOCKET=/var/run/mysqld/mysqld.sock`, or logins fail after the next MySQL restart. |
+| 2026-12-27 | 2 | P2-3 | JSON logs with pino. The request line holds only method, path, IP, status and duration; the query string, headers and body are never logged, and secret-looking fields in other logged objects are removed. Each request gets a server-made ID, returned as `X-Request-Id`. Errors are `{ statusCode, message, details? }`, also for unknown paths and malformed JSON. |
+| 2026-12-27 | 2 | P2-4 | Helmet with a CSP that allows nothing, JSON bodies up to 16 KB and no other body type, 10 s for headers and 30 s for a whole request, unknown fields refused, 300 requests per minute per client IP (IPv6 per /64). `X-Forwarded-For` counts only from loopback. CORS is off. Node checks timeouts every 30 s, so a slow client can last up to 30 s longer; Nginx is stricter. |
+| 2026-12-27 | 2 | P2-5 | `/api/health/live` and `/api/health/ready` replace `/api/health`; the MySQL check gives up after 2 s. Tests cover a stopped database (through a proxy, so the real one keeps running) and a request that finishes during shutdown. `GET /api/todos` returns `{ items, nextCursor }`, 50 by default and 100 at most, with a new index; the page has a "Load more" button. |
+| 2026-12-27 | 2 | P2-6 | `npm run api:types` writes `client/src/lib/api-schema.ts` from the server's OpenAPI document; `api:check` fails in CI when it is out of date (checked with a deliberate edit). Docs page at `/api/docs`, absent in production. An `overrides` entry lets `openapi-typescript` 7 use TypeScript 6, which it does not list yet. |
+| 2026-12-27 | 2 | P2-7 | E2e reads only `.env.test` and refuses a database whose name does not end in `_test`. CI runs it on Node 22 with MySQL 8.0.46 and Node 26 with MySQL 8.4.13. |
+| 2026-12-27 | 2 | none | All tasks done, PR #2 open, CI green. Docs page and paging also checked in Firefox. Left for the owner: switch `.env` and `.env.test` to `DB_SOCKET`, then restart MySQL and confirm the app and `db:migrate` connect (the P2-2 check on the real server). |
 
 ## 10. Nginx example (P4-1)
 

@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
-import { databaseOptions } from './database-config.js';
+import { loadDatabaseConfig } from '../config/load-config.js';
+import { databaseOptions } from './database-options.js';
 
-export default new DataSource(databaseOptions());
+export default new DataSource(databaseOptions(loadDatabaseConfig()));

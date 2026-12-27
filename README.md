@@ -27,23 +27,9 @@ Todos are stored in one MySQL table, so they are still there after a restart.
    chmod 600 .env
    ```
 
-   It needs exactly these variables:
+   Fill in the values. `.env.example` explains each one. The API checks them at startup and stops with the names, never the values, of the ones that are missing or invalid.
 
-   | Variable      | What to put in it                        |
-   | ------------- | ---------------------------------------- |
-   | `DB_HOST`     | host of the MySQL server on this machine |
-   | `DB_PORT`     | port of that MySQL server                |
-   | `DB_USER`     | the MySQL user created above             |
-   | `DB_PASSWORD` | the password you chose                   |
-   | `DB_NAME`     | the database created above               |
-
-3. Check the file. This prints nothing when all variables are set, and otherwise lists only the names of the missing ones:
-
-   ```bash
-   node --env-file=.env -e "const m=['DB_HOST','DB_PORT','DB_USER','DB_PASSWORD','DB_NAME'].filter(k=>!process.env[k]);if(m.length){console.error('Missing: '+m.join(', '));process.exit(1)}"
-   ```
-
-4. Install the packages and create the table:
+3. Install the packages and create the table:
 
    ```bash
    npm ci
@@ -51,6 +37,20 @@ Todos are stored in one MySQL table, so they are still there after a restart.
    ```
 
 `.env` is ignored by git. Never commit it.
+
+## Configuration
+
+Settings come from environment variables. `NODE_ENV` decides which file is read as well; real environment variables win over the file.
+
+| `NODE_ENV`    | File        | Set by                                                           |
+| ------------- | ----------- | ---------------------------------------------------------------- |
+| `development` | `.env`      | `npm run dev`, and `npm run db:migrate` unless it is set already |
+| `test`        | `.env.test` | the test runner                                                  |
+| `production`  | none        | you                                                              |
+
+In production, `HOST`, `PORT`, `APP_ORIGIN` (with `https`) and the database settings are all required.
+
+**Connecting to MySQL.** Use the Unix socket (`DB_SOCKET`) when MySQL is on the same machine, and TCP with TLS (`DB_HOST`, `DB_PORT`, `DB_SSL_CA`) when it is not. The certificate and its host name are always checked. Plain TCP is refused in production and unreliable elsewhere: MySQL 8 only accepts such a login while it remembers an earlier one, so it fails with `PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED` after a MySQL restart.
 
 ## Run it
 
@@ -68,17 +68,32 @@ npm run format:check
 npm run typecheck
 npm run test
 npm run build
+npm run api:check
 ```
 
-These need neither MySQL nor `.env`. `npm run format` fixes formatting.
+These need neither MySQL nor `.env`. `npm run format` fixes formatting. `api:check` rebuilds the server, so do not run it at the same time as `build`.
 
-To test the API against MySQL, finish the first-time setup and run:
+To test the API against MySQL, create `.env.test` in the same way as `.env`. Its database name must end in `_test`, or the tests refuse to run. Then:
 
 ```bash
 npm run test:e2e
 ```
 
-It uses the database in `.env`, applies any pending migration, and deletes only the todos it creates.
+It applies any pending migration and deletes only the todos it creates.
+
+## API
+
+`npm run dev` serves the API documentation at <http://127.0.0.1:3010/api/docs>. It does not exist in production.
+
+The client's types in `client/src/lib/api-schema.ts` are generated from the server's code. After changing an endpoint, run `npm run api:types` and commit the result; CI fails when it is out of date.
+
+| Path                | Answer                                                             |
+| ------------------- | ------------------------------------------------------------------ |
+| `/api/health/live`  | 200 while the process runs                                         |
+| `/api/health/ready` | 200 when MySQL answers too, otherwise 503                          |
+| any error           | `{ "statusCode", "message" }`, plus `"details"` for invalid fields |
+
+Every response has an `X-Request-Id` header; the log lines of that request carry the same ID.
 
 ## Database changes
 

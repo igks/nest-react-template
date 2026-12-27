@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { TodoStore } from '../../src/todos/todo-store.js';
+import type { TodoCursor } from '../../src/todos/todo-cursor.js';
 import type { Todo } from '../../src/todos/todo.js';
 
 @Injectable()
@@ -7,8 +8,11 @@ export class InMemoryTodoStore extends TodoStore {
   private todos: Todo[] = [];
   private nextId = 1;
 
-  async list(): Promise<Todo[]> {
-    return this.todos.map((todo) => ({ ...todo }));
+  async list(limit: number, after?: TodoCursor): Promise<Todo[]> {
+    return this.todos
+      .filter((todo) => !after || todo.id < after.id)
+      .slice(0, limit)
+      .map((todo) => ({ ...todo }));
   }
 
   async create(title: string): Promise<Todo> {

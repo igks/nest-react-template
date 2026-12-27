@@ -1,16 +1,25 @@
+import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
+import { loadEnv } from 'vite';
 import { defineConfig } from 'vitest/config';
 
-export default defineConfig({
-  plugins: [react()],
-  server: {
-    host: '127.0.0.1',
-    port: 5000,
-    strictPort: true,
-    proxy: { '/api': 'http://127.0.0.1:3010' },
-  },
-  test: {
-    environment: 'jsdom',
-    setupFiles: ['./src/test-setup.ts'],
-  },
+const repoRoot = fileURLToPath(new URL('..', import.meta.url));
+
+export default defineConfig(({ mode }) => {
+  // Only for the local dev server; none of this reaches the built client.
+  const env = loadEnv(mode, repoRoot, ['CLIENT_', 'PORT']);
+  return {
+    plugins: [react()],
+    server: {
+      host: '127.0.0.1',
+      port: Number(env.CLIENT_PORT || 5000),
+      strictPort: true,
+      allowedHosts: env.CLIENT_ALLOWED_HOSTS?.split(',').filter(Boolean),
+      proxy: { '/api': `http://127.0.0.1:${env.PORT || 3010}` },
+    },
+    test: {
+      environment: 'jsdom',
+      setupFiles: ['./src/test-setup.ts'],
+    },
+  };
 });
