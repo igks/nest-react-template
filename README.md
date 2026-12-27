@@ -52,6 +52,8 @@ In production, `HOST`, `PORT`, `APP_ORIGIN` (with `https`), `ACCESS_TOKEN_KEY`, 
 
 **Registration.** Anyone can create an account unless `REGISTRATION_ENABLED` is `false`; `POST /api/auth/register` then answers 403. Passwords have 12 to 128 characters and may not be on the list of common passwords in `server/src/auth/common-passwords.txt`.
 
+**Login limits.** After 5 failed logins for one account, or 20 from one IP (an IPv6 /64 counts as one), every further failure adds a delay: 1 second, then 2, 4 and so on, up to 1 minute per account and 15 minutes per IP. During a delay, `POST /api/auth/login` answers 429 with the seconds to wait in `Retry-After`, also for the right password and for an unknown email. A login resets the count of the account; an hour without attempts resets both. An IP that logged in to the account in the last 30 days has its own count, so failures from elsewhere cannot keep its owner out. The counts are in memory: they work for one API process, and a restart clears them.
+
 **Sessions.** A login ends after 7 days without use, and after 30 days at most. The API deletes ended sessions from the database every hour. `POST /api/auth/logout` ends the session of the cookie; `POST /api/auth/logout-all` ends all sessions of the user. Both need an access token, so refresh first if it has expired. An access token that was already given out keeps working until it expires.
 
 **Changing the password.** `POST /api/auth/change-password` needs an access token, the current password and a new one. It ends all other sessions of the user and keeps the session of the cookie; without that cookie, it ends all of them. A wrong current password gives 403.

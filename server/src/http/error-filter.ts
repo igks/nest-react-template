@@ -7,6 +7,7 @@ import {
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { Response } from 'express';
 import type { Logger } from 'pino';
+import { TooManyAttempts } from './too-many-attempts.js';
 
 // The body of every error response.
 export class ErrorBody {
@@ -34,6 +35,9 @@ export class ErrorFilter implements ExceptionFilter {
       // Too late for an error response; do not let a partial body look whole.
       response.destroy();
       return;
+    }
+    if (exception instanceof TooManyAttempts) {
+      response.setHeader('Retry-After', exception.retryAfter);
     }
     response.status(body.statusCode).json(body);
   }
