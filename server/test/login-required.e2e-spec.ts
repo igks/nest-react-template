@@ -6,6 +6,7 @@ import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
 import { AccessTokens } from '../src/auth/access-tokens.js';
 import { createApiDocument } from '../src/openapi.js';
+import { pageHeaders } from './support/page-headers.js';
 import { startTestApp } from './support/test-app.js';
 
 @Controller('probe')
@@ -44,9 +45,9 @@ describe('login by default', () => {
     const { paths } = createApiDocument(app);
     for (const [path, operations] of Object.entries(paths)) {
       for (const method of Object.keys(operations)) {
-        const { status } = await request(app.getHttpServer())[method as 'get'](
-          path.replace('{id}', '0'),
-        );
+        const { status } = await request(app.getHttpServer())
+          [method as 'get'](path.replace('{id}', '0'))
+          .set(pageHeaders(app));
         if (status !== 401) {
           open.push(`${method} ${path}`);
         }

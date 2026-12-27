@@ -17,6 +17,7 @@ import { SessionEntity } from '../src/sessions/session.entity.js';
 import { SessionsService } from '../src/sessions/sessions.service.js';
 import { UserEntity } from '../src/users/user.entity.js';
 import { UsersService } from '../src/users/users.service.js';
+import { pageHeaders } from './support/page-headers.js';
 import { type LogLine, startTestApp } from './support/test-app.js';
 
 describe('/api/auth with MySQL', () => {
@@ -44,37 +45,36 @@ describe('/api/auth with MySQL', () => {
 
   const newEmail = () => `user-${++count}.${run}@example.test`;
 
-  const register = (body: object) =>
-    request(app.getHttpServer()).post('/api/auth/register').send(body);
+  const post = (path: string) =>
+    request(app.getHttpServer())
+      .post(`/api/auth/${path}`)
+      .set(pageHeaders(app));
 
-  const login = (body: object) =>
-    request(app.getHttpServer()).post('/api/auth/login').send(body);
+  const register = (body: object) => post('register').send(body);
+
+  const login = (body: object) => post('login').send(body);
 
   const refresh = (token?: string) => {
-    const post = request(app.getHttpServer()).post('/api/auth/refresh');
-    return token === undefined ? post : post.set('Cookie', `refresh=${token}`);
+    const call = post('refresh');
+    return token === undefined ? call : call.set('Cookie', `refresh=${token}`);
   };
 
   const logout = (accessToken: string, token?: string) => {
-    const post = request(app.getHttpServer())
-      .post('/api/auth/logout')
-      .set('Authorization', `Bearer ${accessToken}`);
-    return token === undefined ? post : post.set('Cookie', `refresh=${token}`);
+    const call = post('logout').set('Authorization', `Bearer ${accessToken}`);
+    return token === undefined ? call : call.set('Cookie', `refresh=${token}`);
   };
 
-  const logoutAll = () =>
-    request(app.getHttpServer()).post('/api/auth/logout-all');
+  const logoutAll = () => post('logout-all');
 
   const changePassword = (
     accessToken: string,
     body: object,
     token?: string,
   ) => {
-    const post = request(app.getHttpServer())
-      .post('/api/auth/change-password')
+    const call = post('change-password')
       .set('Authorization', `Bearer ${accessToken}`)
       .send(body);
-    return token === undefined ? post : post.set('Cookie', `refresh=${token}`);
+    return token === undefined ? call : call.set('Cookie', `refresh=${token}`);
   };
 
   const me = (accessToken?: string) => {
@@ -634,8 +634,7 @@ describe('/api/auth with MySQL', () => {
       const { email, password } = await newAccount();
       const token = refreshToken(await login({ email, password }).expect(200));
 
-      await request(app.getHttpServer())
-        .post('/api/auth/logout')
+      await post('logout')
         .set('Cookie', `refresh=${token}`)
         .expect(401, { statusCode: 401, message: 'Login required' })
         .expect(hasNoCookie);
@@ -762,8 +761,7 @@ describe('/api/auth with MySQL', () => {
 
     it('needs an access token, not just the cookie', async () => {
       const { email, currentPassword, token } = await newLogin();
-      await request(app.getHttpServer())
-        .post('/api/auth/change-password')
+      await post('change-password')
         .set('Cookie', `refresh=${token}`)
         .send({ currentPassword, newPassword: randomUUID() })
         .expect(401, { statusCode: 401, message: 'Login required' });
@@ -861,6 +859,7 @@ describe('/api/auth with MySQL', () => {
       try {
         const response = await request(production.app.getHttpServer())
           .post('/api/auth/login')
+          .set(pageHeaders(production.app))
           .send({ email, password })
           .expect(200);
         expect(cookieParts(response)).toEqual([
@@ -873,6 +872,7 @@ describe('/api/auth with MySQL', () => {
         ]);
         const loggedOut = await request(production.app.getHttpServer())
           .post('/api/auth/logout')
+          .set(pageHeaders(production.app))
           .set('Authorization', `Bearer ${accessTokenOf(response)}`)
           .set('Cookie', cookieParts(response)[0]!)
           .expect(204);

@@ -301,7 +301,9 @@ export interface operations {
     AuthController_register: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                "X-CSRF": "1";
+            };
             path?: never;
             cookie?: never;
         };
@@ -332,7 +334,9 @@ export interface operations {
     AuthController_login: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                "X-CSRF": "1";
+            };
             path?: never;
             cookie?: never;
         };
@@ -363,7 +367,9 @@ export interface operations {
     AuthController_refresh: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                "X-CSRF": "1";
+            };
             path?: never;
             cookie?: never;
         };
@@ -390,7 +396,9 @@ export interface operations {
     AuthController_logout: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                "X-CSRF": "1";
+            };
             path?: never;
             cookie?: never;
         };
@@ -415,7 +423,9 @@ export interface operations {
     AuthController_logoutAll: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                "X-CSRF": "1";
+            };
             path?: never;
             cookie?: never;
         };
@@ -440,7 +450,9 @@ export interface operations {
     AuthController_changePassword: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                "X-CSRF": "1";
+            };
             path?: never;
             cookie?: never;
         };
