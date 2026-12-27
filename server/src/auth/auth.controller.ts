@@ -31,6 +31,7 @@ import { CurrentUserId } from './login.guard.js';
 import { Public } from './public.js';
 import { RefreshGuard, RefreshToken } from './refresh.guard.js';
 import { RefreshCookie } from './refresh-cookie.js';
+import { SameOrigin } from './same-origin.js';
 
 @ApiDefaultResponse({ type: ErrorBody })
 @Controller('auth')
@@ -43,6 +44,7 @@ export class AuthController {
 
   @Post('register')
   @Public()
+  @SameOrigin()
   @Header('Cache-Control', 'no-store')
   @ApiCreatedResponse({ type: AccessTokenBody })
   async register(
@@ -55,6 +57,7 @@ export class AuthController {
 
   @Post('login')
   @Public()
+  @SameOrigin()
   @HttpCode(HttpStatus.OK)
   @Header('Cache-Control', 'no-store')
   @ApiOkResponse({ type: AccessTokenBody })
@@ -69,6 +72,7 @@ export class AuthController {
 
   @Post('refresh')
   @Public()
+  @SameOrigin()
   @UseGuards(RefreshGuard)
   @HttpCode(HttpStatus.OK)
   @Header('Cache-Control', 'no-store')
@@ -82,6 +86,7 @@ export class AuthController {
   }
 
   @Post('logout')
+  @SameOrigin()
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiBearerAuth()
   @ApiNoContentResponse()
@@ -95,6 +100,7 @@ export class AuthController {
   }
 
   @Post('logout-all')
+  @SameOrigin()
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiBearerAuth()
   @ApiNoContentResponse()
@@ -107,6 +113,7 @@ export class AuthController {
   }
 
   @Post('change-password')
+  @SameOrigin()
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiBearerAuth()
   @ApiNoContentResponse()

@@ -7,6 +7,7 @@ import { AppModule } from '../src/app.module.js';
 import { AppConfig } from '../src/config/app-config.js';
 import { loadAppConfig } from '../src/config/load-config.js';
 import { UserEntity } from '../src/users/user.entity.js';
+import { pageHeaders } from './support/page-headers.js';
 import { startTestApp } from './support/test-app.js';
 
 describe('REGISTRATION_ENABLED=false', () => {
@@ -32,6 +33,7 @@ describe('REGISTRATION_ENABLED=false', () => {
   it('refuses a good password and stores no account', async () => {
     await request(app.getHttpServer())
       .post('/api/auth/register')
+      .set(pageHeaders(app))
       .send({ email, password: randomUUID() })
       .expect(403, { statusCode: 403, message: 'Registration is closed' });
     expect(await users.countBy({ email })).toBe(0);

@@ -8,6 +8,7 @@ import { UnitOfWork } from '../src/database/unit-of-work.js';
 import { SessionsService } from '../src/sessions/sessions.service.js';
 import { UserEntity } from '../src/users/user.entity.js';
 import { UsersService } from '../src/users/users.service.js';
+import { pageHeaders } from './support/page-headers.js';
 import { type LogLine, startTestApp } from './support/test-app.js';
 
 describe('unit of work with MySQL', () => {
@@ -38,6 +39,7 @@ describe('unit of work with MySQL', () => {
     const email = newEmail();
     const response = await request(app.getHttpServer())
       .post('/api/auth/register')
+      .set(pageHeaders(app))
       .send({ email, password: randomUUID() })
       .expect(500);
     expect(response.get('Set-Cookie')).toBeUndefined();
