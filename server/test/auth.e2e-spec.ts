@@ -48,6 +48,8 @@ describe('/api/auth with MySQL', () => {
       expect(await verify(user.passwordHash, password)).toBe(true);
       const age = Date.now() - user.createdAt.getTime();
       expect(Math.abs(age)).toBeLessThan(60_000);
+      expect(user.updatedAt).toEqual(user.createdAt);
+      expect(user).toMatchObject({ createdBy: null, updatedBy: null });
       const logged = JSON.stringify(logs);
       expect(logged).not.toContain(email);
       expect(logged).not.toContain(password);

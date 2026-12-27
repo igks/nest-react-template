@@ -159,6 +159,38 @@ describe('/api/todos with MySQL', () => {
     expect(await find(other.id)).toEqual(other);
   });
 
+  it.each<[string, (id: number) => Promise<unknown>]>([
+    [
+      'the API',
+      (id) => api().patch(`/api/todos/${id}`).send({ done: true }).expect(200),
+    ],
+    [
+      'save()',
+      async (id) => {
+        const todos = app.get(DataSource).getRepository(TodoEntity);
+        const todo = await todos.findOneByOrFail({ id });
+        await todos.save(Object.assign(todo, { done: true }));
+      },
+    ],
+  ])('records when a todo was changed through %s', async (_case, change) => {
+    const { id, createdAt } = await add('Buy milk');
+    const dataSource = app.get(DataSource);
+    await dataSource.query(
+      "UPDATE todos SET updated_at = '2001-01-01' WHERE id = ?",
+      [id],
+    );
+
+    await change(id);
+
+    const todo = await dataSource
+      .getRepository(TodoEntity)
+      .findOneByOrFail({ id });
+    const age = Date.now() - todo.updatedAt.getTime();
+    expect(Math.abs(age)).toBeLessThan(60_000);
+    expect(todo.createdAt.toISOString()).toBe(createdAt);
+    expect(todo).toMatchObject({ createdBy: null, updatedBy: null });
+  });
+
   it('deletes only the given todo', async () => {
     const keep = await add('keep');
     const drop = await add('drop');

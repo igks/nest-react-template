@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { DataSourceOptions } from 'typeorm';
 import type { DatabaseConfig } from '../config/database-config.js';
-import { TodoEntity } from '../todos/todo.entity.js';
-import { UserEntity } from '../users/user.entity.js';
-import { CreateTodos1798156800000 } from './migrations/1798156800000-create-todos.js';
-import { IndexTodosForPaging1798329600000 } from './migrations/1798329600000-index-todos-for-paging.js';
-import { CreateUsers1798336800000 } from './migrations/1798336800000-create-users.js';
+import { UpdatedAtSubscriber } from './auditable-entity.js';
+import { loadClasses } from './load-classes.js';
 
-export function databaseOptions(config: DatabaseConfig): DataSourceOptions {
+export async function databaseOptions(
+  config: DatabaseConfig,
+): Promise<DataSourceOptions> {
   const { username, password, database, connection } = config;
   return {
     type: 'mysql',
@@ -18,12 +18,15 @@ export function databaseOptions(config: DatabaseConfig): DataSourceOptions {
     connectTimeout: 5_000,
     timezone: 'Z',
     synchronize: false,
-    entities: [TodoEntity, UserEntity],
-    migrations: [
-      CreateTodos1798156800000,
-      IndexTodosForPaging1798329600000,
-      CreateUsers1798336800000,
-    ],
+    entities: await loadClasses(
+      join(import.meta.dirname, '..'),
+      /\.entity\.[jt]s$/,
+    ),
+    migrations: await loadClasses(
+      join(import.meta.dirname, 'migrations'),
+      /\.[jt]s$/,
+    ),
+    subscribers: [UpdatedAtSubscriber],
   };
 }
 

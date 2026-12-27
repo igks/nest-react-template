@@ -15,7 +15,7 @@ export class MysqlTodoStore extends TodoStore {
     super();
   }
 
-  list(limit: number, after?: TodoCursor): Promise<Todo[]> {
+  async list(limit: number, after?: TodoCursor): Promise<Todo[]> {
     const query = this.todos
       .createQueryBuilder('todo')
       .orderBy('todo.createdAt', 'DESC')
@@ -27,21 +27,26 @@ export class MysqlTodoStore extends TodoStore {
         .where('todo.createdAt <= :createdAt', after)
         .andWhere('(todo.createdAt < :createdAt OR todo.id < :id)', after);
     }
-    return query.getMany();
+    return (await query.getMany()).map(toTodo);
   }
 
   async create(title: string): Promise<Todo> {
     const { id } = await this.todos.save({ title });
-    return this.todos.findOneByOrFail({ id });
+    return toTodo(await this.todos.findOneByOrFail({ id }));
   }
 
   async setDone(id: number, done: boolean): Promise<Todo | null> {
     await this.todos.update({ id }, { done });
-    return this.todos.findOneBy({ id });
+    const todo = await this.todos.findOneBy({ id });
+    return todo && toTodo(todo);
   }
 
   async remove(id: number): Promise<boolean> {
     const result = await this.todos.delete({ id });
     return (result.affected ?? 0) > 0;
   }
+}
+
+function toTodo({ id, title, done, createdAt }: TodoEntity): Todo {
+  return { id, title, done, createdAt };
 }
