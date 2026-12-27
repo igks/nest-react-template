@@ -60,8 +60,8 @@ SPA and API share one origin, so CORS stays off.
 
 | # | Phase | Status | Depends on |
 |---|-------|--------|------------|
-| 1 | Template structure and CI | IN REVIEW | D-2 |
-| 2 | Production-ready server and security baseline | NOT STARTED | 1, D-8 |
+| 1 | Template structure and CI | DONE | D-2 |
+| 2 | Production-ready server and security baseline | IN PROGRESS | 1, D-8 |
 | 3 | Login | NOT STARTED | 2 |
 | 4 | VPS deployment | NOT STARTED | 3, D-9 |
 | 5 | Security verification and template docs | NOT STARTED | 4 |
@@ -108,7 +108,7 @@ What follows from this:
 
 ### Phase 2: Production-ready server and security baseline
 
-- [ ] **P2-1: OWNER: create the test database**
+- [!] **P2-1: OWNER: create the test database**
   - Do (owner): create `nest_react_template_test`, a user for it, and `.env.test`.
 - [ ] **P2-2: Validated configuration**
   - Do: add `server/src/config/`, which checks every variable at startup (`NODE_ENV`, `HOST`, `PORT`, `DB_*`, `APP_ORIGIN`) and stops with the names, never values, of invalid ones. Read `.env` only outside production.
@@ -258,6 +258,8 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-27 | 1 | P1-4 | Workflow and Dependabot files written; the gate passes locally on Node 22 and 26. Blocked: the GitHub token on this machine has no `workflow` scope, so the commit cannot be pushed and CI has not run yet. |
 | 2026-12-27 | 1 | P1-4 | Unblocked: the token now has `workflow` scope. CI is green on PR #1: the five gate commands on Node 22 and 26, and the production audit. |
 | 2026-12-27 | 1 | P1-2 | Owner's review comment on PR #1: `send` in `client/src/lib/http.ts` now accepts only the HTTP methods the client uses. |
+| 2026-12-27 | 1 | none | Phase 1 approved by owner: PR #1 is merged. |
+| 2026-12-27 | 2 | P2-1 | Blocked, waiting for the owner: `.env.test` does not exist in the repo root, so the e2e part of the Phase 2 gate cannot run. No other Phase 2 task was started. |
 
 ## 10. Nginx example (P4-1)
 
