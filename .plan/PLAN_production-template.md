@@ -62,7 +62,7 @@ SPA and API share one origin, so CORS stays off.
 |---|-------|--------|------------|
 | 1 | Template structure and CI | NOT STARTED | D-2 |
 | 2 | Production-ready server and security baseline | NOT STARTED | 1, D-8 |
-| 3 | Login | NOT STARTED | 2, **D-5** |
+| 3 | Login | NOT STARTED | 2 |
 | 4 | VPS deployment | NOT STARTED | 3, D-9 |
 | 5 | Security verification and template docs | NOT STARTED | 4 |
 
@@ -74,7 +74,7 @@ SPA and API share one origin, so CORS stays off.
 | D-2 | Node version | Move from 22 (support ends 2027-04-30) to 24 LTS (2028-04-30). The owner installs Node 24 locally | OPEN |
 | D-3 | Login method | Email and password | DECIDED 2026-12-27 |
 | D-4 | Refresh token | In an `HttpOnly` cookie | DECIDED 2026-12-27 |
-| D-5 | Access token storage | See below | OPEN |
+| D-5 | Access token storage | In memory only, never in `localStorage` or `sessionStorage`; see below | DECIDED 2026-12-27 |
 | D-6 | Hosting | One VPS, no Docker: systemd services | DECIDED 2026-12-27 |
 | D-7 | Security standard | ASVS 5.0.0 Level 2 | OPEN |
 | D-8 | Databases | Production on MySQL 8.4 LTS (8.0 support ended 2026-04-30). E2e uses its own `*_test` database and refuses any other name | OPEN |
@@ -82,16 +82,12 @@ SPA and API share one origin, so CORS stays off.
 | D-10 | Registration | Public sign-up can be turned off with `REGISTRATION_ENABLED` | OPEN |
 
 ### D-5: access token storage
-The owner asked for the access token in `localStorage`, and for it to be safe from XSS. Both cannot be fully met: any script running in the page can read `localStorage`, and OWASP advises against storing session identifiers there.
+The access token lives in a JavaScript variable in `client/src/lib/access-token.ts` and is lost on reload. The owner first asked for `localStorage`, then chose memory on 2026-12-27: any script in the page can read `localStorage`, and OWASP advises against storing session identifiers there.
 
-| | A. In memory (recommended) | B. `localStorage` (as asked) |
-|---|---|---|
-| CSRF on API calls | Safe: token is sent in the `Authorization` header | Same |
-| XSS | Nothing persisted to read; a script can still act as the user while the page is open | The token can be copied out and used elsewhere until it expires |
-| Page reload | One silent refresh through the cookie; the user stays logged in | No refresh needed |
-| ASVS | No exception | Recorded exception in §7 |
-
-Both options use the same 10-minute token and strict CSP, and only `client/src/lib/access-token.ts` differs.
+What follows from this:
+- Each page load makes one refresh request through the cookie. Show a loading state until it finishes, so the login page does not flash.
+- Each tab has its own token, so refreshes need a lock across tabs, and logout must reach the other tabs.
+- Memory does not prevent XSS: a script can still act as the user while the page is open. The CSP and lint rules are still required.
 
 ## 4. Phases
 
@@ -148,8 +144,10 @@ Both options use the same 10-minute token and strict CSP, and only `client/src/l
 - [ ] **P3-6: Access control**
   - Do: a global guard requires login on everything except routes marked `@Public()`. Add `user_id` to `todos` with a foreign key and limit every query to it. Another user's todo gives 404.
 - [ ] **P3-7: Client**
-  - Do: login, register and change-password pages, protected routes, and token storage as decided in D-5. Refresh once on 401; use a browser lock so several tabs do not refresh together and trigger reuse detection.
-  - Do: ESLint blocks `dangerouslySetInnerHTML`, `innerHTML` and `eval`.
+  - Do: login, register and change-password pages, protected routes, and the access token in memory only (D-5). Refresh on page load, with a loading state, and once on 401; use a browser lock so several tabs do not refresh together and trigger reuse detection.
+  - Do: send logout to the other tabs with `BroadcastChannel`, so they drop their token and show the login page.
+  - Do: ESLint blocks `dangerouslySetInnerHTML`, `innerHTML`, `eval` and use of `localStorage` or `sessionStorage`. Links built from user input allow only `http:`, `https:` and `mailto:`, so `javascript:` URLs are refused.
+  - Verify: tests cover staying logged in after a reload, two tabs refreshing at once, logout in one tab logging out the other, a refused `javascript:` URL, and no token in browser storage.
 - [ ] **P3-8: Account recovery command**
   - Do: `npm run user:set-password`, run on the server, prompts for a new password and revokes all sessions. It never takes the password as an argument.
 
@@ -240,3 +238,4 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | Date | Phase | Task | Note |
 |------|-------|------|------|
 | 2026-12-27 | none | none | Repo imported and renamed; personal dev domain removed. Gate green. Plan created. |
+| 2026-12-27 | none | none | D-5 decided by the owner: access token in memory. P3-7 extended with logout across tabs, URL checks and tests. |
