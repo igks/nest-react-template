@@ -102,7 +102,7 @@ What follows from this:
 - [x] **P1-3: Tidy the server**
   - Do: move `in-memory-todo-store.ts` to `server/test/support/` so it is not in the build. Add an ESLint rule that blocks imports between `client/` and `server/`.
   - Verify: `server/dist` has no in-memory store; a deliberate cross-import fails lint, then is removed.
-- [!] **P1-4: Add CI**
+- [] **P1-4: Add CI**
   - Do: GitHub Actions on every PR, with gate commands as parallel jobs on Node 22 and 26, least-privilege `permissions`, and actions pinned to commit SHAs. Add Dependabot for npm and actions, and an `npm audit --omit=dev` job.
   - Verify: CI is green on the phase PR.
 
