@@ -62,7 +62,7 @@ SPA and API share one origin, so CORS stays off.
 |---|-------|--------|------------|
 | 1 | Template structure and CI | DONE | D-2 |
 | 2 | Production-ready server and security baseline | DONE | 1, D-8 |
-| 3 | Login | IN PROGRESS | 2 |
+| 3 | Login | IN REVIEW | 2 |
 | 4 | VPS deployment | NOT STARTED | 3, D-9 |
 | 5 | Security verification and template docs | NOT STARTED | 4 |
 
@@ -224,7 +224,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | A04 Cryptographic Failures | P2-2, P3-1, P3-2, P3-3, P4-1, P4-5 |
 | A05 Injection | P2-4, P3-7, P4-1; TypeORM parameters |
 | A06 Insecure Design | §3, P2-4, P3-4, P4-1, P5-2 |
-| A07 Authentication Failures | P3-1 to P3-4, P4-1 |
+| A07 Authentication Failures | P3-1 to P3-4, P3-7, P3-8, P4-1 |
 | A08 Software or Data Integrity Failures | P1-4, P4-4 |
 | A09 Security Logging and Alerting Failures | P2-3, P3-4, P4-6 |
 | A10 Mishandling of Exceptional Conditions | P2-3, P2-5 |
@@ -280,6 +280,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-27 | 3 | P3-6 | Every route needs an access token unless it is marked `@Public(true)`; a test compares all documented endpoints with the list of public ones. `todos.user_id` has a foreign key, every query uses it, and another user's todo gives 404. The migration stops instead of deleting anything when it finds todos without an owner. Migrations also checked by undoing and repeating them. Tests: 2 unit, 4 e2e. |
 | 2026-12-27 | 3 | P3-7 | Login, register and change-password pages, protected routes, and the access token in a module variable only. A browser lock keeps refreshes, logins and logouts of all tabs in sequence, and `BroadcastChannel` tells the other tabs about a logout or login. Todos have no links, so `SafeLink` is there for features that do; lint refuses other computed links, HTML from text, `eval` and browser storage (checked with deliberate violations). Token responses are sent with `no-store`. Also checked in Firefox: reloads, four tabs refreshing at once, logout and login across tabs. Tests: 26 client. |
 | 2026-12-27 | 3 | P3-8 | `npm run user:set-password` asks for the email and twice for the new password without showing it, applies the rules for new passwords and ends all sessions of that user. It refuses arguments and piped input. Also run in a real terminal, including Ctrl+C. Tests: 2 unit, 5 e2e. |
+| 2026-12-27 | 3 | none | Phase 3 closed, awaiting review. Gate green: 144 server, 46 client and 108 e2e tests; the production audit reports 0. |
 
 ## 10. Nginx example (P4-1)
 
