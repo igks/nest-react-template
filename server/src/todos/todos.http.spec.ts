@@ -54,7 +54,8 @@ describe('/api/todos', () => {
     it('gives every todo once, page by page', async () => {
       const ids: number[] = [];
       for (const title of ['a', 'b', 'c', 'd']) {
-        ids.unshift(await add(title));
+        const id = await add(title);
+        ids.unshift(id);
       }
 
       const first = await api().get('/api/todos?limit=2').expect(200);

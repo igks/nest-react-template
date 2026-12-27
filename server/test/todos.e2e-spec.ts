@@ -122,7 +122,8 @@ describe('/api/todos with MySQL', () => {
     const createdAt = new Date('2001-01-01T00:00:00.123Z');
     const ids: number[] = [];
     for (const title of ['a', 'b', 'c']) {
-      ids.unshift((await add(title)).id);
+      const { id } = await add(title);
+      ids.unshift(id);
     }
     await app
       .get(DataSource)

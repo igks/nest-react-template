@@ -1,19 +1,53 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { AppConfig } from '../config/app-config.js';
+import { UnitOfWork } from '../database/unit-of-work.js';
+import { type Session, SessionsService } from '../sessions/sessions.service.js';
 import { UsersService } from '../users/users.service.js';
-import { hashPassword } from './password-hasher.js';
+import { hashPassword, verifyPassword } from './password-hasher.js';
 
 @Injectable()
 export class AuthService {
+  private readonly securityLog = new Logger('Security');
+
   constructor(
     private readonly config: AppConfig,
     private readonly users: UsersService,
+    private readonly sessions: SessionsService,
+    private readonly unitOfWork: UnitOfWork,
   ) {}
 
-  async register(email: string, password: string): Promise<void> {
+  async register(email: string, password: string): Promise<Session> {
     if (!this.config.registrationEnabled) {
       throw new ForbiddenException('Registration is closed');
     }
-    await this.users.create(email, await hashPassword(password));
+    const passwordHash = await hashPassword(password);
+    const { userId, session } = await this.unitOfWork.run(async () => {
+      const userId = await this.users.create(email, passwordHash);
+      const session = await this.sessions.start(userId);
+      return { userId, session };
+    });
+    this.logLogin(userId);
+    return session;
+  }
+
+  async login(email: string, password: string): Promise<Session> {
+    const user = await this.users.findByEmail(email);
+    const correct = await verifyPassword(user?.passwordHash, password);
+    if (!user || !correct) {
+      this.securityLog.warn({ event: 'login failed', userId: user?.id });
+      throw new UnauthorizedException('Wrong email or password');
+    }
+    const session = await this.sessions.start(user.id);
+    this.logLogin(user.id);
+    return session;
+  }
+
+  private logLogin(userId: number): void {
+    this.securityLog.log({ event: 'login', userId });
   }
 }
