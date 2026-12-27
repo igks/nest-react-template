@@ -54,10 +54,20 @@ export class AuthService {
       return rotation.session;
     }
     if (rotation.status === 'reused') {
-      const { userId } = rotation;
-      this.securityLog.warn({ event: 'refresh token reused', userId });
+      this.logReuse(rotation.userId);
     }
     throw new UnauthorizedException('Login required');
+  }
+
+  async logout(token: string): Promise<void> {
+    const ending = await this.sessions.end(token);
+    if (ending.status === 'reused') {
+      this.logReuse(ending.userId);
+    }
+  }
+
+  async logoutAll(userId: number): Promise<void> {
+    await this.sessions.endAll(userId);
   }
 
   async account(userId: number): Promise<Account> {
@@ -71,5 +81,9 @@ export class AuthService {
 
   private logLogin(userId: number): void {
     this.securityLog.log({ event: 'login', userId });
+  }
+
+  private logReuse(userId: number): void {
+    this.securityLog.warn({ event: 'refresh token reused', userId });
   }
 }

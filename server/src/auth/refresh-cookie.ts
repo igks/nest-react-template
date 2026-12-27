@@ -26,4 +26,8 @@ export class RefreshCookie {
   set(response: Response, token: string, expires: Date): void {
     response.cookie(this.name, token, { ...this.options, expires });
   }
+
+  clear(response: Response): void {
+    response.clearCookie(this.name, this.options);
+  }
 }

@@ -14,6 +14,7 @@ import {
   ApiBearerAuth,
   ApiCreatedResponse,
   ApiDefaultResponse,
+  ApiNoContentResponse,
   ApiOkResponse,
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
@@ -70,6 +71,31 @@ export class AuthController {
     const current = this.cookie.read(request) ?? '';
     const session = await this.auth.refresh(current);
     return this.answer(response, session);
+  }
+
+  @Post('logout')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse()
+  async logout(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<void> {
+    const current = this.cookie.read(request) ?? '';
+    await this.auth.logout(current);
+    this.cookie.clear(response);
+  }
+
+  @Post('logout-all')
+  @UseGuards(LoginGuard)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiBearerAuth()
+  @ApiNoContentResponse()
+  async logoutAll(
+    @CurrentUserId() userId: number,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<void> {
+    await this.auth.logoutAll(userId);
+    this.cookie.clear(response);
   }
 
   @Get('me')
