@@ -142,7 +142,7 @@ What follows from this:
   - Do: `register` creates the account and logs the user in.
   - Do: `login` gives the same answer, with similar timing, for a wrong password and an unknown email. Limit attempts per IP and per account with growing delays, not a permanent lock that an attacker could trigger.
   - Do: log login, failure, token reuse and password change as security events.
-- [ ] **P3-5: CSRF protection**
+- [x] **P3-5: CSRF protection**
   - Do: API calls use the `Authorization` header, never the cookie, for access. On the cookie-based endpoints require `Origin` to equal `APP_ORIGIN` plus a custom header, on top of `SameSite=Strict`.
 - [ ] **P3-6: Access control**
   - Do: a global guard requires login on everything except routes marked `@Public()`. Add `user_id` to `todos` with a foreign key and limit every query to it. Another user's todo gives 404.
@@ -276,6 +276,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-27 | 3 | P3-2 | `sessions` table and the refresh cookie. The cookie value is the session ID plus 256 random bits, and only the SHA-256 of those bits is stored, so any replaced token is recognised without keeping old hashes. An expired session is deleted when it is used or at the user's next login. The cookie is `__Secure-refresh` when `APP_ORIGIN` is https, otherwise `refresh` without `Secure`. Tests: 4 unit, 13 e2e. |
 | 2026-12-27 | 3 | P3-3 | HS256 access tokens through `jose`, valid for 10 minutes, with fixed algorithm and type and with `iss`, `aud` and `exp` checked. They hold only the user ID and session ID. `ACCESS_TOKEN_KEY` is required in production; elsewhere each start makes a random key, so `.env` needs no change. `ACCESS_TOKEN_PREVIOUS_KEY` is still accepted during a rotation. Tests: 17 unit. |
 | 2026-12-27 | 3 | P3-4 | `register`, `login`, `refresh`, `logout`, `logout-all`, `me` and `change-password` under `/api/auth`. An unknown email costs the same hash check as a wrong password. Delays double after 5 failures per account (at most 1 minute) and 20 per IP (at most 15 minutes), counted before the password is checked, so parallel guesses do not slip through. An IP that logged in to an account before has its own counter, so strangers cannot lock its owner out. Logging in ends the session it replaces. Security events are logged with user ID and IP, never the email. `REGISTRATION_ENABLED` is required in production. Tests: 14 unit, 29 e2e. |
+| 2026-12-27 | 3 | P3-5 | Every `/api/auth` request except `GET` needs `Origin` equal to `APP_ORIGIN` and the header `X-CSRF: 1`; new endpoints there are covered by default. Everything else takes only the `Authorization` header. Tests: 38 e2e. |
 
 ## 10. Nginx example (P4-1)
 

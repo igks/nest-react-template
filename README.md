@@ -95,6 +95,8 @@ The client's types in `client/src/lib/api-schema.ts` are generated from the serv
 | `/api/health/ready` | 200 when MySQL answers too, otherwise 503                          |
 | any error           | `{ "statusCode", "message" }`, plus `"details"` for invalid fields |
 
+Requests other than `GET` to `/api/auth` must come from the page itself: `Origin` has to equal `APP_ORIGIN`, and the header `X-CSRF: 1` is required. So the "Try it out" button of the API documentation cannot log in.
+
 Every response has an `X-Request-Id` header; the log lines of that request carry the same ID.
 
 ## Database changes

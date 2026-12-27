@@ -28,10 +28,12 @@ import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { AccessTokenBody, Account } from './dto/responses.js';
 import { RefreshCookie } from './refresh-cookie.js';
+import { SameOriginGuard } from './same-origin.guard.js';
 import type { Session } from './sessions.service.js';
 
 @ApiDefaultResponse({ type: ErrorBody })
 @Controller('auth')
+@UseGuards(SameOriginGuard)
 export class AuthController {
   constructor(
     private readonly auth: AuthService,
