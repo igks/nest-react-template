@@ -26,4 +26,20 @@ describe('password hashing', () => {
       false,
     );
   });
+
+  it('takes similar time whether the account exists or not', async () => {
+    const hash = await hashPassword('correct horse battery');
+    const fastest = async (passwordHash?: string): Promise<number> => {
+      const times: number[] = [];
+      for (let i = 0; i < 7; i++) {
+        const start = performance.now();
+        await verifyPassword(passwordHash, 'some other password');
+        times.push(performance.now() - start);
+      }
+      return Math.min(...times);
+    };
+    const ratio = (await fastest()) / (await fastest(hash));
+    expect(ratio).toBeGreaterThan(0.5);
+    expect(ratio).toBeLessThan(2);
+  });
 });

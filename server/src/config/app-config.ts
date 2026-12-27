@@ -14,6 +14,7 @@ export class AppConfig {
   // The origin of the SPA, exactly as a browser sends it in "Origin".
   appOrigin!: string;
   accessTokenKeys!: Uint8Array[];
+  registrationEnabled!: boolean;
   database!: DatabaseConfig;
 }
 
@@ -48,6 +49,10 @@ export function readAppConfig(reader: EnvReader): AppConfig {
     port,
     appOrigin,
     accessTokenKeys: readAccessTokenKeys(reader),
+    registrationEnabled: reader.boolean(
+      'REGISTRATION_ENABLED',
+      reader.production ? undefined : 'true',
+    ),
     database: readDatabaseConfig(reader),
   };
 }

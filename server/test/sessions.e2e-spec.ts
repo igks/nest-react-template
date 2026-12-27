@@ -108,16 +108,13 @@ describe('sessions with MySQL', () => {
     },
   );
 
-  it('ends one session, the others, or all of them', async () => {
-    const [a, b, c] = await Promise.all(
-      [1, 2, 3].map(() => sessions.start(userId)),
-    );
-    await sessions.end(a!.token);
-    expect(await sessions.rotate(a!.token)).toEqual({ status: 'invalid' });
+  it('ends one session or all of them', async () => {
+    const a = await sessions.start(userId);
+    const b = await sessions.start(userId);
+    await sessions.end(a.token);
+    expect(await sessions.rotate(a.token)).toEqual({ status: 'invalid' });
 
-    await sessions.endAllExcept(userId, b!.id);
-    expect(await sessions.rotate(c!.token)).toEqual({ status: 'invalid' });
-    const { token } = await rotated(b!.token);
+    const { token } = await rotated(b.token);
 
     await sessions.endAll(userId);
     expect(await sessions.rotate(token)).toEqual({ status: 'invalid' });

@@ -48,7 +48,7 @@ Settings come from environment variables. `NODE_ENV` decides which file is read 
 | `test`        | `.env.test` | the test runner                                                  |
 | `production`  | none        | you                                                              |
 
-In production, `HOST`, `PORT`, `APP_ORIGIN` (with `https`), `ACCESS_TOKEN_KEY` and the database settings are all required.
+In production, `HOST`, `PORT`, `APP_ORIGIN` (with `https`), `ACCESS_TOKEN_KEY`, `REGISTRATION_ENABLED` (`true` or `false`) and the database settings are all required.
 
 **Access token key.** Create one with `openssl rand -base64 32`, and use a different one for each installation. To replace it without logging anyone out, move the old value to `ACCESS_TOKEN_PREVIOUS_KEY`, set the new one and restart; remove the old one after 10 minutes. If a key may have leaked, do not keep it as the previous key.
 

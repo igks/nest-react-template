@@ -27,6 +27,7 @@ const production = {
   APP_ORIGIN: 'https://app.example',
   DB_SOCKET: '/run/some.sock',
   ACCESS_TOKEN_KEY: accessTokenKey.toString('base64'),
+  REGISTRATION_ENABLED: 'false',
 };
 
 function read(env: NodeJS.ProcessEnv): AppConfig {
@@ -53,6 +54,7 @@ describe('configuration', () => {
       port: 3010,
       appOrigin: 'http://127.0.0.1:5000',
       accessTokenKeys: [expect.any(Uint8Array)],
+      registrationEnabled: true,
       database: {
         username: 'someone',
         password: 'not-a-real-password',
@@ -69,6 +71,7 @@ describe('configuration', () => {
       port: 8080,
       appOrigin: 'https://app.example',
       accessTokenKeys: [accessTokenKey],
+      registrationEnabled: false,
       database: { connection: { socketPath: '/run/some.sock' } },
     });
   });
@@ -80,6 +83,7 @@ describe('configuration', () => {
       'PORT',
       'APP_ORIGIN',
       'ACCESS_TOKEN_KEY',
+      'REGISTRATION_ENABLED',
       'DB_HOST',
       'DB_PORT',
       'DB_USER',
@@ -114,6 +118,7 @@ describe('configuration', () => {
     ['APP_ORIGIN', 'app.example'],
     ['APP_ORIGIN', 'https://app.example/'],
     ['APP_ORIGIN', 'ftp://app.example'],
+    ['REGISTRATION_ENABLED', 'yes'],
   ])('refuses %s=%s without showing the value', (name, value) => {
     const message = errorFor({ ...development, [name]: value });
     expect(message).toContain(name);

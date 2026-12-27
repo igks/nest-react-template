@@ -137,7 +137,7 @@ What follows from this:
   - Do: cookie `__Secure-refresh` with `HttpOnly; Secure; SameSite=Strict; Path=/api/auth`. Local development may use a different name without `Secure`.
 - [x] **P3-3: Access tokens**
   - Do: JWT valid for 10 minutes with a fixed algorithm and checked `iss`, `aud` and `exp`. The key comes from the environment, at least 256 bits, with support for a previous key during rotation. No personal data in the token.
-- [ ] **P3-4: Endpoints**
+- [x] **P3-4: Endpoints**
   - Do: `register`, `login`, `refresh`, `logout`, `logout-all`, `me` and `change-password` under `/api/auth`. Changing the password needs the current one and revokes all other sessions.
   - Do: `register` creates the account and logs the user in.
   - Do: `login` gives the same answer, with similar timing, for a wrong password and an unknown email. Limit attempts per IP and per account with growing delays, not a permanent lock that an attacker could trigger.
@@ -275,6 +275,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-27 | 3 | P3-1 | `users` table with a unique normalised email, Argon2id at 19 MiB, 2 iterations and parallelism 1, and the rules for new passwords. The common-password list is the 10,000 most common ones of 12 or more characters from SecLists (MIT), because shorter ones are refused anyway. Tests: 16 unit, 3 e2e. |
 | 2026-12-27 | 3 | P3-2 | `sessions` table and the refresh cookie. The cookie value is the session ID plus 256 random bits, and only the SHA-256 of those bits is stored, so any replaced token is recognised without keeping old hashes. An expired session is deleted when it is used or at the user's next login. The cookie is `__Secure-refresh` when `APP_ORIGIN` is https, otherwise `refresh` without `Secure`. Tests: 4 unit, 13 e2e. |
 | 2026-12-27 | 3 | P3-3 | HS256 access tokens through `jose`, valid for 10 minutes, with fixed algorithm and type and with `iss`, `aud` and `exp` checked. They hold only the user ID and session ID. `ACCESS_TOKEN_KEY` is required in production; elsewhere each start makes a random key, so `.env` needs no change. `ACCESS_TOKEN_PREVIOUS_KEY` is still accepted during a rotation. Tests: 17 unit. |
+| 2026-12-27 | 3 | P3-4 | `register`, `login`, `refresh`, `logout`, `logout-all`, `me` and `change-password` under `/api/auth`. An unknown email costs the same hash check as a wrong password. Delays double after 5 failures per account (at most 1 minute) and 20 per IP (at most 15 minutes), counted before the password is checked, so parallel guesses do not slip through. An IP that logged in to an account before has its own counter, so strangers cannot lock its owner out. Logging in ends the session it replaces. Security events are logged with user ID and IP, never the email. `REGISTRATION_ENABLED` is required in production. Tests: 14 unit, 29 e2e. |
 
 ## 10. Nginx example (P4-1)
 

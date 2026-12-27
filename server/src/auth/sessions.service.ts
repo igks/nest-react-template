@@ -6,7 +6,7 @@ import {
 } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { LessThanOrEqual, Not, Repository } from 'typeorm';
+import { LessThanOrEqual, Repository } from 'typeorm';
 import { SessionEntity } from './session.entity.js';
 
 const day = 24 * 60 * 60 * 1000;
@@ -92,10 +92,6 @@ export class SessionsService {
 
   async endAll(userId: number): Promise<void> {
     await this.sessions.delete({ userId });
-  }
-
-  async endAllExcept(userId: number, sessionId: string): Promise<void> {
-    await this.sessions.delete({ userId, id: Not(sessionId) });
   }
 }
 
