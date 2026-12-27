@@ -34,6 +34,52 @@ jobs:
       - run: npm ci
       - run: npm run ${{ matrix.command }}
 
+  e2e:
+    name: e2e (Node ${{ matrix.node }}, MySQL ${{ matrix.mysql }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # What the template is developed on, and what production should use.
+          - { node: 22, mysql: 8.0.46 }
+          - { node: 26, mysql: 8.4.13 }
+    env:
+      DB_USER: e2e
+      DB_NAME: e2e_test
+      DB_SOCKET: /tmp/mysql/mysqld.sock
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      # Started by hand, because the tests use the socket in a shared folder.
+      - name: Start MySQL
+        run: |
+          DB_PASSWORD="$(openssl rand -hex 16)"
+          echo "::add-mask::$DB_PASSWORD"
+          echo "DB_PASSWORD=$DB_PASSWORD" >> "$GITHUB_ENV"
+          mkdir -m 777 /tmp/mysql
+          docker run --detach --name mysql --volume /tmp/mysql:/var/run/mysqld \
+            --env MYSQL_RANDOM_ROOT_PASSWORD=yes --env MYSQL_DATABASE="$DB_NAME" \
+            --env MYSQL_USER="$DB_USER" --env MYSQL_PASSWORD="$DB_PASSWORD" \
+            mysql:${{ matrix.mysql }} --socket=/var/run/mysqld/mysqld.sock
+      - run: npm ci
+      # The image first runs a temporary server without TCP, so wait for TCP.
+      - name: Wait for MySQL
+        run: |
+          for _ in $(seq 60); do
+            if docker exec mysql mysqladmin ping --host=127.0.0.1 --silent; then exit 0; fi
+            sleep 1
+          done
+          docker logs mysql
+          exit 1
+      - run: npm run test:e2e
+
   audit:
     name: audit production packages
     runs-on: ubuntu-24.04

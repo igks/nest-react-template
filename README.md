@@ -68,17 +68,32 @@ npm run format:check
 npm run typecheck
 npm run test
 npm run build
+npm run api:check
 ```
 
-These need neither MySQL nor `.env`. `npm run format` fixes formatting.
+These need neither MySQL nor `.env`. `npm run format` fixes formatting. `api:check` rebuilds the server, so do not run it at the same time as `build`.
 
-To test the API against MySQL, create `.env.test` in the same way as `.env`, with a separate database, and run:
+To test the API against MySQL, create `.env.test` in the same way as `.env`. Its database name must end in `_test`, or the tests refuse to run. Then:
 
 ```bash
 npm run test:e2e
 ```
 
-It applies any pending migration, and deletes only the todos it creates.
+It applies any pending migration and deletes only the todos it creates.
+
+## API
+
+`npm run dev` serves the API documentation at <http://127.0.0.1:3010/api/docs>. It does not exist in production.
+
+The client's types in `client/src/lib/api-schema.ts` are generated from the server's code. After changing an endpoint, run `npm run api:types` and commit the result; CI fails when it is out of date.
+
+| Path                | Answer                                                             |
+| ------------------- | ------------------------------------------------------------------ |
+| `/api/health/live`  | 200 while the process runs                                         |
+| `/api/health/ready` | 200 when MySQL answers too, otherwise 503                          |
+| any error           | `{ "statusCode", "message" }`, plus `"details"` for invalid fields |
+
+Every response has an `X-Request-Id` header; the log lines of that request carry the same ID.
 
 ## Database changes
 
