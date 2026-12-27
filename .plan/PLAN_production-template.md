@@ -146,7 +146,7 @@ What follows from this:
   - Do: API calls use the `Authorization` header, never the cookie, for access. On the cookie-based endpoints require `Origin` to equal `APP_ORIGIN` plus a custom header, on top of `SameSite=Strict`.
 - [x] **P3-6: Access control**
   - Do: a global guard requires login on everything except routes marked `@Public()`. Add `user_id` to `todos` with a foreign key and limit every query to it. Another user's todo gives 404.
-- [ ] **P3-7: Client**
+- [x] **P3-7: Client**
   - Do: login, register and change-password pages, protected routes, and the access token in memory only (D-5). Refresh on page load, with a loading state, and once on 401; use a browser lock so several tabs do not refresh together and trigger reuse detection.
   - Do: send logout to the other tabs with `BroadcastChannel`, so they drop their token and show the login page.
   - Do: ESLint blocks `dangerouslySetInnerHTML`, `innerHTML`, `eval` and use of `localStorage` or `sessionStorage`. Links built from user input allow only `http:`, `https:` and `mailto:`, so `javascript:` URLs are refused.
@@ -278,6 +278,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-27 | 3 | P3-4 | `register`, `login`, `refresh`, `logout`, `logout-all`, `me` and `change-password` under `/api/auth`. An unknown email costs the same hash check as a wrong password. Delays double after 5 failures per account (at most 1 minute) and 20 per IP (at most 15 minutes), counted before the password is checked, so parallel guesses do not slip through. An IP that logged in to an account before has its own counter, so strangers cannot lock its owner out. Logging in ends the session it replaces. Security events are logged with user ID and IP, never the email. `REGISTRATION_ENABLED` is required in production. Tests: 14 unit, 29 e2e. |
 | 2026-12-27 | 3 | P3-5 | Every `/api/auth` request except `GET` needs `Origin` equal to `APP_ORIGIN` and the header `X-CSRF: 1`; new endpoints there are covered by default. Everything else takes only the `Authorization` header. Tests: 38 e2e. |
 | 2026-12-27 | 3 | P3-6 | Every route needs an access token unless it is marked `@Public(true)`; a test compares all documented endpoints with the list of public ones. `todos.user_id` has a foreign key, every query uses it, and another user's todo gives 404. The migration stops instead of deleting anything when it finds todos without an owner. Migrations also checked by undoing and repeating them. Tests: 2 unit, 4 e2e. |
+| 2026-12-27 | 3 | P3-7 | Login, register and change-password pages, protected routes, and the access token in a module variable only. A browser lock keeps refreshes, logins and logouts of all tabs in sequence, and `BroadcastChannel` tells the other tabs about a logout or login. Todos have no links, so `SafeLink` is there for features that do; lint refuses other computed links, HTML from text, `eval` and browser storage (checked with deliberate violations). Token responses are sent with `no-store`. Also checked in Firefox: reloads, four tabs refreshing at once, logout and login across tabs. Tests: 26 client. |
 
 ## 10. Nginx example (P4-1)
 

@@ -174,6 +174,7 @@ describe('/api/auth with MySQL', () => {
       const second = await refresh(browser).expect(200);
       expect(cookieOf(second)).not.toBe(cookieOf(first));
       await me(browser, second.body.accessToken).expect(200);
+      expect(second.get('Cache-Control')).toBe('no-store');
     });
 
     it('ends the whole session when an old token is used again', async () => {

@@ -5,10 +5,19 @@ body {
   background: #f5f7fa;
 }
 
-main {
+main,
+header {
   max-width: 36rem;
   margin: 2rem auto;
   padding: 0 1rem;
+}
+
+header .row {
+  flex-wrap: wrap;
+}
+
+header button {
+  margin-left: auto;
 }
 
 button,

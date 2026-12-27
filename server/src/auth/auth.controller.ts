@@ -149,6 +149,7 @@ export class AuthController {
       sessionId: id,
     });
     this.cookie.set(response, token, expiresAt);
+    response.setHeader('Cache-Control', 'no-store');
     return { accessToken };
   }
 }
