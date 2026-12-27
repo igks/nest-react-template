@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { jest } from '@jest/globals';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { Test } from '@nestjs/testing';
@@ -53,13 +54,27 @@ describe('/api/auth with MySQL', () => {
     return token === undefined ? post : post.set('Cookie', `refresh=${token}`);
   };
 
-  const logout = (token?: string) => {
-    const post = request(app.getHttpServer()).post('/api/auth/logout');
+  const logout = (accessToken: string, token?: string) => {
+    const post = request(app.getHttpServer())
+      .post('/api/auth/logout')
+      .set('Authorization', `Bearer ${accessToken}`);
     return token === undefined ? post : post.set('Cookie', `refresh=${token}`);
   };
 
   const logoutAll = () =>
     request(app.getHttpServer()).post('/api/auth/logout-all');
+
+  const changePassword = (
+    accessToken: string,
+    body: object,
+    token?: string,
+  ) => {
+    const post = request(app.getHttpServer())
+      .post('/api/auth/change-password')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send(body);
+    return token === undefined ? post : post.set('Cookie', `refresh=${token}`);
+  };
 
   const me = (accessToken?: string) => {
     const get = request(app.getHttpServer()).get('/api/auth/me');
@@ -504,23 +519,23 @@ describe('/api/auth with MySQL', () => {
 
   describe('logout', () => {
     it('ends this session only and clears the cookie', async () => {
-      const { email, password } = await newAccount();
+      const { email, password, accessToken } = await newAccount();
       const first = refreshToken(await login({ email, password }).expect(200));
       const second = refreshToken(await login({ email, password }).expect(200));
 
-      await logout(first).expect(204).expect(clearsCookie);
+      await logout(accessToken, first).expect(204).expect(clearsCookie);
 
       await refresh(first).expect(401);
       await refresh(second).expect(200);
     });
 
     it('ends the session when its token was already replaced', async () => {
-      const { id: userId, email, password } = await newAccount();
+      const { id: userId, email, password, accessToken } = await newAccount();
       const old = refreshToken(await login({ email, password }).expect(200));
       const next = refreshToken(await refresh(old).expect(200));
       const start = logs.length;
 
-      await logout(old).expect(204).expect(clearsCookie);
+      await logout(accessToken, old).expect(204).expect(clearsCookie);
 
       await refresh(next).expect(401);
       const events = logs
@@ -535,7 +550,21 @@ describe('/api/auth with MySQL', () => {
       ['no cookie', undefined],
       ['an unknown token', 'A'.repeat(43)],
     ])('succeeds with %s', async (_case, token) => {
-      await logout(token).expect(204).expect(clearsCookie);
+      const { accessToken } = await newAccount();
+      await logout(accessToken, token).expect(204).expect(clearsCookie);
+    });
+
+    it('needs an access token, not just the cookie', async () => {
+      const { email, password } = await newAccount();
+      const token = refreshToken(await login({ email, password }).expect(200));
+
+      await request(app.getHttpServer())
+        .post('/api/auth/logout')
+        .set('Cookie', `refresh=${token}`)
+        .expect(401, { statusCode: 401, message: 'Login required' })
+        .expect(hasNoCookie);
+
+      await refresh(token).expect(200);
     });
   });
 
@@ -570,6 +599,162 @@ describe('/api/auth with MySQL', () => {
         .expect(hasNoCookie);
 
       await refresh(token).expect(200);
+    });
+  });
+
+  describe('change-password', () => {
+    async function newLogin() {
+      const account = await newAccount();
+      const { email, password: currentPassword } = account;
+      const response = await login({ email, password: currentPassword });
+      const token = refreshToken(response);
+      return { ...account, currentPassword, token };
+    }
+
+    it('replaces the password and ends all other sessions of the user', async () => {
+      const { id, email, currentPassword, accessToken, token } =
+        await newLogin();
+      const second = refreshToken(
+        await login({ email, password: currentPassword }).expect(200),
+      );
+      const other = await newLogin();
+      const newPassword = randomUUID();
+
+      const body = { currentPassword, newPassword };
+      await changePassword(accessToken, body, token)
+        .expect(204, '')
+        .expect(hasNoCookie);
+
+      await refresh(second).expect(401);
+      await refresh(token).expect(200);
+      expect(await sessions.countBy({ userId: id })).toBe(1);
+      await refresh(other.token).expect(200);
+      await login({ email, password: currentPassword }).expect(401);
+      await login({ email, password: newPassword }).expect(200);
+      await login({
+        email: other.email,
+        password: other.currentPassword,
+      }).expect(200);
+      const user = await users.findOneByOrFail({ id });
+      expect(user.passwordHash).toMatch(/^\$argon2id\$/);
+      expect(user.updatedBy).toBe(id);
+      expect(user.updatedAt.getTime()).toBeGreaterThan(
+        user.createdAt.getTime(),
+      );
+    });
+
+    it('refuses a wrong current password and changes nothing', async () => {
+      const { id, email, currentPassword, accessToken, token } =
+        await newLogin();
+      const newPassword = randomUUID();
+
+      await changePassword(
+        accessToken,
+        { currentPassword: randomUUID(), newPassword },
+        token,
+      ).expect(403, {
+        statusCode: 403,
+        message: 'The current password is wrong',
+      });
+
+      expect(await sessions.countBy({ userId: id })).toBe(2);
+      await login({ email, password: newPassword }).expect(401);
+      await login({ email, password: currentPassword }).expect(200);
+    });
+
+    it.each([
+      ['a new password of 11 characters', { newPassword: 'kvmwqzrtbnx' }],
+      ['a new password of 129 characters', { newPassword: 'k'.repeat(129) }],
+      ['a common new password', { newPassword: '123456789012' }],
+      ['no new password', { newPassword: undefined }],
+      ['no current password', { currentPassword: undefined }],
+      ['a current password that is not text', { currentPassword: ['a'] }],
+      ['a user ID', { userId: 1 }],
+    ])('refuses %s', async (_case, changes) => {
+      const { id, currentPassword, accessToken, token } = await newLogin();
+      const before = await users.findOneByOrFail({ id });
+      const body = { currentPassword, newPassword: randomUUID(), ...changes };
+
+      const response = await changePassword(accessToken, body, token).expect(
+        400,
+      );
+
+      expect(response.body).toMatchObject({ message: 'Validation failed' });
+      expect(await users.findOneByOrFail({ id })).toEqual(before);
+      expect(await sessions.countBy({ userId: id })).toBe(2);
+    });
+
+    it('needs an access token, not just the cookie', async () => {
+      const { email, currentPassword, token } = await newLogin();
+      await request(app.getHttpServer())
+        .post('/api/auth/change-password')
+        .set('Cookie', `refresh=${token}`)
+        .send({ currentPassword, newPassword: randomUUID() })
+        .expect(401, { statusCode: 401, message: 'Login required' });
+      await login({ email, password: currentPassword }).expect(200);
+    });
+
+    it("ends every session without a cookie or with another user's", async () => {
+      const other = await newLogin();
+      for (const token of [undefined, other.token]) {
+        const { id, currentPassword, accessToken } = await newLogin();
+        const body = { currentPassword, newPassword: randomUUID() };
+        await changePassword(accessToken, body, token).expect(204);
+        expect(await sessions.countBy({ userId: id })).toBe(0);
+      }
+      await refresh(other.token).expect(200);
+    });
+
+    it('keeps the old password when the sessions cannot be ended', async () => {
+      const { id, currentPassword, accessToken, token } = await newLogin();
+      const { passwordHash } = await users.findOneByOrFail({ id });
+      const failure = jest
+        .spyOn(app.get(SessionsService), 'endOthers')
+        .mockRejectedValue(new Error('No database'));
+      try {
+        const body = { currentPassword, newPassword: randomUUID() };
+        await changePassword(accessToken, body, token).expect(500);
+      } finally {
+        failure.mockRestore();
+      }
+      const user = await users.findOneByOrFail({ id });
+      expect(user.passwordHash).toBe(passwordHash);
+    });
+
+    it('logs the change and the failure, without secrets', async () => {
+      const { id: userId, currentPassword, ...session } = await newLogin();
+      const { email, accessToken, token } = session;
+      const [wrongPassword, newPassword] = [randomUUID(), randomUUID()];
+      const start = logs.length;
+
+      await changePassword(
+        accessToken,
+        { currentPassword: wrongPassword, newPassword },
+        token,
+      ).expect(403);
+      await changePassword(
+        accessToken,
+        { currentPassword, newPassword },
+        token,
+      ).expect(204);
+
+      const lines = logs.slice(start);
+      const events = lines.filter(({ context }) => context === 'Security');
+      expect(events).toMatchObject([
+        { level: 'warn', data: { event: 'password change failed', userId } },
+        { level: 'info', data: { event: 'password changed', userId } },
+      ]);
+      const logged = JSON.stringify(lines);
+      for (const secret of [
+        email,
+        currentPassword,
+        wrongPassword,
+        newPassword,
+        accessToken,
+        token,
+      ]) {
+        expect(logged).not.toContain(secret);
+      }
     });
   });
 
@@ -612,6 +797,7 @@ describe('/api/auth with MySQL', () => {
         ]);
         const loggedOut = await request(production.app.getHttpServer())
           .post('/api/auth/logout')
+          .set('Authorization', `Bearer ${accessTokenOf(response)}`)
           .set('Cookie', cookieParts(response)[0]!)
           .expect(204);
         expect(cookieParts(loggedOut)).toEqual([

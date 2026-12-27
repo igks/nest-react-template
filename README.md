@@ -52,7 +52,11 @@ In production, `HOST`, `PORT`, `APP_ORIGIN` (with `https`), `ACCESS_TOKEN_KEY`, 
 
 **Registration.** Anyone can create an account unless `REGISTRATION_ENABLED` is `false`; `POST /api/auth/register` then answers 403. Passwords have 12 to 128 characters and may not be on the list of common passwords in `server/src/auth/common-passwords.txt`.
 
-**Sessions.** A login ends after 7 days without use, and after 30 days at most. The API deletes ended sessions from the database every hour. `POST /api/auth/logout` ends the session of the cookie; `POST /api/auth/logout-all` needs an access token and ends all sessions of the user. An access token that was already given out keeps working until it expires.
+**Sessions.** A login ends after 7 days without use, and after 30 days at most. The API deletes ended sessions from the database every hour. `POST /api/auth/logout` ends the session of the cookie; `POST /api/auth/logout-all` ends all sessions of the user. Both need an access token, so refresh first if it has expired. An access token that was already given out keeps working until it expires.
+
+**Changing the password.** `POST /api/auth/change-password` needs an access token, the current password and a new one. It ends all other sessions of the user and keeps the session of the cookie; without that cookie, it ends all of them. A wrong current password gives 403.
+
+**Login by default.** Every API route needs an access token unless it is marked with `@Public()` from `server/src/auth/public.ts`. The public routes are `register`, `login`, `refresh`, the health checks and, until the page can log in, the todos. `refresh` checks the session cookie instead.
 
 **Access tokens.** `register`, `login` and `refresh` return an access token that is valid for 10 minutes. Send it as `Authorization: Bearer <token>`; `GET /api/auth/me` answers with the logged-in user. `ACCESS_TOKEN_KEY` signs the tokens and is always required; make one with `openssl rand -base64 32`. To replace it, move the old key to `ACCESS_TOKEN_PREVIOUS_KEY`, set a new `ACCESS_TOKEN_KEY` and restart the API. Remove the old key after 10 minutes. If a key has leaked, do not keep it as the previous key: everyone then gets a new access token through their session.
 

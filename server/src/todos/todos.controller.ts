@@ -17,6 +17,7 @@ import {
   ApiNoContentResponse,
   ApiOkResponse,
 } from '@nestjs/swagger';
+import { Public } from '../auth/public.js';
 import { ErrorBody } from '../http/error-filter.js';
 import { CreateTodoDto } from './dto/create-todo.dto.js';
 import { ListTodosQuery } from './dto/list-todos.query.js';
@@ -29,6 +30,7 @@ const todoId = new ParseIntPipe({
 });
 
 @ApiDefaultResponse({ type: ErrorBody })
+@Public()
 @Controller('todos')
 export class TodosController {
   constructor(private readonly todos: TodosService) {}

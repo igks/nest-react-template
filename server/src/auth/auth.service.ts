@@ -7,6 +7,7 @@ import {
 import { AppConfig } from '../config/app-config.js';
 import { UnitOfWork } from '../database/unit-of-work.js';
 import { type Session, SessionsService } from '../sessions/sessions.service.js';
+import type { UserEntity } from '../users/user.entity.js';
 import { UsersService } from '../users/users.service.js';
 import type { Account } from './dto/responses.js';
 import { hashPassword, verifyPassword } from './password-hasher.js';
@@ -70,13 +71,36 @@ export class AuthService {
     await this.sessions.endAll(userId);
   }
 
+  async changePassword(
+    userId: number,
+    token: string,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<void> {
+    const { passwordHash } = await this.userOrFail(userId);
+    if (!(await verifyPassword(passwordHash, currentPassword))) {
+      this.securityLog.warn({ event: 'password change failed', userId });
+      throw new ForbiddenException('The current password is wrong');
+    }
+    const newHash = await hashPassword(newPassword);
+    await this.unitOfWork.run(async () => {
+      await this.users.changePassword(userId, newHash);
+      await this.sessions.endOthers(userId, token);
+    });
+    this.securityLog.log({ event: 'password changed', userId });
+  }
+
   async account(userId: number): Promise<Account> {
+    const { id, email, createdAt } = await this.userOrFail(userId);
+    return { id, email, createdAt };
+  }
+
+  private async userOrFail(userId: number): Promise<UserEntity> {
     const user = await this.users.findById(userId);
     if (!user) {
       throw new UnauthorizedException('Login required');
     }
-    const { id, email, createdAt } = user;
-    return { id, email, createdAt };
+    return user;
   }
 
   private logLogin(userId: number): void {
