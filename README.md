@@ -56,6 +56,8 @@ In production, `HOST`, `PORT`, `APP_ORIGIN` (with `https`), `ACCESS_TOKEN_KEY`, 
 
 **Changing the password.** `POST /api/auth/change-password` needs an access token, the current password and a new one. It ends all other sessions of the user and keeps the session of the cookie; without that cookie, it ends all of them. A wrong current password gives 403.
 
+**Login by default.** Every API route needs an access token unless it is marked with `@Public()` from `server/src/auth/public.ts`. The public routes are `register`, `login`, `refresh`, `logout`, the health checks and, until the page can log in, the todos. `refresh` checks the session cookie instead.
+
 **Access tokens.** `register`, `login` and `refresh` return an access token that is valid for 10 minutes. Send it as `Authorization: Bearer <token>`; `GET /api/auth/me` answers with the logged-in user. `ACCESS_TOKEN_KEY` signs the tokens and is always required; make one with `openssl rand -base64 32`. To replace it, move the old key to `ACCESS_TOKEN_PREVIOUS_KEY`, set a new `ACCESS_TOKEN_KEY` and restart the API. Remove the old key after 10 minutes. If a key has leaked, do not keep it as the previous key: everyone then gets a new access token through their session.
 
 **Connecting to MySQL.** Use the Unix socket (`DB_SOCKET`) when MySQL is on the same machine, and TCP with TLS (`DB_HOST`, `DB_PORT`, `DB_SSL_CA`) when it is not. The certificate and its host name are always checked. Plain TCP is refused in production and unreliable elsewhere: MySQL 8 only accepts such a login while it remembers an earlier one, so it fails with `PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED` after a MySQL restart.

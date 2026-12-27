@@ -26,7 +26,9 @@ import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { AccessTokenBody, Account } from './dto/responses.js';
-import { CurrentUserId, LoginGuard } from './login.guard.js';
+import { CurrentUserId } from './login.guard.js';
+import { Public } from './public.js';
+import { RefreshGuard, RefreshToken } from './refresh.guard.js';
 import { RefreshCookie } from './refresh-cookie.js';
 
 @ApiDefaultResponse({ type: ErrorBody })
@@ -39,6 +41,7 @@ export class AuthController {
   ) {}
 
   @Post('register')
+  @Public()
   @Header('Cache-Control', 'no-store')
   @ApiCreatedResponse({ type: AccessTokenBody })
   async register(
@@ -50,6 +53,7 @@ export class AuthController {
   }
 
   @Post('login')
+  @Public()
   @HttpCode(HttpStatus.OK)
   @Header('Cache-Control', 'no-store')
   @ApiOkResponse({ type: AccessTokenBody })
@@ -62,19 +66,21 @@ export class AuthController {
   }
 
   @Post('refresh')
+  @Public()
+  @UseGuards(RefreshGuard)
   @HttpCode(HttpStatus.OK)
   @Header('Cache-Control', 'no-store')
   @ApiOkResponse({ type: AccessTokenBody })
   async refresh(
-    @Req() request: Request,
+    @RefreshToken() token: string,
     @Res({ passthrough: true }) response: Response,
   ): Promise<AccessTokenBody> {
-    const current = this.cookie.read(request) ?? '';
-    const session = await this.auth.refresh(current);
+    const session = await this.auth.refresh(token);
     return this.answer(response, session);
   }
 
   @Post('logout')
+  @Public()
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
   async logout(
@@ -87,7 +93,6 @@ export class AuthController {
   }
 
   @Post('logout-all')
-  @UseGuards(LoginGuard)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiBearerAuth()
   @ApiNoContentResponse()
@@ -100,7 +105,6 @@ export class AuthController {
   }
 
   @Post('change-password')
-  @UseGuards(LoginGuard)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiBearerAuth()
   @ApiNoContentResponse()
@@ -114,7 +118,6 @@ export class AuthController {
   }
 
   @Get('me')
-  @UseGuards(LoginGuard)
   @Header('Cache-Control', 'no-store')
   @ApiBearerAuth()
   @ApiOkResponse({ type: Account })
