@@ -48,6 +48,12 @@ describe('unit of work with MySQL', () => {
   const create = (email: string) =>
     app.get(UsersService).create(email, 'no password');
 
+  it('saves at once when a service runs alone', async () => {
+    const email = newEmail();
+    await create(email);
+    expect(await users.countBy({ email })).toBe(1);
+  });
+
   it('saves everything when the work succeeds', async () => {
     const emails = [newEmail(), newEmail()];
     await app.get(UnitOfWork).run(async () => {

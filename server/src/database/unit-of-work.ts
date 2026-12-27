@@ -3,7 +3,6 @@ import { Injectable } from '@nestjs/common';
 import {
   DataSource,
   type EntityManager,
-  type EntityTarget,
   type ObjectLiteral,
   type Repository,
 } from 'typeorm';
@@ -23,8 +22,8 @@ export class UnitOfWork {
     );
   }
 
-  repository<T extends ObjectLiteral>(entity: EntityTarget<T>): Repository<T> {
-    const manager = this.active.getStore() ?? this.dataSource.manager;
-    return manager.getRepository(entity);
+  repositoryFor<T extends ObjectLiteral>(own: Repository<T>): Repository<T> {
+    const manager = this.active.getStore();
+    return manager ? manager.getRepository(own.target) : own;
   }
 }

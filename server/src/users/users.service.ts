@@ -1,15 +1,20 @@
 import { ConflictException, Injectable } from '@nestjs/common';
-import { QueryFailedError, type Repository } from 'typeorm';
+import { InjectRepository } from '@nestjs/typeorm';
+import { QueryFailedError, Repository } from 'typeorm';
 import { UnitOfWork } from '../database/unit-of-work.js';
 import { normalizeEmail } from './email.js';
 import { UserEntity } from './user.entity.js';
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly unitOfWork: UnitOfWork) {}
+  constructor(
+    @InjectRepository(UserEntity)
+    private readonly ownRepository: Repository<UserEntity>,
+    private readonly unitOfWork: UnitOfWork,
+  ) {}
 
   private get users(): Repository<UserEntity> {
-    return this.unitOfWork.repository(UserEntity);
+    return this.unitOfWork.repositoryFor(this.ownRepository);
   }
 
   findByEmail(email: string): Promise<UserEntity | null> {

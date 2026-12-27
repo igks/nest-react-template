@@ -7,8 +7,11 @@ import { DataSource, Like, type Repository } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
 import { AppConfig } from '../src/config/app-config.js';
 import { loadAppConfig } from '../src/config/load-config.js';
+import { UnitOfWork } from '../src/database/unit-of-work.js';
 import { SessionEntity } from '../src/sessions/session.entity.js';
+import { SessionsService } from '../src/sessions/sessions.service.js';
 import { UserEntity } from '../src/users/user.entity.js';
+import { UsersService } from '../src/users/users.service.js';
 import { type LogLine, startTestApp } from './support/test-app.js';
 
 describe('/api/auth with MySQL', () => {
@@ -78,6 +81,19 @@ describe('/api/auth with MySQL', () => {
       const { id: userId } = await users.findOneByOrFail({ email });
       const { tokenHash } = await sessions.findOneByOrFail({ userId });
       expect(tokenHash).toEqual(sha256(refreshToken(response)));
+    });
+
+    it('saves the account and its session in one transaction', async () => {
+      const email = newEmail();
+      const userId = await app.get(UnitOfWork).run(async () => {
+        const id = await app.get(UsersService).create(email, 'no password');
+        await app.get(SessionsService).start(id);
+        expect(await users.countBy({ email })).toBe(0);
+        expect(await sessions.countBy({ userId: id })).toBe(0);
+        return id;
+      });
+      expect(await users.countBy({ email })).toBe(1);
+      expect(await sessions.countBy({ userId })).toBe(1);
     });
 
     it('stores the email in lower case without spaces around it', async () => {
