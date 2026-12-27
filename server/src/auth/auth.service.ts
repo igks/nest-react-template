@@ -8,6 +8,7 @@ import { AppConfig } from '../config/app-config.js';
 import { UnitOfWork } from '../database/unit-of-work.js';
 import { type Session, SessionsService } from '../sessions/sessions.service.js';
 import { UsersService } from '../users/users.service.js';
+import type { Account } from './dto/responses.js';
 import { hashPassword, verifyPassword } from './password-hasher.js';
 
 @Injectable()
@@ -57,6 +58,15 @@ export class AuthService {
       this.securityLog.warn({ event: 'refresh token reused', userId });
     }
     throw new UnauthorizedException('Login required');
+  }
+
+  async account(userId: number): Promise<Account> {
+    const user = await this.users.findById(userId);
+    if (!user) {
+      throw new UnauthorizedException('Login required');
+    }
+    const { id, email, createdAt } = user;
+    return { id, email, createdAt };
   }
 
   private logLogin(userId: number): void {

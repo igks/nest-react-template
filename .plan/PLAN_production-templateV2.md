@@ -194,7 +194,7 @@ Closed PR #3 (branch `phase/production-template/3-login`) holds an earlier versi
   - Files: about 9; `server/src/sessions/` (service, entity, spec), a migration for the replaced tokens, `database-options.ts`, `server/src/auth/` (controller, service), `server/test/auth.e2e-spec.ts`, `client/src/lib/api-schema.ts`
   - Test: log in with a curl cookie jar and keep a copy of it. `POST /api/auth/refresh` works and changes the cookie. Refresh with the copy: expect 401. Refresh with the newest cookie: also 401, because the session is revoked.
   - Verify: e2e covers rotation, reuse, two refreshes at once with the same token, the 7-day idle limit and the 30-day maximum.
-- [ ] **P3-3 — Access tokens**
+- [x] **P3-3 — Access tokens**
   - Do: JWT valid for 10 minutes with a fixed algorithm and checked `iss`, `aud` and `exp`. The key comes from the environment, at least 256 bits, with support for a previous key during rotation. No personal data in the token.
   - Do: `register`, `login` and `refresh` return the token. `me` under `/api/auth` needs it and returns the logged-in user.
   - Do: the setting is `ACCESS_TOKEN_KEY`, a base64 value. P3-0 adds it to the owner's `.env` and `.env.test`.
@@ -456,6 +456,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-27 | 3 | P3-2b | `POST /api/auth/refresh` answers 200 without a body and replaces the session cookie. New `replaced_tokens` table with the hashes of used tokens; using one again deletes the session and logs `refresh token reused` with the user's ID. A session past 7 idle days or 30 days in total gives 401, as does a missing or unknown cookie. Two refreshes at once with one token count as reuse: one succeeds, then the session ends. New dependency `cookie`, to read the cookie. Tests added: 10 e2e. Totals: 130 unit, 68 e2e. |
 | 2026-12-27 | 3 | P3-2b | Owner's review comment on PR #8: the API deletes expired sessions every hour, and their replaced tokens go with them. A failed cleanup is logged and tried again an hour later; shutdown waits for one that is running. New index on `sessions.expires_at`. Tests added: 3 unit, 1 e2e. Totals: 133 unit, 69 e2e. |
 | 2026-12-27 | 3 | P3-2b | Owner's second review of PR #8: the cleanup is a cron job of the new dependency `@nestjs/schedule` instead of a timer of our own, and runs at the start of every hour. The library logs a failure, skips a run while one is still busy, and waits for it on shutdown. The e2e test runs the registered job. Tests added: 1 unit. Totals: 134 unit, 69 e2e. |
+| 2026-12-27 | 3 | P3-3 | `register`, `login` and `refresh` return `{ accessToken }`, an HS256 JWT valid for 10 minutes, made and checked by the new dependency `jose`. Its only personal reference is the user's ID; `iss` and `aud` are `APP_ORIGIN`. `GET /api/auth/me` needs it and returns `id`, `email` and `createdAt`; every refusal is the same 401. `ACCESS_TOKEN_KEY` is required everywhere, at least 32 bytes in base64; `ACCESS_TOKEN_PREVIOUS_KEY` is optional and only checks tokens. CI makes a random key for e2e. Tests added: 22 unit, 5 e2e. Totals: 156 unit (136 server, 20 client), 74 e2e. |
 
 ## 14. Nginx example (P4-1)
 

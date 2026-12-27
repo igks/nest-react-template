@@ -21,6 +21,10 @@ export class UsersService {
     return this.users.findOneBy({ email: normalizeEmail(email) });
   }
 
+  findById(id: number): Promise<UserEntity | null> {
+    return this.users.findOneBy({ id });
+  }
+
   async create(email: string, passwordHash: string): Promise<number> {
     try {
       const { identifiers } = await this.users.insert({

@@ -48,11 +48,13 @@ Settings come from environment variables. `NODE_ENV` decides which file is read 
 | `test`        | `.env.test` | the test runner                                                  |
 | `production`  | none        | you                                                              |
 
-In production, `HOST`, `PORT`, `APP_ORIGIN` (with `https`), `REGISTRATION_ENABLED` and the database settings are all required.
+In production, `HOST`, `PORT`, `APP_ORIGIN` (with `https`), `ACCESS_TOKEN_KEY`, `REGISTRATION_ENABLED` and the database settings are all required.
 
 **Registration.** Anyone can create an account unless `REGISTRATION_ENABLED` is `false`; `POST /api/auth/register` then answers 403. Passwords have 12 to 128 characters and may not be on the list of common passwords in `server/src/auth/common-passwords.txt`.
 
 **Sessions.** A login ends after 7 days without use, and after 30 days at most. The API deletes ended sessions from the database every hour.
+
+**Access tokens.** `register`, `login` and `refresh` return an access token that is valid for 10 minutes. Send it as `Authorization: Bearer <token>`; `GET /api/auth/me` answers with the logged-in user. `ACCESS_TOKEN_KEY` signs the tokens and is always required; make one with `openssl rand -base64 32`. To replace it, move the old key to `ACCESS_TOKEN_PREVIOUS_KEY`, set a new `ACCESS_TOKEN_KEY` and restart the API. Remove the old key after 10 minutes. If a key has leaked, do not keep it as the previous key: everyone then gets a new access token through their session.
 
 **Connecting to MySQL.** Use the Unix socket (`DB_SOCKET`) when MySQL is on the same machine, and TCP with TLS (`DB_HOST`, `DB_PORT`, `DB_SSL_CA`) when it is not. The certificate and its host name are always checked. Plain TCP is refused in production and unreliable elsewhere: MySQL 8 only accepts such a login while it remembers an earlier one, so it fails with `PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED` after a MySQL restart.
 

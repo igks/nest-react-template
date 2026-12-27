@@ -1,8 +1,9 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { Test } from '@nestjs/testing';
 import { verify } from '@node-rs/argon2';
+import { decodeJwt, SignJWT } from 'jose';
 import request from 'supertest';
 import { DataSource, Like, type Repository } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
@@ -52,11 +53,18 @@ describe('/api/auth with MySQL', () => {
     return token === undefined ? post : post.set('Cookie', `refresh=${token}`);
   };
 
+  const me = (accessToken?: string) => {
+    const get = request(app.getHttpServer()).get('/api/auth/me');
+    return accessToken === undefined
+      ? get
+      : get.set('Authorization', `Bearer ${accessToken}`);
+  };
+
   async function newAccount() {
     const credentials = { email: newEmail(), password: randomUUID() };
-    await register(credentials).expect(201);
+    const response = await register(credentials).expect(201);
     const { id } = await users.findOneByOrFail({ email: credentials.email });
-    return { ...credentials, id };
+    return { ...credentials, id, accessToken: accessTokenOf(response) };
   }
 
   describe('register', () => {
@@ -66,7 +74,7 @@ describe('/api/auth with MySQL', () => {
 
       const response = await register({ email, password }).expect(201);
 
-      expect(response.text).toBe('');
+      const accessToken = accessTokenOf(response);
       const user = await users.findOneByOrFail({ email });
       expect(user.passwordHash).toMatch(/^\$argon2id\$/);
       expect(await verify(user.passwordHash, password)).toBe(true);
@@ -77,6 +85,8 @@ describe('/api/auth with MySQL', () => {
       const logged = JSON.stringify(logs);
       expect(logged).not.toContain(email);
       expect(logged).not.toContain(password);
+      expect(logged).not.toContain(accessToken);
+      expect(decodeJwt(accessToken).sub).toBe(String(user.id));
     });
 
     it('logs the new user in', async () => {
@@ -190,7 +200,7 @@ describe('/api/auth with MySQL', () => {
 
       const response = await login({ email, password }).expect(200);
 
-      expect(response.text).toBe('');
+      expect(decodeJwt(accessTokenOf(response)).sub).toBe(String(userId));
       const token = refreshToken(response);
       expect(Buffer.from(token, 'base64url')).toHaveLength(32);
       const session = await sessions.findOneByOrFail({ userId });
@@ -256,6 +266,7 @@ describe('/api/auth with MySQL', () => {
         password,
         wrongPassword,
         refreshToken(response),
+        accessTokenOf(response),
       ]) {
         expect(logged).not.toContain(secret);
       }
@@ -300,7 +311,7 @@ describe('/api/auth with MySQL', () => {
 
       const response = await refresh(token).expect(200);
 
-      expect(response.text).toBe('');
+      expect(decodeJwt(accessTokenOf(response)).sub).toBe(String(userId));
       expect(cookieParts(response)).toEqual([
         expect.stringMatching(/^refresh=[\w-]{43}$/),
         'Path=/api/auth',
@@ -414,6 +425,75 @@ describe('/api/auth with MySQL', () => {
     });
   });
 
+  describe('me', () => {
+    const refused = { statusCode: 401, message: 'Login required' };
+
+    it('returns the logged-in user and nothing secret', async () => {
+      await newAccount();
+      const { id, email, accessToken } = await newAccount();
+      const { createdAt } = await users.findOneByOrFail({ id });
+      const response = await me(accessToken).expect(200, {
+        id,
+        email,
+        createdAt: createdAt.toISOString(),
+      });
+      expect(response.get('Cache-Control')).toBe('no-store');
+    });
+
+    it('accepts the token of a login and of a refresh', async () => {
+      const { id, email, password } = await newAccount();
+      const loggedIn = await login({ email, password }).expect(200);
+      const refreshed = await refresh(refreshToken(loggedIn)).expect(200);
+      for (const response of [loggedIn, refreshed]) {
+        const { body } = await me(accessTokenOf(response)).expect(200);
+        expect(body).toMatchObject({ id });
+      }
+    });
+
+    it('refuses a missing, changed, expired or forged token', async () => {
+      const { id, accessToken } = await newAccount();
+      const { appOrigin, accessTokenKeys } = app.get(AppConfig);
+      const sign = (expiresIn: string, key: Uint8Array) =>
+        new SignJWT()
+          .setProtectedHeader({ alg: 'HS256', typ: 'at+jwt' })
+          .setSubject(String(id))
+          .setIssuer(appOrigin)
+          .setAudience(appOrigin)
+          .setIssuedAt()
+          .setExpirationTime(expiresIn)
+          .sign(key);
+      await me(await sign('10m', accessTokenKeys[0]!)).expect(200);
+
+      const [header, payload, signature] = accessToken.split('.');
+      const changed = signature!.startsWith('A') ? 'B' : 'A';
+      for (const token of [
+        undefined,
+        '',
+        `${header}.${payload}.${changed}${signature!.slice(1)}`,
+        await sign('-1s', accessTokenKeys[0]!),
+        await sign('10m', randomBytes(32)),
+      ]) {
+        await me(token).expect(401, refused);
+      }
+    });
+
+    it('refuses the session cookie and other schemes', async () => {
+      const { email, password, accessToken } = await newAccount();
+      const token = refreshToken(await login({ email, password }).expect(200));
+      await me().set('Cookie', `refresh=${token}`).expect(401, refused);
+      await me()
+        .set('Authorization', `Basic ${accessToken}`)
+        .expect(401, refused);
+      await me().set('Authorization', accessToken).expect(401, refused);
+    });
+
+    it('refuses the token of a deleted account', async () => {
+      const { id, accessToken } = await newAccount();
+      await users.delete({ id });
+      await me(accessToken).expect(401, refused);
+    });
+  });
+
   describe('session cookie', () => {
     it('has its own name and no Secure on a local http page', async () => {
       const { email, password } = await newAccount();
@@ -472,6 +552,12 @@ function cookieParts(response: request.Response): string[] {
 
 function refreshToken(response: request.Response): string {
   return cookieParts(response)[0]!.split('=')[1]!;
+}
+
+function accessTokenOf(response: request.Response): string {
+  expect(response.body).toEqual({ accessToken: expect.any(String) });
+  expect(response.get('Cache-Control')).toBe('no-store');
+  return response.body.accessToken;
 }
 
 function hasNoCookie(response: request.Response): void {

@@ -6,19 +6,22 @@ import { type AppConfig, readAppConfig } from './app-config.js';
 import { EnvReader } from './env-reader.js';
 import { withEnvFile } from './load-config.js';
 
-const database = {
+const accessTokenKey = Buffer.alloc(32, 'current');
+const previousKey = Buffer.alloc(32, 'previous');
+const common = {
+  ACCESS_TOKEN_KEY: accessTokenKey.toString('base64'),
   DB_USER: 'someone',
   DB_PASSWORD: 'not-a-real-password',
   DB_NAME: 'some_database',
 };
 const development = {
-  ...database,
+  ...common,
   NODE_ENV: 'development',
   DB_HOST: 'db.example',
   DB_PORT: '3307',
 };
 const production = {
-  ...database,
+  ...common,
   NODE_ENV: 'production',
   HOST: '127.0.0.1',
   PORT: '3010',
@@ -50,6 +53,7 @@ describe('configuration', () => {
       host: '127.0.0.1',
       port: 3010,
       appOrigin: 'http://127.0.0.1:5000',
+      accessTokenKeys: [accessTokenKey],
       registrationEnabled: true,
       database: {
         username: 'someone',
@@ -77,6 +81,7 @@ describe('configuration', () => {
       'HOST',
       'PORT',
       'APP_ORIGIN',
+      'ACCESS_TOKEN_KEY',
       'REGISTRATION_ENABLED',
       'DB_HOST',
       'DB_PORT',
@@ -114,6 +119,10 @@ describe('configuration', () => {
     ['APP_ORIGIN', 'ftp://app.example'],
     ['REGISTRATION_ENABLED', 'yes'],
     ['REGISTRATION_ENABLED', 'TRUE'],
+    ['ACCESS_TOKEN_KEY', Buffer.alloc(31, 'short').toString('base64')],
+    ['ACCESS_TOKEN_KEY', 'not base64, but longer than thirty-two bytes!'],
+    ['ACCESS_TOKEN_KEY', 'ab'.repeat(32).slice(0, 63)],
+    ['ACCESS_TOKEN_PREVIOUS_KEY', Buffer.alloc(31, 'x').toString('base64')],
   ])('refuses %s=%s without showing the value', (name, value) => {
     const message = errorFor({ ...development, [name]: value });
     expect(message).toContain(name);
@@ -126,6 +135,23 @@ describe('configuration', () => {
   ])('reads REGISTRATION_ENABLED=%s', (value, registrationEnabled) => {
     const env = { ...development, REGISTRATION_ENABLED: value };
     expect(read(env)).toMatchObject({ registrationEnabled });
+  });
+
+  it.each([development, production])(
+    'requires ACCESS_TOKEN_KEY in $NODE_ENV',
+    (env) => {
+      expect(errorFor({ ...env, ACCESS_TOKEN_KEY: undefined })).toBe(
+        'Invalid configuration: ACCESS_TOKEN_KEY is missing',
+      );
+    },
+  );
+
+  it('puts the previous access token key after the current one', () => {
+    const env = {
+      ...development,
+      ACCESS_TOKEN_PREVIOUS_KEY: previousKey.toString('base64'),
+    };
+    expect(read(env).accessTokenKeys).toEqual([accessTokenKey, previousKey]);
   });
 
   it('requires https for APP_ORIGIN in production', () => {

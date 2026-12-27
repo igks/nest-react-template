@@ -12,6 +12,7 @@ export class AppConfig {
   port!: number;
   // The origin of the SPA, exactly as a browser sends it in "Origin".
   appOrigin!: string;
+  accessTokenKeys!: Uint8Array[];
   registrationEnabled!: boolean;
   database!: DatabaseConfig;
 }
@@ -46,12 +47,30 @@ export function readAppConfig(reader: EnvReader): AppConfig {
     host,
     port,
     appOrigin,
+    accessTokenKeys: readAccessTokenKeys(reader),
     registrationEnabled: reader.boolean(
       'REGISTRATION_ENABLED',
       reader.production ? undefined : 'true',
     ),
     database: readDatabaseConfig(reader),
   };
+}
+
+function readAccessTokenKeys(reader: EnvReader): Uint8Array[] {
+  const names = ['ACCESS_TOKEN_KEY'];
+  if (reader.optional('ACCESS_TOKEN_PREVIOUS_KEY')) {
+    names.push('ACCESS_TOKEN_PREVIOUS_KEY');
+  }
+  return names.map((name) => readKey(reader, name));
+}
+
+function readKey(reader: EnvReader, name: string): Uint8Array {
+  const value = reader.required(name);
+  const key = Buffer.from(value, 'base64');
+  if (value && (key.length < 32 || key.toString('base64') !== value)) {
+    reader.fail(name, 'must be at least 32 random bytes in base64');
+  }
+  return key;
 }
 
 function isOrigin(value: string, httpsOnly: boolean): boolean {

@@ -1,22 +1,30 @@
 import {
   Body,
   Controller,
+  Get,
+  Header,
   HttpCode,
   HttpStatus,
   Post,
   Req,
   Res,
+  UseGuards,
 } from '@nestjs/common';
 import {
+  ApiBearerAuth,
   ApiCreatedResponse,
   ApiDefaultResponse,
   ApiOkResponse,
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { ErrorBody } from '../http/error-filter.js';
+import type { Session } from '../sessions/sessions.service.js';
+import { AccessTokens } from './access-tokens.js';
 import { AuthService } from './auth.service.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
+import { AccessTokenBody, Account } from './dto/responses.js';
+import { CurrentUserId, LoginGuard } from './login.guard.js';
 import { RefreshCookie } from './refresh-cookie.js';
 
 @ApiDefaultResponse({ type: ErrorBody })
@@ -24,39 +32,61 @@ import { RefreshCookie } from './refresh-cookie.js';
 export class AuthController {
   constructor(
     private readonly auth: AuthService,
+    private readonly accessTokens: AccessTokens,
     private readonly cookie: RefreshCookie,
   ) {}
 
   @Post('register')
-  @ApiCreatedResponse()
+  @Header('Cache-Control', 'no-store')
+  @ApiCreatedResponse({ type: AccessTokenBody })
   async register(
     @Body() { email, password }: RegisterDto,
     @Res({ passthrough: true }) response: Response,
-  ): Promise<void> {
-    const { token, expiresAt } = await this.auth.register(email, password);
-    this.cookie.set(response, token, expiresAt);
+  ): Promise<AccessTokenBody> {
+    const session = await this.auth.register(email, password);
+    return this.answer(response, session);
   }
 
   @Post('login')
   @HttpCode(HttpStatus.OK)
-  @ApiOkResponse()
+  @Header('Cache-Control', 'no-store')
+  @ApiOkResponse({ type: AccessTokenBody })
   async login(
     @Body() { email, password }: LoginDto,
     @Res({ passthrough: true }) response: Response,
-  ): Promise<void> {
-    const { token, expiresAt } = await this.auth.login(email, password);
-    this.cookie.set(response, token, expiresAt);
+  ): Promise<AccessTokenBody> {
+    const session = await this.auth.login(email, password);
+    return this.answer(response, session);
   }
 
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
-  @ApiOkResponse()
+  @Header('Cache-Control', 'no-store')
+  @ApiOkResponse({ type: AccessTokenBody })
   async refresh(
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
-  ): Promise<void> {
+  ): Promise<AccessTokenBody> {
     const current = this.cookie.read(request) ?? '';
-    const { token, expiresAt } = await this.auth.refresh(current);
+    const session = await this.auth.refresh(current);
+    return this.answer(response, session);
+  }
+
+  @Get('me')
+  @UseGuards(LoginGuard)
+  @Header('Cache-Control', 'no-store')
+  @ApiBearerAuth()
+  @ApiOkResponse({ type: Account })
+  me(@CurrentUserId() userId: number): Promise<Account> {
+    return this.auth.account(userId);
+  }
+
+  private async answer(
+    response: Response,
+    { userId, token, expiresAt }: Session,
+  ): Promise<AccessTokenBody> {
+    const accessToken = await this.accessTokens.issue(userId);
     this.cookie.set(response, token, expiresAt);
+    return { accessToken };
   }
 }
