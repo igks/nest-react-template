@@ -29,7 +29,7 @@ Todos are stored in one MySQL table, so they are still there after a restart.
 
    Fill in the values. `.env.example` explains each one. The API checks them at startup and stops with the names, never the values, of the ones that are missing or invalid.
 
-3. Install the packages and create the table:
+3. Install the packages and create the tables:
 
    ```bash
    npm ci
@@ -79,7 +79,7 @@ To test the API against MySQL, create `.env.test` in the same way as `.env`. Its
 npm run test:e2e
 ```
 
-It applies any pending migration and deletes only the todos it creates.
+It applies any pending migration and deletes only the todos and accounts it creates.
 
 ## API
 

@@ -167,7 +167,7 @@ Closed PR #3 (branch `phase/production-template/3-login`) holds an earlier versi
   - Test: run `npm run dev` and add a todo; it is saved.
   - Verify: right after the MySQL restart, `npm run db:migrate` connects and has nothing to run, and `npm run test:e2e` passes on `main`.
 
-- [ ] **P3-1a — Register an account**
+- [x] **P3-1a — Register an account**
   - Do: `users` table with a unique normalised email and `created_at`. Hash with Argon2id, at least OWASP's minimum (19 MiB, 2 iterations, parallelism 1). Passwords are 12 to 128 characters, any character allowed, no composition rules.
   - Do: `register` under `/api/auth` creates the account. It does not log the user in yet; that comes with P3-2a.
   - Files: about 16; `server/src/users/` and `server/src/auth/` (new: entity, user store, password hashing, module, controller, service, DTO, specs), a migration, `database-options.ts`, `app.module.ts`, `server/test/auth.e2e-spec.ts`, `server/package.json`, `client/src/lib/api-schema.ts`
@@ -447,6 +447,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-27 | none | none | Plan aligned with the `create-plan` and `execute-plan` skills: one PR per task, no IN REVIEW status, project rules in §0.6. Added P3-0 for the owner and D-11 (open). Sections renumbered; in older rows §7 is now §11, §9 is §13, §10 is §14 and §11 is §15. |
 | 2026-12-27 | none | none | Decided by the owner, so the open tasks can run unattended: D-11 to D-16. P4-7 is now P6-1 and P5-5 is now P6-2, in a new last phase. P4-6 and P5-3 can be verified without a container tool and without pushing a fake secret. |
 | 2026-12-27 | 3 | P3-0 | The tables of closed PR #3 were empty and are dropped; `db:migrate` recreated `todos`, and the 16 e2e tests pass through the socket. `DB_SOCKET` and `ACCESS_TOKEN_KEY` are set in both env files. After the owner restarted MySQL, `db:migrate` connects with nothing to run and the whole gate passes. Private vulnerability reporting is on (D-15). |
+| 2026-12-27 | 3 | P3-1a | `POST /api/auth/register` creates an account and answers 201 without a body; an email in use gives 409. New `users` table with a case-insensitive unique email (stored trimmed and in lower case; accents count). Passwords of 12 to 128 characters are hashed with Argon2id (19 MiB, 2 iterations, parallelism 1) by `@node-rs/argon2`. Tests added: 3 unit, 17 e2e. Totals: 113 unit (93 server, 20 client), 33 e2e. |
 
 ## 14. Nginx example (P4-1)
 
