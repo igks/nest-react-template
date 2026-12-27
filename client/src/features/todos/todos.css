@@ -1,0 +1,36 @@
+.new-todo .row {
+  margin-top: 0.25rem;
+}
+
+#new-todo {
+  flex: 1;
+  min-width: 0;
+  padding: 0.5rem;
+}
+
+.todo-list {
+  padding: 0;
+  list-style: none;
+}
+
+.todo-list li {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #d2d9e0;
+}
+
+.todo-list label {
+  display: flex;
+  flex: 1;
+  gap: 0.5rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.todo-list label span {
+  min-width: 0;
+}
+
+.todo-list .done span {
+  color: #52606d;
+  text-decoration: line-through;
+}

@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from './api';
-import { App } from './App';
+import { TodosPage } from './TodosPage';
 
 vi.mock('./api');
 
@@ -35,7 +35,7 @@ describe('list', () => {
         resolve = done;
       }),
     );
-    render(<App />);
+    render(<TodosPage />);
 
     expect(screen.getByText('Loading…')).toBeInTheDocument();
     expect(screen.queryByText('No todos yet.')).not.toBeInTheDocument();
@@ -46,7 +46,7 @@ describe('list', () => {
   });
 
   it('shows the todos in the order the API gives', async () => {
-    render(<App />);
+    render(<TodosPage />);
 
     expect(
       await screen.findByRole('checkbox', { name: 'Bake bread' }),
@@ -60,13 +60,13 @@ describe('list', () => {
 
   it('shows an empty state', async () => {
     vi.mocked(api.listTodos).mockResolvedValue([]);
-    render(<App />);
+    render(<TodosPage />);
     expect(await screen.findByText('No todos yet.')).toBeInTheDocument();
   });
 
   it('shows an error, not the empty state, when loading fails', async () => {
     vi.mocked(api.listTodos).mockRejectedValue(new Error('down'));
-    render(<App />);
+    render(<TodosPage />);
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Could not load the todos.',
     );
@@ -84,7 +84,7 @@ describe('add', () => {
       id: 3,
       title: 'Call Sam',
     });
-    render(<App />);
+    render(<TodosPage />);
     await screen.findByText('Buy milk');
 
     const input = screen.getByLabelText('New todo');
@@ -99,7 +99,7 @@ describe('add', () => {
 
   it('does not send a blank title', async () => {
     const user = userEvent.setup();
-    render(<App />);
+    render(<TodosPage />);
     await screen.findByText('Buy milk');
 
     await user.type(screen.getByLabelText('New todo'), '   {Enter}');
@@ -110,7 +110,7 @@ describe('add', () => {
   it('shows an error and keeps the text when the request fails', async () => {
     const user = userEvent.setup();
     vi.mocked(api.createTodo).mockRejectedValue(new Error('down'));
-    render(<App />);
+    render(<TodosPage />);
     await screen.findByText('Buy milk');
 
     const input = screen.getByLabelText('New todo');
@@ -127,7 +127,7 @@ describe('mark done', () => {
   it('updates the checkbox', async () => {
     const user = userEvent.setup();
     vi.mocked(api.setTodoDone).mockResolvedValue({ ...milk, done: true });
-    render(<App />);
+    render(<TodosPage />);
     const checkbox = await screen.findByRole('checkbox', { name: 'Buy milk' });
 
     await user.click(checkbox);
@@ -141,7 +141,7 @@ describe('mark done', () => {
     vi.mocked(api.setTodoDone)
       .mockRejectedValueOnce(new Error('down'))
       .mockResolvedValueOnce({ ...milk, done: true });
-    render(<App />);
+    render(<TodosPage />);
     const checkbox = await screen.findByRole('checkbox', { name: 'Buy milk' });
 
     await user.click(checkbox);
@@ -166,7 +166,7 @@ describe('delete', () => {
   it('removes only that todo', async () => {
     const user = userEvent.setup();
     vi.mocked(api.deleteTodo).mockResolvedValue(undefined);
-    render(<App />);
+    render(<TodosPage />);
     await screen.findByText('Buy milk');
 
     await user.click(deleteMilk());
@@ -181,7 +181,7 @@ describe('delete', () => {
   it('shows an error and keeps the todo when the request fails', async () => {
     const user = userEvent.setup();
     vi.mocked(api.deleteTodo).mockRejectedValue(new Error('down'));
-    render(<App />);
+    render(<TodosPage />);
     await screen.findByText('Buy milk');
 
     await user.click(deleteMilk());

@@ -1,15 +1,15 @@
-import { useEffect, useState, type SubmitEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { createTodo, deleteTodo, listTodos, setTodoDone } from './api';
 import type { Todo } from './api';
-import './App.css';
+import { NewTodoForm } from './NewTodoForm';
+import { TodoItem } from './TodoItem';
+import './todos.css';
 
-export function App() {
+export function TodosPage() {
   const [todos, setTodos] = useState<Todo[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>(
     'loading',
   );
-  const [title, setTitle] = useState('');
-  const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -33,28 +33,25 @@ export function App() {
     };
   }, []);
 
-  async function run(action: () => Promise<void>, failure: string) {
+  async function run(
+    action: () => Promise<void>,
+    failure: string,
+  ): Promise<boolean> {
     try {
       await action();
       setError(null);
+      return true;
     } catch {
       setError(failure);
+      return false;
     }
   }
 
-  async function handleAdd(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const trimmed = title.trim();
-    if (!trimmed || adding) {
-      return;
-    }
-    setAdding(true);
-    await run(async () => {
-      const created = await createTodo(trimmed);
+  function handleAdd(title: string) {
+    return run(async () => {
+      const created = await createTodo(title);
       setTodos((current) => [created, ...current]);
-      setTitle('');
     }, 'Could not add the todo.');
-    setAdding(false);
   }
 
   function handleToggle(todo: Todo) {
@@ -76,21 +73,7 @@ export function App() {
   return (
     <main>
       <h1>Todos</h1>
-      <form onSubmit={handleAdd}>
-        <label htmlFor="new-todo">New todo</label>
-        <div className="row">
-          <input
-            id="new-todo"
-            value={title}
-            maxLength={200}
-            autoComplete="off"
-            onChange={(event) => setTitle(event.target.value)}
-          />
-          <button type="submit" disabled={status !== 'ready' || adding}>
-            Add
-          </button>
-        </div>
-      </form>
+      <NewTodoForm disabled={status !== 'ready'} onAdd={handleAdd} />
       {error && (
         <p role="alert" className="error">
           {error}
@@ -99,25 +82,14 @@ export function App() {
       {status === 'loading' && <p>Loading…</p>}
       {status === 'ready' && todos.length === 0 && <p>No todos yet.</p>}
       {todos.length > 0 && (
-        <ul>
+        <ul className="todo-list">
           {todos.map((todo) => (
-            <li key={todo.id} className="row">
-              <label className={todo.done ? 'done' : undefined}>
-                <input
-                  type="checkbox"
-                  checked={todo.done}
-                  onChange={() => handleToggle(todo)}
-                />
-                <span>{todo.title}</span>
-              </label>
-              <button
-                type="button"
-                aria-label={`Delete ${todo.title}`}
-                onClick={() => handleDelete(todo)}
-              >
-                Delete
-              </button>
-            </li>
+            <TodoItem
+              key={todo.id}
+              todo={todo}
+              onToggle={handleToggle}
+              onDelete={handleDelete}
+            />
           ))}
         </ul>
       )}

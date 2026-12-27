@@ -60,7 +60,7 @@ SPA and API share one origin, so CORS stays off.
 
 | # | Phase | Status | Depends on |
 |---|-------|--------|------------|
-| 1 | Template structure and CI | NOT STARTED | D-2 |
+| 1 | Template structure and CI | IN REVIEW | D-2 |
 | 2 | Production-ready server and security baseline | NOT STARTED | 1, D-8 |
 | 3 | Login | NOT STARTED | 2 |
 | 4 | VPS deployment | NOT STARTED | 3, D-9 |
@@ -93,16 +93,16 @@ What follows from this:
 
 ### Phase 1: Template structure and CI
 
-- [ ] **P1-1: Toolchain**
+- [x] **P1-1: Toolchain**
   - Do: allow Node 22.22.2 and newer in `engines`, so Node 26 is accepted too. Set `.nvmrc` to 22 and keep `@types/node` on 22, so newer-only APIs fail the type check. Resolve the 18 moderate `npm audit` findings in the Jest development packages without `--force`; if no fix exists, record them in the backlog.
   - Verify: gate passes; `npm audit --omit=dev` reports 0.
-- [ ] **P1-2: Organise the client by feature**
+- [x] **P1-2: Organise the client by feature**
   - Do: move the todo UI to `client/src/features/todos/` and split it into components; put the shared HTTP client in `client/src/lib/`. Add routing, an error boundary and a not-found page.
   - Verify: the existing client tests pass from their new location.
-- [ ] **P1-3: Tidy the server**
+- [x] **P1-3: Tidy the server**
   - Do: move `in-memory-todo-store.ts` to `server/test/support/` so it is not in the build. Add an ESLint rule that blocks imports between `client/` and `server/`.
   - Verify: `server/dist` has no in-memory store; a deliberate cross-import fails lint, then is removed.
-- [ ] **P1-4: Add CI**
+- [x] **P1-4: Add CI**
   - Do: GitHub Actions on every PR, with gate commands as parallel jobs on Node 22 and 26, least-privilege `permissions`, and actions pinned to commit SHAs. Add Dependabot for npm and actions, and an `npm audit --omit=dev` job.
   - Verify: CI is green on the phase PR.
 
@@ -242,6 +242,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | Roles, admin pages and admin approval of new accounts | Depends on each project |
 | Shared rate-limit store | Needed only with more than one API process |
 | Error tracking service | Optional per project |
+| Remove the `overrides` for `glob` and `minimatch` in `package.json` | They replace vulnerable versions used by Jest; drop them once Jest itself depends on patched ones |
 
 ## 9. Progress log
 
@@ -251,6 +252,12 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-27 | none | none | D-5 decided by the owner: access token in memory. P3-7 extended with logout across tabs, URL checks and tests. |
 | 2026-12-27 | none | none | D-9 decided by the owner: Nginx instead of Caddy. Example config with strict headers and rate limits added in §10. |
 | 2026-12-27 | none | none | Decided by the owner: D-2 and D-8 stay on this machine's Node 22 and MySQL 8.0, with LTS recommendations and upgrade steps in §11; D-6 uses PM2; D-7 approved; D-10 is normal registration without approval. |
+| 2026-12-27 | 1 | P1-1 | `npm audit` reports 0 for all packages: `overrides` move Jest to patched `glob` 14 and `minimatch` 11. Tests and coverage still pass. |
+| 2026-12-27 | 1 | P1-2 | Todo UI in `client/src/features/todos/`, HTTP client in `client/src/lib/`, routes with error and not-found pages in `client/src/app/` (React Router 8). The 11 existing client tests pass from their new location. |
+| 2026-12-27 | 1 | P1-3 | In-memory store moved to `server/test/support/` and absent from `server/dist`. ESLint refuses static and dynamic imports between `client/` and `server/`; checked with deliberate imports in both directions, then removed. |
+| 2026-12-27 | 1 | P1-4 | Workflow and Dependabot files written; the gate passes locally on Node 22 and 26. Blocked: the GitHub token on this machine has no `workflow` scope, so the commit cannot be pushed and CI has not run yet. |
+| 2026-12-27 | 1 | P1-4 | Unblocked: the token now has `workflow` scope. CI is green on PR #1: the five gate commands on Node 22 and 26, and the production audit. |
+| 2026-12-27 | 1 | P1-2 | Owner's review comment on PR #1: `send` in `client/src/lib/http.ts` now accepts only the HTTP methods the client uses. |
 
 ## 10. Nginx example (P4-1)
 

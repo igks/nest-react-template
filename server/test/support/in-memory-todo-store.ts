@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { TodoStore } from './todo-store.js';
-import type { Todo } from './todo.js';
+import { TodoStore } from '../../src/todos/todo-store.js';
+import type { Todo } from '../../src/todos/todo.js';
 
 @Injectable()
 export class InMemoryTodoStore extends TodoStore {
