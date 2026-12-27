@@ -6,7 +6,14 @@ describe('terminal questions', () => {
     const input = new PassThrough();
     const output = new PassThrough();
     const terminal = new Terminal(input, output, true);
-    return { input, terminal, shown: () => String(output.read() ?? '') };
+    const shown = () => {
+      let text = '';
+      for (let chunk; (chunk = output.read()) !== null;) {
+        text += chunk;
+      }
+      return text;
+    };
+    return { input, terminal, shown };
   }
 
   it('shows a normal answer but not a hidden one', async () => {

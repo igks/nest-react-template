@@ -281,6 +281,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-27 | 3 | P3-7 | Login, register and change-password pages, protected routes, and the access token in a module variable only. A browser lock keeps refreshes, logins and logouts of all tabs in sequence, and `BroadcastChannel` tells the other tabs about a logout or login. Todos have no links, so `SafeLink` is there for features that do; lint refuses other computed links, HTML from text, `eval` and browser storage (checked with deliberate violations). Token responses are sent with `no-store`. Also checked in Firefox: reloads, four tabs refreshing at once, logout and login across tabs. Tests: 26 client. |
 | 2026-12-27 | 3 | P3-8 | `npm run user:set-password` asks for the email and twice for the new password without showing it, applies the rules for new passwords and ends all sessions of that user. It refuses arguments and piped input. Also run in a real terminal, including Ctrl+C. Tests: 2 unit, 5 e2e. |
 | 2026-12-27 | 3 | none | Phase 3 closed, awaiting review. Gate green: 144 server, 46 client and 108 e2e tests; the production audit reports 0. |
+| 2026-12-27 | 3 | P3-8 | CI failed on Node 26 only: a test read a stream once, and Node 26 returns one chunk per read. The test now reads all chunks; the command itself was not affected. |
 
 ## 10. Nginx example (P4-1)
 
