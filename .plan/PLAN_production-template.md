@@ -99,7 +99,7 @@ What follows from this:
 - [x] **P1-2: Organise the client by feature**
   - Do: move the todo UI to `client/src/features/todos/` and split it into components; put the shared HTTP client in `client/src/lib/`. Add routing, an error boundary and a not-found page.
   - Verify: the existing client tests pass from their new location.
-- [ ] **P1-3: Tidy the server**
+- [x] **P1-3: Tidy the server**
   - Do: move `in-memory-todo-store.ts` to `server/test/support/` so it is not in the build. Add an ESLint rule that blocks imports between `client/` and `server/`.
   - Verify: `server/dist` has no in-memory store; a deliberate cross-import fails lint, then is removed.
 - [ ] **P1-4: Add CI**
@@ -254,6 +254,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-27 | none | none | Decided by the owner: D-2 and D-8 stay on this machine's Node 22 and MySQL 8.0, with LTS recommendations and upgrade steps in §11; D-6 uses PM2; D-7 approved; D-10 is normal registration without approval. |
 | 2026-12-27 | 1 | P1-1 | `npm audit` reports 0 for all packages: `overrides` move Jest to patched `glob` 14 and `minimatch` 11. Tests and coverage still pass. |
 | 2026-12-27 | 1 | P1-2 | Todo UI in `client/src/features/todos/`, HTTP client in `client/src/lib/`, routes with error and not-found pages in `client/src/app/` (React Router 8). The 11 existing client tests pass from their new location. |
+| 2026-12-27 | 1 | P1-3 | In-memory store moved to `server/test/support/` and absent from `server/dist`. ESLint refuses static and dynamic imports between `client/` and `server/`; checked with deliberate imports in both directions, then removed. |
 
 ## 10. Nginx example (P4-1)
 
