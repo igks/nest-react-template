@@ -6,7 +6,7 @@ Todos are stored in one MySQL table, so they are still there after a restart.
 
 ## Requirements
 
-- Node.js 22 (22.22.2 or newer)
+- Node.js 22.22.2 or newer. Development uses Node 22 (`.nvmrc`); Node 26 works too.
 - npm
 - MySQL 8.0 on this machine (8.0.13 or newer)
 

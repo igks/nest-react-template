@@ -60,7 +60,7 @@ SPA and API share one origin, so CORS stays off.
 
 | # | Phase | Status | Depends on |
 |---|-------|--------|------------|
-| 1 | Template structure and CI | NOT STARTED | D-2 |
+| 1 | Template structure and CI | IN PROGRESS | D-2 |
 | 2 | Production-ready server and security baseline | NOT STARTED | 1, D-8 |
 | 3 | Login | NOT STARTED | 2 |
 | 4 | VPS deployment | NOT STARTED | 3, D-9 |
@@ -93,7 +93,7 @@ What follows from this:
 
 ### Phase 1: Template structure and CI
 
-- [ ] **P1-1: Toolchain**
+- [x] **P1-1: Toolchain**
   - Do: allow Node 22.22.2 and newer in `engines`, so Node 26 is accepted too. Set `.nvmrc` to 22 and keep `@types/node` on 22, so newer-only APIs fail the type check. Resolve the 18 moderate `npm audit` findings in the Jest development packages without `--force`; if no fix exists, record them in the backlog.
   - Verify: gate passes; `npm audit --omit=dev` reports 0.
 - [ ] **P1-2: Organise the client by feature**
@@ -242,6 +242,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | Roles, admin pages and admin approval of new accounts | Depends on each project |
 | Shared rate-limit store | Needed only with more than one API process |
 | Error tracking service | Optional per project |
+| Remove the `overrides` for `glob` and `minimatch` in `package.json` | They replace vulnerable versions used by Jest; drop them once Jest itself depends on patched ones |
 
 ## 9. Progress log
 
@@ -251,6 +252,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-27 | none | none | D-5 decided by the owner: access token in memory. P3-7 extended with logout across tabs, URL checks and tests. |
 | 2026-12-27 | none | none | D-9 decided by the owner: Nginx instead of Caddy. Example config with strict headers and rate limits added in §10. |
 | 2026-12-27 | none | none | Decided by the owner: D-2 and D-8 stay on this machine's Node 22 and MySQL 8.0, with LTS recommendations and upgrade steps in §11; D-6 uses PM2; D-7 approved; D-10 is normal registration without approval. |
+| 2026-12-27 | 1 | P1-1 | `npm audit` reports 0 for all packages: `overrides` move Jest to patched `glob` 14 and `minimatch` 11. Tests and coverage still pass. |
 
 ## 10. Nginx example (P4-1)
 
