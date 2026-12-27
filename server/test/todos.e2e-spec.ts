@@ -1,0 +1,182 @@
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request, { type Response } from 'supertest';
+import type { App } from 'supertest/types.js';
+import { DataSource } from 'typeorm';
+import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/app-setup.js';
+import { TodoEntity } from '../src/todos/todo.entity.js';
+import type { Todo } from '../src/todos/todo.js';
+
+type TodoJson = Omit<Todo, 'createdAt'> & { createdAt: string };
+
+describe('/api/todos with MySQL', () => {
+  let app: INestApplication<App>;
+  const createdIds: number[] = [];
+
+  async function startApp(): Promise<void> {
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    app = moduleRef.createNestApplication();
+    configureApp(app);
+    await app.init();
+  }
+
+  beforeAll(async () => {
+    await startApp();
+    await app.get(DataSource).runMigrations();
+  });
+
+  afterEach(async () => {
+    const ids = createdIds.splice(0);
+    if (ids.length > 0) {
+      await app.get(DataSource).getRepository(TodoEntity).delete(ids);
+    }
+  });
+
+  afterAll(async () => {
+    await app?.close();
+  });
+
+  const api = () => request(app.getHttpServer());
+
+  async function post(body: object): Promise<Response> {
+    const response = await api().post('/api/todos').send(body);
+    if (Number.isInteger(response.body.id)) {
+      createdIds.push(response.body.id);
+    }
+    return response;
+  }
+
+  async function add(title: string): Promise<TodoJson> {
+    const response = await post({ title });
+    expect(response.status).toBe(201);
+    return response.body;
+  }
+
+  async function list(): Promise<TodoJson[]> {
+    const response = await api().get('/api/todos').expect(200);
+    return response.body;
+  }
+
+  async function find(id: number): Promise<TodoJson | undefined> {
+    return (await list()).find((todo) => todo.id === id);
+  }
+
+  it('creates a todo and lists it', async () => {
+    const title = `${'é'.repeat(198)}🎉`;
+    const before = Date.now();
+    const todo = await add(`  ${title} `);
+
+    expect(todo).toEqual({
+      id: expect.any(Number),
+      title,
+      done: false,
+      createdAt: expect.any(String),
+    });
+    const age = new Date(todo.createdAt).getTime() - before;
+    expect(Math.abs(age)).toBeLessThan(60_000);
+    expect(await find(todo.id)).toEqual(todo);
+  });
+
+  it('lists the newest todo first', async () => {
+    const first = await add('first');
+    const second = await add('second');
+    const third = await add('third');
+    const ids = [first.id, second.id, third.id];
+
+    const listed = (await list()).map((todo) => todo.id);
+
+    expect(listed.filter((id) => ids.includes(id))).toEqual([
+      third.id,
+      second.id,
+      first.id,
+    ]);
+  });
+
+  it('sorts by creation time, then by id', async () => {
+    const early = new Date('2001-01-01T00:00:00.000Z');
+    const late = new Date('2001-01-01T00:00:00.001Z');
+    const a = await add('a');
+    const b = await add('b');
+    const c = await add('c');
+    const todos = app.get(DataSource).getRepository(TodoEntity);
+    await todos.update(a.id, { createdAt: late });
+    await todos.update([b.id, c.id], { createdAt: early });
+    const ids = [a.id, b.id, c.id];
+
+    const listed = (await list()).map((todo) => todo.id);
+
+    expect(listed.filter((id) => ids.includes(id))).toEqual([a.id, c.id, b.id]);
+  });
+
+  it('marks only the given todo done and not done again', async () => {
+    const other = await add('other');
+    const todo = await add('Buy milk');
+
+    for (const done of [true, true, false]) {
+      const response = await api()
+        .patch(`/api/todos/${todo.id}`)
+        .send({ done })
+        .expect(200);
+      expect(response.body).toEqual({ ...todo, done });
+      expect(await find(todo.id)).toEqual({ ...todo, done });
+    }
+    await api().patch(`/api/todos/${todo.id}`).send({ done: true }).expect(200);
+    expect(await find(other.id)).toEqual(other);
+  });
+
+  it('deletes only the given todo', async () => {
+    const keep = await add('keep');
+    const drop = await add('drop');
+
+    await api().delete(`/api/todos/${drop.id}`).expect(204);
+
+    expect(await find(drop.id)).toBeUndefined();
+    expect(await find(keep.id)).toEqual(keep);
+  });
+
+  it.each([
+    ['a missing title', {}],
+    ['an empty title', { title: '   ' }],
+    ['a title over 200 characters', { title: 'a'.repeat(201) }],
+  ])('gives 400 for %s', async (_case, body) => {
+    expect((await post(body)).status).toBe(400);
+  });
+
+  it('gives 400 when done is not a boolean', async () => {
+    const todo = await add('Buy milk');
+    await api()
+      .patch(`/api/todos/${todo.id}`)
+      .send({ done: 'true' })
+      .expect(400);
+    expect(await find(todo.id)).toEqual(todo);
+  });
+
+  it('gives 404 for a deleted todo', async () => {
+    const { id } = await add('gone');
+    await api().delete(`/api/todos/${id}`).expect(204);
+
+    await api().patch(`/api/todos/${id}`).send({ done: true }).expect(404);
+    await api().delete(`/api/todos/${id}`).expect(404);
+  });
+
+  it.each([
+    ['text', 'abc'],
+    ['zero', '0'],
+    ['a very large number', '9'.repeat(30)],
+  ])('gives 404 when the id is %s', async (_case, id) => {
+    await api().patch(`/api/todos/${id}`).send({ done: true }).expect(404);
+    await api().delete(`/api/todos/${id}`).expect(404);
+  });
+
+  it('still has the todo after a restart', async () => {
+    const todo = await add('survives');
+
+    await app.close();
+    await startApp();
+
+    expect(await find(todo.id)).toEqual(todo);
+  });
+});
