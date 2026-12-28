@@ -1,8 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request, { type Response } from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
+import { loginHeaders } from './support/login-headers.js';
 import { startTestApp } from './support/test-app.js';
 import { TodoEntity } from '../src/todos/todo.entity.js';
 import { encodeCursor } from '../src/todos/todo-cursor.js';
@@ -12,6 +14,7 @@ type TodoJson = Omit<Todo, 'createdAt'> & { createdAt: string };
 
 describe('/api/todos with MySQL', () => {
   let app: NestExpressApplication;
+  let headers: Record<string, string>;
   const createdIds: number[] = [];
 
   async function startApp(): Promise<void> {
@@ -19,6 +22,7 @@ describe('/api/todos with MySQL', () => {
       imports: [AppModule],
     }).compile();
     ({ app } = await startTestApp(moduleRef));
+    headers = await loginHeaders(app, 1);
   }
 
   beforeAll(async () => {
@@ -37,7 +41,7 @@ describe('/api/todos with MySQL', () => {
     await app?.close();
   });
 
-  const api = () => request(app.getHttpServer());
+  const api = () => request.agent(app.getHttpServer()).set(headers);
 
   async function post(body: object): Promise<Response> {
     const response = await api().post('/api/todos').send(body);
@@ -70,6 +74,27 @@ describe('/api/todos with MySQL', () => {
   async function find(id: number): Promise<TodoJson | undefined> {
     return (await list()).find((todo) => todo.id === id);
   }
+
+  it('needs a login for every request, and changes nothing without one', async () => {
+    const todo = await add('Buy milk');
+    const title = `from a visitor ${randomUUID()}`;
+    const visitor = () => request(app.getHttpServer());
+    const path = `/api/todos/${todo.id}`;
+
+    const responses = [
+      await visitor().get('/api/todos'),
+      await visitor().post('/api/todos').send({ title }),
+      await visitor().patch(path).send({ done: true }),
+      await visitor().delete(path),
+    ];
+
+    for (const { status, body } of responses) {
+      expect(status).toBe(401);
+      expect(body).toEqual({ statusCode: 401, message: 'Login required' });
+    }
+    expect(await list()).toContainEqual(todo);
+    expect((await list()).map((item) => item.title)).not.toContain(title);
+  });
 
   it('creates a todo and lists it', async () => {
     const title = `${'é'.repeat(198)}🎉`;

@@ -64,7 +64,7 @@ In production, `HOST`, `PORT`, `APP_ORIGIN` (with `https`), `ACCESS_TOKEN_KEY`, 
 
 **Changing the password.** `POST /api/auth/change-password` needs an access token, the current password and a new one. It ends all other sessions of the user and keeps the session of the cookie; without that cookie, it ends all of them. A wrong current password gives 403.
 
-**Login by default.** Every API route needs an access token unless it is marked with `@Public()` from `server/src/auth/public.ts`. The public routes are `register`, `login`, `refresh`, the health checks and, for now, the todos. `refresh` checks the session cookie instead.
+**Login by default.** Every API route needs an access token unless it is marked with `@Public()` from `server/src/auth/public.ts`. The public routes are `register`, `login`, `refresh` and the health checks; an e2e test fails when another route answers without a login. `refresh` checks the session cookie instead.
 
 **Requests from other sites.** Every `POST` under `/api/auth` must come from the page itself: `Origin` has to equal `APP_ORIGIN`, and the header `X-CSRF: 1` is required. Otherwise it answers 403 and changes nothing. A new route that reads or sets the session cookie needs `@SameOrigin()` from `server/src/auth/same-origin.ts`. Other routes ignore the cookie and accept only the access token. "Try it out" in the API documentation works for these routes only when the documentation is opened through the page, at <http://127.0.0.1:5000/api/docs>.
 

@@ -12,12 +12,12 @@ import {
   Query,
 } from '@nestjs/common';
 import {
+  ApiBearerAuth,
   ApiCreatedResponse,
   ApiDefaultResponse,
   ApiNoContentResponse,
   ApiOkResponse,
 } from '@nestjs/swagger';
-import { Public } from '../auth/public.js';
 import { ErrorBody } from '../http/error-filter.js';
 import { CreateTodoDto } from './dto/create-todo.dto.js';
 import { ListTodosQuery } from './dto/list-todos.query.js';
@@ -30,7 +30,7 @@ const todoId = new ParseIntPipe({
 });
 
 @ApiDefaultResponse({ type: ErrorBody })
-@Public()
+@ApiBearerAuth()
 @Controller('todos')
 export class TodosController {
   constructor(private readonly todos: TodosService) {}

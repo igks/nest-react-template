@@ -8,6 +8,7 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { AppConfig } from '../src/config/app-config.js';
 import { loadAppConfig } from '../src/config/load-config.js';
+import { loginHeaders } from './support/login-headers.js';
 import { startTestApp } from './support/test-app.js';
 
 // Stands between the API and MySQL, so a test can "stop" the database without
@@ -82,10 +83,9 @@ describe('a stopped database', () => {
       message: 'Service unavailable',
     });
     await get('health/live').expect(200, { status: 'ok' });
-    await get('todos').expect(500, {
-      statusCode: 500,
-      message: 'Internal server error',
-    });
+    await get('todos')
+      .set(await loginHeaders(app, 1))
+      .expect(500, { statusCode: 500, message: 'Internal server error' });
 
     await proxy.start();
     await get('health/ready').expect(200, { status: 'ok' });
