@@ -1,4 +1,7 @@
 import { Navigate, Outlet, useLocation } from 'react-router';
+import { PageCard } from '@/components/PageCard';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import { restoreSession, useSessionStatus } from '../../lib/session';
 
 export function Authenticated() {
@@ -32,17 +35,19 @@ export function Unauthenticated() {
 function Waiting({ status }: { status: 'loading' | 'unreachable' }) {
   if (status === 'loading') {
     return (
-      <main>
+      <PageCard>
         <p>Loading…</p>
-      </main>
+      </PageCard>
     );
   }
   return (
-    <main>
-      <p role="alert">The server cannot be reached.</p>
-      <button type="button" onClick={restoreSession}>
+    <PageCard>
+      <Alert variant="destructive">
+        <AlertDescription>The server cannot be reached.</AlertDescription>
+      </Alert>
+      <Button variant="outline" onClick={restoreSession}>
         Try again
-      </button>
-    </main>
+      </Button>
+    </PageCard>
   );
 }

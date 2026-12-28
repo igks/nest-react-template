@@ -8,7 +8,7 @@ import tseslint from 'typescript-eslint';
 // client/ and server/ are built and deployed separately and only talk over HTTP.
 // Matches relative paths into the other folder and its npm workspace name.
 function noImportsFrom(folder) {
-  const path = `^(\\.\\./)*${folder}(/|$)`;
+  const path = `^(@/)?(\\.\\./)*${folder}(/|$)`;
   const message = `Do not import between client/ and server/ (found: ${folder}/).`;
   return {
     'no-restricted-imports': [

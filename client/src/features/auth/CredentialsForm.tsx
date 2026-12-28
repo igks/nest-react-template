@@ -1,6 +1,14 @@
 import { useId, useState, type SubmitEvent } from 'react';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
 import { HttpError } from '../../lib/http';
-import './auth.css';
 
 interface Props {
   button: string;
@@ -33,42 +41,44 @@ export function CredentialsForm({ button, isNew = false, onSubmit }: Props) {
   }
 
   return (
-    <form className="auth-form" onSubmit={handleSubmit}>
-      <div className="field">
-        <label htmlFor={`${id}-email`}>Email</label>
-        <input
-          id={`${id}-email`}
-          name="email"
-          type="email"
-          autoComplete="username"
-          required
-        />
-      </div>
-      <div className="field">
-        <label htmlFor={`${id}-password`}>Password</label>
-        <input
-          id={`${id}-password`}
-          name="password"
-          type="password"
-          autoComplete={isNew ? 'new-password' : 'current-password'}
-          minLength={isNew ? 12 : undefined}
-          aria-describedby={isNew ? `${id}-hint` : undefined}
-          required
-        />
-        {isNew && (
-          <small id={`${id}-hint`}>
-            12 to 128 characters. A few unrelated words work well.
-          </small>
+    <form className="w-full" onSubmit={handleSubmit}>
+      <FieldGroup>
+        <Field>
+          <FieldLabel htmlFor={`${id}-email`}>Email</FieldLabel>
+          <Input
+            id={`${id}-email`}
+            name="email"
+            type="email"
+            autoComplete="username"
+            required
+          />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor={`${id}-password`}>Password</FieldLabel>
+          <Input
+            id={`${id}-password`}
+            name="password"
+            type="password"
+            autoComplete={isNew ? 'new-password' : 'current-password'}
+            minLength={isNew ? 12 : undefined}
+            aria-describedby={isNew ? `${id}-hint` : undefined}
+            required
+          />
+          {isNew && (
+            <FieldDescription id={`${id}-hint`}>
+              12 to 128 characters. A few unrelated words work well.
+            </FieldDescription>
+          )}
+        </Field>
+        {error && (
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
         )}
-      </div>
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
-      <button type="submit" disabled={submitting}>
-        {button}
-      </button>
+        <Button type="submit" disabled={submitting}>
+          {button}
+        </Button>
+      </FieldGroup>
     </form>
   );
 }
