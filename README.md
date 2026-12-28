@@ -129,6 +129,10 @@ The client's types in `client/src/lib/api-schema.ts` are generated from the serv
 
 Every response has an `X-Request-Id` header; the log lines of that request carry the same ID.
 
+## Deployment
+
+[`deploy/README.md`](deploy/README.md) explains how to serve the app through Nginx with HTTPS. After `npm run build`, `node deploy/nginx/check.js` tries that on this machine.
+
 ## Database changes
 
 The server finds entities and migrations by file name: `*.entity.ts` anywhere in `server/src/`, and every file in `server/src/database/migrations/`. An entity that extends `AuditableEntity` gets `id`, `created_at`, `created_by`, `updated_at` and `updated_by`; its migration must create those columns.

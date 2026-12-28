@@ -81,7 +81,7 @@ SPA and API share one origin, so CORS stays off.
 | 1 | Template structure and CI | DONE | D-2 | gate and CI green |
 | 2 | Production-ready server and security baseline | DONE | 1, D-8 | gate green; Exit line of §5 |
 | 3 | Login | DONE | 2, D-11, D-17, D-18 | gate green; Exit line of §6 |
-| 4 | VPS deployment | NOT STARTED | 3, D-9, D-14 | gate and deployment check scripts green; Exit line of §7 |
+| 4 | VPS deployment | IN PROGRESS | 3, D-9, D-14 | gate and deployment check scripts green; Exit line of §7 |
 | 5 | Security verification and template docs | NOT STARTED | 4, D-13, D-15, D-16 | gate and browser tests green; Exit line of §8 |
 | 6 | Owner: trial deployment and publishing | NOT STARTED | 5 | Exit line of §9 |
 
@@ -313,7 +313,7 @@ All files go in `deploy/`, with placeholders for domain and app name.
 
 Tasks run in the order listed: backups (P4-5a) come before releases (P4-4a), because a release makes a backup first. All of them are tested without the VPS; checks that need the real server or domain are in P6-1.
 
-- [ ] **P4-1a — Serve the app through Nginx with HTTPS**
+- [x] **P4-1a — Serve the app through Nginx with HTTPS**
   - Do: turn the example in §14 into files under `deploy/nginx/`: HTTPS with HTTP redirect, SPA fallback, `/api` proxy, long caching for hashed assets and none for `index.html`.
   - Do: headers for the SPA: HSTS, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, and a CSP with `default-src 'self'`, no inline script, `object-src 'none'`, `base-uri 'none'`, `frame-ancestors 'none'` and Trusted Types. Set `build.assetsInlineLimit: 0` in Vite, because the CSP blocks `data:` files.
   - Do: certificates through certbot, with a renewal hook that reloads Nginx.
@@ -520,6 +520,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-28 | 3 | P3-7c | New page `/change-password`, which needs a login and is linked from the todos. A wrong current password (403) and a refused new one show next to their field; afterwards you stay logged in. `changePassword` in `client/src/lib/session.ts` holds the browser lock: if another tab replaced the session cookie meanwhile, the server would end this session too. It shares the retry after a 401 with `logOut`. `showServerError` writes field names as words ("The new password"). Also checked on the production build in Chrome 159 with a stubbed API: no CSP error. Tests added: 10 unit. Totals: 231 unit (163 server, 68 client), 138 e2e. |
 | 2026-12-28 | 3 | P3-7d | In `client/`, ESLint refuses `dangerouslySetInnerHTML`, `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `eval`, `new Function`, code as text in timers, and `localStorage` and `sessionStorage`, also through `window` and by destructuring. Tests may use the last two, to check that they stay empty. The ban on imports between `client/` and `server/` still works in both directions. Each form was added, failed lint and was removed. New `safeUrl` in `client/src/lib/safe-url.ts` allows only full `http:`, `https:` and `mailto:` addresses; no page has links from user input yet. Tests added: 23 unit. Totals: 254 unit (163 server, 91 client), 138 e2e. |
 | 2026-12-28 | 3 | P3-8 | `npm run user:set-password -- <email>` asks twice for a password without showing it, applies the registration rules, then saves it and ends all sessions of the account in one transaction. It refuses a password as an argument, needs a terminal, and runs the built server (`dist`). Added at the owner's request during the review (D-19): the password is temporary. It works for 24 hours (`users.temporary_password_expires_at`), and the access token then carries a mark with which the global guard refuses everything except changing the password and logging out; new routes are refused too. The page shows only the form to change it. `change-password` now refuses the current password as the new one, for everybody. For the Exit line, e2e now also refuses an `alg: none` token. Checked with the real command, API and page against the test database. The page's session statuses are constants in `client/src/lib/session-status.ts`, at the owner's request. Tests added: 9 unit, 16 e2e. Totals: 263 unit (167 server, 96 client), 154 e2e. |
+| 2026-12-28 | 4 | P4-1a | The §14 example as files in `deploy/nginx/`, without the rate limits (P4-1b), and `deploy/README.md` with the setup and certbot steps. Two differences from §14: the default HTTPS server also includes the security headers, because it answers requests without a `Host`, and the renewal hook runs `nginx -t` before the reload. The redirect from HTTP has no security headers: browsers ignore HSTS there. `deploy/nginx/check.js` starts Nginx, the built API and the test database, checks the answers and then stays open for a browser; without an installed Nginx it unpacks Ubuntu's package. ESLint now knows `deploy/` as Node code. certbot itself is checked in P6-1. Checks added: 27 in the check script. Totals unchanged: 263 unit, 154 e2e. |
 
 ## 14. Nginx example (P4-1)
 

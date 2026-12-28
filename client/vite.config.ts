@@ -21,6 +21,7 @@ export default defineConfig(({ mode }) => {
       allowedHosts: env.CLIENT_ALLOWED_HOSTS?.split(',').filter(Boolean),
       proxy: { '/api': `http://127.0.0.1:${env.PORT || 3010}` },
     },
+    build: { assetsInlineLimit: 0 },
     test: {
       environment: 'jsdom',
       setupFiles: ['./src/test-setup.ts'],
