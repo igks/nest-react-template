@@ -9,16 +9,14 @@ import {
   createAccounts,
   finish,
   freePorts,
+  migrate,
   needBuild,
   onExit,
-  repoRoot,
-  start,
+  startApi,
   startMysql,
   until,
   work,
 } from '../check-support.js';
-
-const server = path.join(repoRoot, 'server');
 
 needBuild('server/dist');
 const [databasePort, apiPort] = await freePorts(2);
@@ -61,16 +59,16 @@ await check('only the two accounts are added, for this machine', async () => {
 });
 
 await check('the migration user creates the tables', () => {
-  migrate('run');
+  migrate(databaseEnv('app_migration'));
 });
 
 await check('the migration user can undo a migration', () => {
-  migrate('revert');
-  migrate('run');
+  migrate(databaseEnv('app_migration'), 'revert');
+  migrate(databaseEnv('app_migration'));
 });
 
 await check('the API works as the app user', async () => {
-  startApi();
+  startAsApp();
   await until(async () =>
     assert.equal((await call('GET', '/health/ready')).status, 200),
   );
@@ -165,24 +163,14 @@ function databaseEnv(user) {
   };
 }
 
-function migrate(action) {
-  execFileSync(
-    'npx',
-    ['typeorm', `migration:${action}`, '-d', 'dist/database/data-source.js'],
-    { cwd: server, env: databaseEnv('app_migration'), stdio: 'pipe' },
-  );
-}
-
-function startApi() {
-  start('The API', process.execPath, [path.join(server, 'dist/main.js')], {
-    env: {
-      ...databaseEnv('app'),
-      HOST: '127.0.0.1',
-      PORT: String(apiPort),
-      APP_ORIGIN: 'https://app.localhost',
-      REGISTRATION_ENABLED: 'true',
-      ACCESS_TOKEN_KEY: randomBytes(32).toString('base64'),
-    },
+function startAsApp() {
+  startApi({
+    ...databaseEnv('app'),
+    HOST: '127.0.0.1',
+    PORT: String(apiPort),
+    APP_ORIGIN: 'https://app.localhost',
+    REGISTRATION_ENABLED: 'true',
+    ACCESS_TOKEN_KEY: randomBytes(32).toString('base64'),
   });
 }
 

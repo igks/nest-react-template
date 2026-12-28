@@ -115,6 +115,16 @@ npm run test:e2e
 
 It applies any pending migration and deletes only the todos and accounts it creates, plus any expired sessions.
 
+The browser tests use the built app the way a server runs it: behind Nginx with HTTPS and the strict security headers. They start a MySQL of their own, so they need no `.env.test`:
+
+```bash
+npx playwright install chromium
+npm run build
+npm run test:browser
+```
+
+Add `-- --headed` to watch them. A test also fails when the browser reports an error, such as a script that the Content-Security-Policy blocks. They run on Ubuntu, and use its Nginx and MySQL packages without installing them. Nginx allows 10 password requests a minute here too, so keep logins and registrations in new tests few.
+
 ## API
 
 `npm run dev` serves the API documentation at <http://127.0.0.1:3010/api/docs>. It does not exist in production.

@@ -1,13 +1,6 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  writeFileSync,
-} from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { text } from 'node:stream/consumers';
@@ -16,19 +9,17 @@ import {
   check,
   finish,
   freePorts,
+  migrate,
   needBuild,
   readTestEnv,
   repoRoot,
-  start,
-  unpackPackages,
+  startApi,
   until,
   work,
 } from '../check-support.js';
+import { domain, startNginx } from './start.js';
 
-const configs = path.join(repoRoot, 'deploy/nginx');
 const page = path.join(repoRoot, 'client/dist');
-const server = path.join(repoRoot, 'server');
-const domain = 'app.localhost';
 
 const securityHeaders = {
   'strict-transport-security': 'max-age=31536000; includeSubDomains',
@@ -51,32 +42,13 @@ async function main() {
   const [http, https, api, key] = await freePorts(4);
   ports = { http, https, api, key };
   const apiEnv = readApiEnv();
-  const nginx = findNginx();
-  makeCertificate();
-  writeConfig(nginx.mimeTypes);
-
-  const nginxArgs = ['-p', work, '-c', path.join(work, 'nginx.conf')];
-  execFileSync(nginx.binary, ['-t', '-q', ...nginxArgs], { stdio: 'inherit' });
+  await startNginx(ports);
   console.log('✓ nginx -t');
-  start('Nginx', nginx.binary, [...nginxArgs, '-g', 'daemon off;']);
-  await until(() => connect(ports.https).then((socket) => socket.destroy()));
 
   await checkWithoutApi();
 
-  execFileSync(
-    'npx',
-    [
-      'typeorm',
-      'migration:run',
-      '-d',
-      path.join(server, 'dist/database/data-source.js'),
-    ],
-    { cwd: server, env: { ...apiEnv, NODE_ENV: 'test' }, stdio: 'pipe' },
-  );
-  start('The API', process.execPath, [path.join(server, 'dist/main.js')], {
-    env: apiEnv,
-    cwd: server,
-  });
+  migrate({ ...apiEnv, NODE_ENV: 'test' });
+  startApi(apiEnv);
   await until(async () =>
     assert.equal((await get('/api/health/ready')).status, 200),
   );
@@ -430,93 +402,4 @@ function readApiEnv() {
     APP_ORIGIN: `https://${domain}:${ports.https}`,
     REGISTRATION_ENABLED: 'true',
   };
-}
-
-function findNginx() {
-  if (existsSync('/usr/sbin/nginx')) {
-    return { binary: '/usr/sbin/nginx', mimeTypes: '/etc/nginx/mime.types' };
-  }
-  const cache = unpackPackages('nginx', 'nginx-common');
-  return {
-    binary: path.join(cache, 'usr/sbin/nginx'),
-    mimeTypes: path.join(cache, 'etc/nginx/mime.types'),
-  };
-}
-
-function makeCertificate() {
-  execFileSync(
-    'openssl',
-    [
-      ...[
-        'req',
-        '-x509',
-        '-newkey',
-        'ec',
-        '-pkeyopt',
-        'ec_paramgen_curve:P-256',
-      ],
-      ...['-nodes', '-days', '7', '-subj', `/CN=${domain}`],
-      ...['-addext', `subjectAltName=DNS:${domain}`],
-      ...['-keyout', path.join(work, 'privkey.pem')],
-      ...['-out', path.join(work, 'fullchain.pem')],
-    ],
-    { stdio: 'pipe' },
-  );
-}
-
-function writeConfig(mimeTypes) {
-  const replacements = [
-    ['/etc/letsencrypt/live/example.com', work],
-    ['/var/www/certbot', path.join(work, 'certbot')],
-    ['/srv/app/current/client/dist', page],
-    ['https://example.com', `https://example.com:${ports.https}`],
-    ['127.0.0.1:3010', `127.0.0.1:${ports.api}`],
-    ['listen 80', `listen 127.0.0.1:${ports.http}`],
-    ['listen [::]:80', `listen [::1]:${ports.http}`],
-    ['listen 443', `listen 127.0.0.1:${ports.https}`],
-    ['listen [::]:443', `listen [::1]:${ports.https}`],
-    ['example.com', domain],
-  ];
-  const unused = new Set(replacements);
-  for (const folder of ['snippets', 'conf.d']) {
-    mkdirSync(path.join(work, folder));
-    for (const name of readdirSync(path.join(configs, folder))) {
-      let config = readFileSync(path.join(configs, folder, name), 'utf8');
-      for (const replacement of replacements) {
-        if (config.includes(replacement[0])) {
-          config = config.replaceAll(...replacement);
-          unused.delete(replacement);
-        }
-      }
-      writeFileSync(path.join(work, folder, name), config);
-    }
-  }
-  assert.deepEqual([...unused], [], 'not found in the Nginx files');
-
-  const challenges = path.join(work, 'certbot/.well-known/acme-challenge');
-  mkdirSync(challenges, { recursive: true });
-  writeFileSync(path.join(challenges, 'token'), 'proof');
-  const temporary = ['client_body', 'proxy', 'fastcgi', 'uwsgi', 'scgi'];
-  writeFileSync(
-    path.join(work, 'nginx.conf'),
-    `worker_processes 1;
-pid ${work}/nginx.pid;
-error_log ${work}/error.log;
-events {}
-http {
-  include ${mimeTypes};
-  default_type application/octet-stream;
-  access_log off;
-  ${temporary.map((name) => `${name}_temp_path ${work}/${name};`).join('\n  ')}
-  include ${work}/conf.d/*.conf;
-  server {
-    listen 127.0.0.1:${ports.key};
-    set_real_ip_from 127.0.0.1;
-    real_ip_header X-Test-Address;
-    default_type text/plain;
-    return 200 $limit_key;
-  }
-}
-`,
-  );
 }

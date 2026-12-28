@@ -82,7 +82,7 @@ SPA and API share one origin, so CORS stays off.
 | 2 | Production-ready server and security baseline | DONE | 1, D-8 | gate green; Exit line of §5 |
 | 3 | Login | DONE | 2, D-11, D-17, D-18 | gate green; Exit line of §6 |
 | 4 | VPS deployment | DONE | 3, D-9, D-14 | gate and deployment check scripts green; Exit line of §7 |
-| 5 | Security verification and template docs | NOT STARTED | 4, D-13, D-15, D-16 | gate and browser tests green; Exit line of §8 |
+| 5 | Security verification and template docs | IN PROGRESS | 4, D-13, D-15, D-16 | gate and browser tests green; Exit line of §8 |
 | 6 | Owner: trial deployment and publishing | NOT STARTED | 5 | Exit line of §9 |
 
 ## 3. Decision log
@@ -368,7 +368,7 @@ Tasks run in the order listed: backups (P4-5a) come before releases (P4-4a), bec
 
 ## 8. Phase 5 — Security verification and template docs
 
-- [ ] **P5-1 — Browser tests**
+- [x] **P5-1 — Browser tests**
   - Do: Playwright for register, login, reload, todo use and logout, run against the production build behind Nginx so a CSP violation fails the test.
   - Files: about 10; `e2e/` (new: Playwright config, script that starts the production build behind Nginx, login tests, todo tests, CSP check), `package.json`, `eslint.config.js`, `.gitignore`, `.github/workflows/ci.yml`, `README.md`
   - Test: run the browser tests and watch them with Playwright's `--headed` option; all pass. Add an inline script to `client/index.html` and run them again; they fail on the CSP. Undo it.
@@ -530,6 +530,8 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-28 | 4 | P4-4b | `rollback.sh` goes to the release before, or to a named one, and switches back when that one does not start. Each release removes all but the last 5, never the one in use. Checks added: 6 in `deploy/release/check.js`, 20 in total. |
 | 2026-12-28 | 4 | P4-5b | A systemd service and timer make a backup every night. `backup.sh` then removes backups older than 14 days, also those made by releases, and copies the new one with `rclone` when `BACKUP_REMOTE` is set. A failed backup removes nothing; a failed copy makes the service fail and keeps the local file. Retention counts days, not files, so that several releases on one day do not push out older daily backups. Checks added: 5 in `deploy/backup/check.js`, 22 in total; the copy is checked with the real `rclone` and a local folder. |
 | 2026-12-28 | 4 | P4-6 | `deploy/server-hardening.md` with eight steps, each with its commands, a check and a way back; SSH keys are tested before password login is turned off. `deploy/server/` has the SSH, fail2ban and log rotation files, and a check script, so that the Exit line covers them too. The SSH file sorts first, because providers often add one that allows passwords; the check includes such a file. The steps on a real server are checked in P6-1. Checks added: 3 in `deploy/server/check.js`. Phase 4 in total: 108 checks in six scripts. Totals unchanged: 263 unit, 154 e2e. |
+| 2026-12-28 | 5 | none | Decided by the owner: finish all of phase 5 without a review after each task, and commit nothing until the owner has reviewed all of it. |
+| 2026-12-28 | 5 | P5-1 | `npm run test:browser` runs Playwright against the built app behind Nginx, with the MySQL accounts of `deploy/mysql/`; `e2e/serve.js` starts it all and needs no `.env.test`. A test also fails on any browser error; with an inline script in `client/index.html`, 4 of the 5 tests failed on the CSP. The Nginx starter moved from its check script to `deploy/nginx/start.js`. Fixed: the check scripts of phase 4 left an Nginx worker running, because only its main process was stopped. New development package `@playwright/test`, new CI job `browser`; the job itself runs for the first time after a push. Tests added: 5 browser. |
 
 ## 14. Nginx example (P4-1)
 

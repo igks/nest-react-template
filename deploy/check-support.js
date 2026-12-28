@@ -107,8 +107,25 @@ export function start(name, command, args, options) {
     console.error(`${readFileSync(log, 'utf8')}\n${name} stopped`);
     process.exit(1);
   });
-  onExit(() => child.kill('SIGKILL'));
+  onExit(() => {
+    if (child.exitCode === null && child.signalCode === null) {
+      process.kill(-child.pid, 'SIGKILL');
+    }
+  });
   return child;
+}
+
+export function migrate(env, action = 'run') {
+  execFileSync(
+    'npx',
+    ['typeorm', `migration:${action}`, '-d', 'dist/database/data-source.js'],
+    { cwd: path.join(repoRoot, 'server'), env, stdio: 'pipe' },
+  );
+}
+
+export function startApi(env) {
+  const main = path.join(repoRoot, 'server/dist/main.js');
+  start('The API', process.execPath, [main], { env });
 }
 
 export function startMysql(port) {

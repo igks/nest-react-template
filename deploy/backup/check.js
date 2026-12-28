@@ -18,6 +18,7 @@ import {
   freePorts,
   gpg,
   makeKeys,
+  migrate,
   needBuild,
   onExit,
   repoRoot,
@@ -254,22 +255,14 @@ async function fillDatabase() {
     `[client]\nuser=root\npassword=${password}\nsocket=${socketPath}\n`,
     { mode: 0o600 },
   );
-  execFileSync(
-    'npx',
-    ['typeorm', 'migration:run', '-d', 'dist/database/data-source.js'],
-    {
-      cwd: path.join(repoRoot, 'server'),
-      env: {
-        PATH: process.env.PATH,
-        NODE_ENV: 'production',
-        DB_SOCKET: socketPath,
-        DB_USER: 'root',
-        DB_PASSWORD: password,
-        DB_NAME: 'app',
-      },
-      stdio: 'pipe',
-    },
-  );
+  migrate({
+    PATH: process.env.PATH,
+    NODE_ENV: 'production',
+    DB_SOCKET: socketPath,
+    DB_USER: 'root',
+    DB_PASSWORD: password,
+    DB_NAME: 'app',
+  });
   const [{ insertId }] = await root.query('INSERT INTO app.users SET ?', {
     email: 'someone@example.test',
     password_hash: 'not a real hash',
