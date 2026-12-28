@@ -23,6 +23,7 @@
     "db:migrate": "npm run db:migrate --workspace server",
     "db:revert": "npm run db:revert --workspace server",
     "user:set-password": "npm run user:set-password --workspace server --",
+    "user:end-sessions": "npm run user:end-sessions --workspace server --",
     "test:e2e": "npm run test:e2e --workspace server",
     "test:browser": "playwright test --config e2e/playwright.config.js"
   },

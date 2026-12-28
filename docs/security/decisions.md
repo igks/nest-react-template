@@ -6,16 +6,16 @@ The rules that this template follows. A project made from it should read them on
 
 The server checks all input; the browser only helps the user. A field that is not listed is refused, and so is a query parameter that is sent twice. The answer is 400 with the name of the field.
 
-| Input             | Rule                                                                                                |
-| ----------------- | --------------------------------------------------------------------------------------------------- |
-| email             | a valid address of at most 254 characters; spaces around it are removed, and it is stored lowercase |
-| password at login | text of at most 128 characters                                                                      |
-| new password      | 12 to 128 characters, any kind, not on the list of common passwords; never changed or shortened     |
-| title of a todo   | 1 to 200 characters, without spaces around it                                                       |
-| `done`            | `true` or `false`                                                                                   |
-| ID in an address  | a whole number                                                                                      |
-| `limit`           | a whole number from 1 to 100                                                                        |
-| `cursor`          | only what the API gave as `nextCursor`                                                              |
+| Input             | Rule                                                                                                      |
+| ----------------- | --------------------------------------------------------------------------------------------------------- |
+| email             | a valid address of at most 254 characters; spaces around it are removed, and it is stored lowercase       |
+| password at login | text of at most 128 characters                                                                            |
+| new password      | 12 to 128 characters, any kind, not common and not mostly the name of the app; never changed or shortened |
+| title of a todo   | 1 to 200 characters, without spaces around it                                                             |
+| `done`            | `true` or `false`                                                                                         |
+| ID in an address  | a whole number                                                                                            |
+| `limit`           | a whole number from 1 to 100                                                                              |
+| `cursor`          | only what the API gave as `nextCursor`                                                                    |
 
 **Combined rules:** a new password must differ from the current one. No other fields depend on each other. When you add some, such as a start and an end date, write the rule here and check it on the server.
 
@@ -33,6 +33,37 @@ The server checks all input; the browser only helps the user. A field that is no
 
 **Expensive work.** Hashing a password takes about 20 MB of memory and much more processor time than any other request. It happens at registration, login and a password change, which is why those have the strictest limits. Everything else is a short query with an index. Work that takes longer than a few seconds, such as an export, should not run inside a request.
 
+## Login
+
+There are three ways to a session, and no others:
+
+| Way                  | Strength          | Controls                                                                                       |
+| -------------------- | ----------------- | ---------------------------------------------------------------------------------------------- |
+| registration         | a new password    | can be turned off; the rules for new passwords; request limits                                 |
+| login                | a password        | login limits per account and client; the same answer for a wrong password and an unknown email |
+| a temporary password | set on the server | works for 24 hours, and must be replaced before anything else; the same limits as a login      |
+
+The e2e test in `server/test/login-required.e2e-spec.ts` fails when another route answers without a login. There is no second factor; see the exceptions in [asvs.md](asvs.md).
+
+**Words that make a password easy to guess** are in `server/src/auth/context-words.ts`: the name of the app and words like "password" and "admin". A new password is refused when fewer than 8 letters and digits are left without them. Add your company and product names there.
+
+**No lockout.** Failed logins only cause delays, of at most a minute per account, and an address that the owner used in the last 30 days has its own count. So nobody can lock somebody else out.
+
+## Sessions
+
+| Rule                         | Value                                                                    |
+| ---------------------------- | ------------------------------------------------------------------------ |
+| without use                  | ends after 7 days                                                        |
+| at most                      | 30 days, however often it is used                                        |
+| access token                 | 10 minutes; also the time that one keeps working after the session ended |
+| sessions per account         | no limit, so that a login never ends one on another device               |
+| one browser                  | one session: a new login ends the one before                             |
+| a changed password           | ends all other sessions                                                  |
+| a password set on the server | ends all sessions                                                        |
+| an old refresh token         | ends its session, because it may be stolen                               |
+
+**Why so long?** NIST SP 800-63B advises a new login after at most 30 days for a login with one factor, which is what the template has. An app with sensitive data should use shorter times, such as 1 hour without use and 24 hours at most, together with a second factor. Both times are in `server/src/sessions/session-expiry.ts`.
+
 ## Access
 
 There are no roles. Everybody who is logged in has the same rights, over their own data only.
@@ -44,7 +75,7 @@ There are no roles. Everybody who is logged in has the same rights, over their o
 | log out, change the password | the logged-in user, also with a temporary password                            |
 | own account (`me`)           | the logged-in user                                                            |
 | todos                        | the user they belong to; those of others answer 404, as if they did not exist |
-| set a password               | somebody with access to the server                                            |
+| set a password, end sessions | somebody with access to the server                                            |
 
 | Field                               | Read     | Write                           |
 | ----------------------------------- | -------- | ------------------------------- |

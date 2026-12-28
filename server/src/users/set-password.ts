@@ -1,34 +1,12 @@
-import { Module } from '@nestjs/common';
-import { NestFactory } from '@nestjs/core';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { validate } from 'class-validator';
 import { IsNewPassword } from '../auth/dto/new-password.js';
 import { hashPassword } from '../auth/password-hasher.js';
-import { loadDatabaseConfig } from '../config/load-config.js';
-import { databaseOptions } from '../database/database-options.js';
 import { UnitOfWork } from '../database/unit-of-work.js';
-import { UnitOfWorkModule } from '../database/unit-of-work.module.js';
-import { SessionsModule } from '../sessions/sessions.module.js';
 import { SessionsService } from '../sessions/sessions.service.js';
-import { UsersModule } from './users.module.js';
+import { findAccount, runAccountCommand } from './account-command.js';
 import { UsersService } from './users.service.js';
 
 const lifetimeMs = 24 * 60 * 60 * 1000;
-
-@Module({
-  imports: [
-    TypeOrmModule.forRootAsync({
-      useFactory: async () => ({
-        ...(await databaseOptions(loadDatabaseConfig())),
-        retryAttempts: 0,
-      }),
-    }),
-    UnitOfWorkModule,
-    UsersModule,
-    SessionsModule,
-  ],
-})
-class SetPasswordModule {}
 
 class NewPassword {
   @IsNewPassword()
@@ -47,27 +25,18 @@ export async function setPassword(
     );
   }
 
-  const app = await NestFactory.createApplicationContext(SetPasswordModule, {
-    logger: false,
-    abortOnError: false,
-  });
-  try {
+  return runAccountCommand(async (app) => {
     const users = app.get(UsersService, { strict: false });
     const sessions = app.get(SessionsService, { strict: false });
-    const user = await users.findByEmail(email);
-    if (!user) {
-      throw new Error('No account has this email');
-    }
+    const { id } = await findAccount(app, email);
     const passwordHash = await hashPassword(await askNewPassword(ask));
     const expiresAt = new Date(Date.now() + lifetimeMs);
     await app.get(UnitOfWork, { strict: false }).run(async () => {
-      await users.setTemporaryPassword(user.id, passwordHash, expiresAt);
-      await sessions.endAll(user.id);
+      await users.setTemporaryPassword(id, passwordHash, expiresAt);
+      await sessions.endAll(id);
     });
     return expiresAt;
-  } finally {
-    await app.close();
-  }
+  });
 }
 
 async function askNewPassword(

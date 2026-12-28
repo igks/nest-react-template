@@ -202,6 +202,7 @@ describe('/api/auth with MySQL', () => {
       ['a password of 129 characters', { password: 'k'.repeat(129) }],
       ['a common password', { password: '123456789012' }],
       ['a common password in capitals', { password: 'QWERTY123456' }],
+      ['the name of the app', { password: 'nest-react-template-1' }],
       ['no password', { password: undefined }],
       ['a password that is not text', { password: 123456789012 }],
       ['no email', { email: undefined }],
@@ -240,6 +241,39 @@ describe('/api/auth with MySQL', () => {
       const second = await login({ email, password }).expect(200);
       expect(refreshToken(first)).not.toBe(refreshToken(second));
       expect(await sessions.countBy({ userId })).toBe(3);
+    });
+
+    it.each(['login', 'register'])(
+      'ends the session that this browser had before a %s',
+      async (path) => {
+        const { email, password, id } = await newAccount();
+        const old = refreshToken(await login({ email, password }).expect(200));
+        const next =
+          path === 'login'
+            ? { email, password }
+            : { email: newEmail(), password: randomUUID() };
+        const before = await sessions.countBy({ userId: id });
+
+        const response = await post(path)
+          .set('Cookie', `refresh=${old}`)
+          .send(next);
+
+        expect(response.ok).toBe(true);
+        expect(await sessions.countBy({ tokenHash: sha256(old) })).toBe(0);
+        expect(await sessions.countBy({ userId: id })).toBe(
+          path === 'login' ? before : before - 1,
+        );
+        await refresh(refreshToken(response)).expect(200);
+      },
+    );
+
+    it('keeps the session of this browser when the login fails', async () => {
+      const { email, password } = await newAccount();
+      const old = refreshToken(await login({ email, password }).expect(200));
+      await login({ email, password: randomUUID() })
+        .set('Cookie', `refresh=${old}`)
+        .expect(401);
+      await refresh(old).expect(200);
     });
 
     it('ignores letter case and spaces around the email', async () => {
@@ -598,6 +632,30 @@ describe('/api/auth with MySQL', () => {
     });
   });
 
+  it('logs registration, logout and logout everywhere, without secrets', async () => {
+    const start = logs.length;
+    const { id: userId, email, password, accessToken } = await newAccount();
+    const response = await login({ email, password }).expect(200);
+    await logout(accessToken, refreshToken(response)).expect(204);
+    await logoutAll().set('Authorization', `Bearer ${accessToken}`).expect(204);
+
+    const lines = logs.slice(start);
+    expect(
+      lines
+        .filter(({ context }) => context === 'Security')
+        .map(({ data }) => data),
+    ).toEqual([
+      { event: 'registered', userId },
+      { event: 'login', userId },
+      { event: 'logout', userId },
+      { event: 'logout everywhere', userId },
+    ]);
+    const logged = JSON.stringify(lines);
+    for (const secret of [email, password, refreshToken(response)]) {
+      expect(logged).not.toContain(secret);
+    }
+  });
+
   describe('logout', () => {
     it('ends this session only and clears the cookie', async () => {
       const { email, password, accessToken } = await newAccount();
@@ -624,6 +682,7 @@ describe('/api/auth with MySQL', () => {
         .filter(({ context }) => context === 'Security');
       expect(events).toMatchObject([
         { level: 'warn', data: { event: 'refresh token reused', userId } },
+        { level: 'info', data: { event: 'logout', userId } },
       ]);
     });
 

@@ -15,7 +15,7 @@ export function ChangePasswordPage() {
   return (
     <PageCard
       title="Change your password"
-      action={temporary && <LogoutButton onFailure={setError} />}
+      action={<LogoutButton onFailure={setError} />}
     >
       {temporary && (
         <p>Your password is temporary. Choose a new one to continue.</p>

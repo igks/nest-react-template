@@ -50,11 +50,11 @@ Settings come from environment variables. `NODE_ENV` decides which file is read 
 
 In production, `HOST`, `PORT`, `APP_ORIGIN` (with `https`), `ACCESS_TOKEN_KEY`, `REGISTRATION_ENABLED` and the database settings are all required.
 
-**Registration.** Anyone can create an account unless `REGISTRATION_ENABLED` is `false`; `POST /api/auth/register` then answers 403. Passwords have 12 to 128 characters and may not be on the list of common passwords in `server/src/auth/common-passwords.txt`.
+**Registration.** Anyone can create an account unless `REGISTRATION_ENABLED` is `false`; `POST /api/auth/register` then answers 403. Passwords have 12 to 128 characters and may not be on the list of common passwords in `server/src/auth/common-passwords.txt`, or consist mostly of the words in `server/src/auth/context-words.ts`, such as the name of the app.
 
 **Login limits.** After 5 failed logins for one account, or 20 from one IP (an IPv6 /64 counts as one), every further failure adds a delay: 1 second, then 2, 4 and so on, up to 1 minute per account and 15 minutes per IP. During a delay, `POST /api/auth/login` answers 429 with the seconds to wait in `Retry-After`, also for the right password and for an unknown email. A login resets the count of the account; an hour without attempts resets both. An IP that logged in to the account in the last 30 days has its own count, so failures from elsewhere cannot keep its owner out. The counts are in memory: they work for one API process, and a restart clears them.
 
-**Sessions.** A login ends after 7 days without use, and after 30 days at most. The API deletes ended sessions from the database every hour. `POST /api/auth/logout` ends the session of the cookie; `POST /api/auth/logout-all` ends all sessions of the user. Both need an access token, so refresh first if it has expired. An access token that was already given out keeps working until it expires.
+**Sessions.** A login ends after 7 days without use, and after 30 days at most. The API deletes ended sessions from the database every hour. `POST /api/auth/logout` ends the session of the cookie; `POST /api/auth/logout-all` ends all sessions of the user. Logging in or registering ends the session that this browser had before. Both need an access token, so refresh first if it has expired. An access token that was already given out keeps working until it expires.
 
 **Login in the browser.** The page keeps the access token in memory only, never in `localStorage`, `sessionStorage` or a readable cookie. Each page load gets a new one through the session cookie, and so does a request that is answered with 401, which is then sent once more. Tabs take turns with a browser lock, so two of them never use the same session cookie. A refresh is sent with `keepalive`, so a reload in the middle of it does not lose the new cookie. Browsers offer that lock only over HTTPS and on this machine (`localhost`, `127.0.0.1`). API calls go through `send` in `client/src/lib/session.ts`, and pages that need a login go under `Authenticated` in `client/src/app/routes.ts`.
 
@@ -77,6 +77,22 @@ npm run user:set-password -- ann@example.com
 It asks for the temporary password twice without showing it, applies the same rules as registration, and ends all sessions of the account. It refuses a password given as an argument, because that would stay in the shell history. It uses the same database settings as the API. An access token that was already given out keeps working for up to 10 minutes.
 
 The temporary password works for 24 hours, also for your own account. After logging in with it, the user must choose another password first: the page shows only that form, and the API answers 403 to everything except changing the password, logging out and `refresh`. `login` and `refresh` say so with `mustChangePassword`. A route that must also work with a temporary password needs `@AllowTemporaryPassword()` from `server/src/auth/temporary-password.ts`. After 24 hours the login is refused; run the command again.
+
+**Ending sessions from the server.** This logs out one account, or everybody with `--all`:
+
+```bash
+npm run user:end-sessions -- ann@example.com
+```
+
+Access tokens that were already given out keep working for up to 10 minutes. To stop those at once as well, replace `ACCESS_TOKEN_KEY` without keeping the old one, and restart the API.
+
+On a server made with `deploy/`, run these two commands as the user `app`, with the API's settings:
+
+```bash
+cd /srv/app/current/server
+sudo -u app node --env-file=/etc/app/api.env dist/users/set-password.command.js ann@example.com
+sudo -u app node --env-file=/etc/app/api.env dist/users/end-sessions.command.js ann@example.com
+```
 
 **Login by default.** Every API route needs an access token unless it is marked with `@Public()` from `server/src/auth/public.ts`. The public routes are `register`, `login`, `refresh` and the health checks; an e2e test fails when another route answers without a login. `refresh` checks the session cookie instead.
 
@@ -147,7 +163,7 @@ Every response has an `X-Request-Id` header; the log lines of that request carry
 
 The template aims at Level 2 of the OWASP security standard ASVS 5.0.0. [docs/security/asvs.md](docs/security/asvs.md) lists every requirement of Levels 1 and 2 with its result, the file that proves it, and the exceptions with their reasons. It is a self-assessment, not a certification.
 
-[docs/security/decisions.md](docs/security/decisions.md) holds the rules behind it: input, limits, access, keys, connections, data, logs and updates. Change it together with the code.
+[docs/security/decisions.md](docs/security/decisions.md) holds the rules behind it: input, limits, login, sessions, access, keys, connections, data, logs and updates. Change it together with the code.
 
 ## Database changes
 

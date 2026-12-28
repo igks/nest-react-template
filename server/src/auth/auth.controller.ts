@@ -49,9 +49,14 @@ export class AuthController {
   @ApiCreatedResponse({ type: AccessTokenBody })
   async register(
     @Body() { email, password }: RegisterDto,
+    @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<AccessTokenBody> {
-    const session = await this.auth.register(email, password);
+    const session = await this.auth.register(
+      email,
+      password,
+      this.cookie.read(request),
+    );
     return this.answer(response, session);
   }
 
@@ -64,9 +69,15 @@ export class AuthController {
   async login(
     @Body() { email, password }: LoginDto,
     @Ip() ip: string,
+    @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<AccessTokenBody> {
-    const session = await this.auth.login(email, password, ip);
+    const session = await this.auth.login(
+      email,
+      password,
+      ip,
+      this.cookie.read(request),
+    );
     return this.answer(response, session);
   }
 
@@ -92,11 +103,12 @@ export class AuthController {
   @ApiBearerAuth()
   @ApiNoContentResponse()
   async logout(
+    @CurrentUserId() userId: number,
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<void> {
     const current = this.cookie.read(request) ?? '';
-    await this.auth.logout(current);
+    await this.auth.logout(userId, current);
     this.cookie.clear(response);
   }
 

@@ -438,6 +438,12 @@ describe('changing the password', () => {
     expect(await tab.todosLoaded()).toBeInTheDocument();
   });
 
+  it('has a button to log out', async () => {
+    const tab = await openPage();
+    await userEvent.click(tab.page.getByRole('button', { name: 'Log out' }));
+    expect(await tab.heading('Log in')).toBeInTheDocument();
+  });
+
   it('shows a wrong current password next to its field', async () => {
     const tab = await openPage();
     await change(tab, 'wrong password', NEW_PASSWORD);

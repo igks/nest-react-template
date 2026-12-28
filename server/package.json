@@ -12,6 +12,7 @@
     "db:migrate": "nest build && NODE_ENV=${NODE_ENV:-development} typeorm migration:run -d dist/database/data-source.js",
     "db:revert": "nest build && NODE_ENV=${NODE_ENV:-development} typeorm migration:revert -d dist/database/data-source.js",
     "user:set-password": "NODE_ENV=${NODE_ENV:-development} node dist/users/set-password.command.js",
+    "user:end-sessions": "NODE_ENV=${NODE_ENV:-development} node dist/users/end-sessions.command.js",
     "test:e2e": "node --experimental-vm-modules --disable-warning=ExperimentalWarning ../node_modules/jest/bin/jest.js --config jest.e2e.config.js"
   },
   "dependencies": {

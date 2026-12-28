@@ -28,7 +28,11 @@ export class AuthService {
     private readonly loginLimits: LoginLimits,
   ) {}
 
-  async register(email: string, password: string): Promise<Login> {
+  async register(
+    email: string,
+    password: string,
+    previousToken?: string,
+  ): Promise<Login> {
     if (!this.config.registrationEnabled) {
       throw new ForbiddenException('Registration is closed');
     }
@@ -38,11 +42,17 @@ export class AuthService {
       const session = await this.sessions.start(userId);
       return { userId, session };
     });
-    this.logLogin(userId);
+    this.securityLog.log({ event: 'registered', userId });
+    await this.endSession(previousToken);
     return { ...session, mustChangePassword: false };
   }
 
-  async login(email: string, password: string, ip: string): Promise<Login> {
+  async login(
+    email: string,
+    password: string,
+    ip: string,
+    previousToken?: string,
+  ): Promise<Login> {
     const attempt = this.startLogin(email, ip);
     const user = await this.users.findByEmail(email);
     const correct = await verifyPassword(user?.passwordHash, password);
@@ -65,7 +75,8 @@ export class AuthService {
     }
     attempt.succeeded();
     const session = await this.sessions.start(user.id);
-    this.logLogin(user.id);
+    this.securityLog.log({ event: 'login', userId: user.id });
+    await this.endSession(previousToken);
     return {
       ...session,
       mustChangePassword: temporaryPasswordExpiresAt !== null,
@@ -88,15 +99,14 @@ export class AuthService {
     throw new UnauthorizedException('Login required');
   }
 
-  async logout(token: string): Promise<void> {
-    const ending = await this.sessions.end(token);
-    if (ending.status === 'reused') {
-      this.logReuse(ending.userId);
-    }
+  async logout(userId: number, token: string): Promise<void> {
+    await this.endSession(token);
+    this.securityLog.log({ event: 'logout', userId });
   }
 
   async logoutAll(userId: number): Promise<void> {
     await this.sessions.endAll(userId);
+    this.securityLog.log({ event: 'logout everywhere', userId });
   }
 
   async changePassword(
@@ -145,8 +155,11 @@ export class AuthService {
     return user;
   }
 
-  private logLogin(userId: number): void {
-    this.securityLog.log({ event: 'login', userId });
+  private async endSession(token = ''): Promise<void> {
+    const ending = await this.sessions.end(token);
+    if (ending.status === 'reused') {
+      this.logReuse(ending.userId);
+    }
   }
 
   private logReuse(userId: number): void {
