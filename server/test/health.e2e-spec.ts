@@ -83,7 +83,7 @@ describe('a stopped database', () => {
       message: 'Service unavailable',
     });
     await get('health/live').expect(200, { status: 'ok' });
-    await get('todos')
+    await get('auth/me')
       .set(await loginHeaders(app, 1))
       .expect(500, { statusCode: 500, message: 'Internal server error' });
 

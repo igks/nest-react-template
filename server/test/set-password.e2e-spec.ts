@@ -88,16 +88,16 @@ describe('the command that sets a password', () => {
     await setPassword([email], answers(newPassword, newPassword));
     const { body, headers } = await login(email, newPassword).expect(200);
     const cookie = headers['set-cookie']![0]!.split(';')[0]!;
-    const todos = (accessToken: string) =>
+    const account = (accessToken: string) =>
       request(app.getHttpServer())
-        .get('/api/todos')
+        .get('/api/auth/me')
         .set('Authorization', `Bearer ${accessToken}`);
     const change = (password: string) =>
       post('change-password')
         .set('Authorization', `Bearer ${body.accessToken}`)
         .set('Cookie', cookie)
         .send({ currentPassword: newPassword, newPassword: password });
-    await todos(body.accessToken).expect(403, {
+    await account(body.accessToken).expect(403, {
       statusCode: 403,
       message: 'Change your password first',
     });
@@ -107,7 +107,7 @@ describe('the command that sets a password', () => {
 
     const refreshed = await post('refresh').set('Cookie', cookie).expect(200);
     expect(refreshed.body.mustChangePassword).toBe(false);
-    await todos(refreshed.body.accessToken).expect(200);
+    await account(refreshed.body.accessToken).expect(200);
     await login(email, newPassword).expect(401);
     const again = await login(email, oldPassword).expect(200);
     expect(again.body.mustChangePassword).toBe(false);

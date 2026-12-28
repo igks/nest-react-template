@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeBrowser } from '../../test-support/fake-browser';
 
 const REFRESH = '/api/auth/refresh';
+const ANY_ROUTE = '/api/example';
+const START_PAGE = { heading: 'Todos', text: 'No todos yet.' };
 
 let browser: FakeBrowser;
 
@@ -23,9 +25,8 @@ afterEach(() => {
 async function openTab(path = '/') {
   vi.resetModules();
   const { routes } = await import('../../app/routes');
-  const { restoreSession } = await import('../../lib/session');
+  const { restoreSession, send } = await import('../../lib/session');
   const { getAccessToken } = await import('../../lib/access-token');
-  const { listTodos } = await import('../todos/api');
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   restoreSession();
   const { container } = render(<RouterProvider router={router} />);
@@ -33,10 +34,10 @@ async function openTab(path = '/') {
   return {
     page,
     getAccessToken,
-    listTodos,
+    loadAnything: () => send('/example'),
     path: () => router.state.location.pathname,
     heading: (name: string) => page.findByRole('heading', { name }),
-    todosLoaded: () => page.findByText('No todos yet.'),
+    startPageLoaded: () => page.findByText(START_PAGE.text),
   };
 }
 
@@ -56,7 +57,7 @@ describe('opening the app', () => {
       const tab = await openTab();
       expect(tab.page.getByText('Loading…')).toBeInTheDocument();
       expect(tab.page.queryByLabelText('Password')).not.toBeInTheDocument();
-      expect(await tab.todosLoaded()).toBeInTheDocument();
+      expect(await tab.startPageLoaded()).toBeInTheDocument();
       expect(tab.path()).toBe('/');
     }
   });
@@ -65,14 +66,14 @@ describe('opening the app', () => {
     browser.logIn();
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     const tab = await openTab();
-    await tab.todosLoaded();
+    await tab.startPageLoaded();
     expect(fetchSpy).toHaveBeenCalledWith(
       REFRESH,
       expect.objectContaining({ keepalive: true }),
     );
   });
 
-  it('asks for a login when logged out, before loading any todos', async () => {
+  it('asks for a login when logged out, before loading anything else', async () => {
     const tab = await openTab();
     expect(await tab.heading('Log in')).toBeInTheDocument();
     expect(tab.path()).toBe('/login');
@@ -82,7 +83,7 @@ describe('opening the app', () => {
   it.each(['/login', '/register'])('skips %s when logged in', async (path) => {
     browser.logIn();
     const tab = await openTab(path);
-    expect(await tab.heading('Todos')).toBeInTheDocument();
+    expect(await tab.heading(START_PAGE.heading)).toBeInTheDocument();
     expect(tab.path()).toBe('/');
   });
 
@@ -95,16 +96,16 @@ describe('opening the app', () => {
     );
     browser.online = true;
     await userEvent.click(tab.page.getByRole('button', { name: 'Try again' }));
-    expect(await tab.todosLoaded()).toBeInTheDocument();
+    expect(await tab.startPageLoaded()).toBeInTheDocument();
   });
 });
 
 describe('login and registration', () => {
-  it('shows the todos after a login', async () => {
+  it('shows the start page after a login', async () => {
     const tab = await openTab();
     await tab.heading('Log in');
     await fillIn(tab, 'Log in');
-    expect(await tab.todosLoaded()).toBeInTheDocument();
+    expect(await tab.startPageLoaded()).toBeInTheDocument();
   });
 
   it('shows why a login was refused and keeps what was typed', async () => {
@@ -137,7 +138,7 @@ describe('login and registration', () => {
     );
     await tab.heading('Create an account');
     await fillIn(tab, 'Create account');
-    expect(await tab.todosLoaded()).toBeInTheDocument();
+    expect(await tab.startPageLoaded()).toBeInTheDocument();
   });
 
   it('shows what is wrong with a refused password', async () => {
@@ -221,7 +222,7 @@ describe('login and registration', () => {
     const tab = await openTab();
     await tab.heading('Log in');
     await fillIn(tab, 'Log in', 'short');
-    expect(await tab.todosLoaded()).toBeInTheDocument();
+    expect(await tab.startPageLoaded()).toBeInTheDocument();
     expect(browser.countRequests('/api/auth/login')).toBe(1);
   });
 
@@ -232,7 +233,7 @@ describe('login and registration', () => {
     await user.type(tab.page.getByLabelText('Email'), 'ann@example.test');
     await user.type(tab.page.getByLabelText('Password'), 'kvmwqzrtbnxy');
     await user.dblClick(tab.page.getByRole('button', { name: 'Log in' }));
-    await tab.todosLoaded();
+    await tab.startPageLoaded();
     expect(browser.countRequests('/api/auth/login')).toBe(1);
   });
 
@@ -240,7 +241,7 @@ describe('login and registration', () => {
     const tab = await openTab();
     await tab.heading('Log in');
     await fillIn(tab, 'Log in');
-    await tab.todosLoaded();
+    await tab.startPageLoaded();
     expect(tab.getAccessToken()).toMatch(/^access-/);
     expect(localStorage).toHaveLength(0);
     expect(sessionStorage).toHaveLength(0);
@@ -253,35 +254,39 @@ describe('an expired access token', () => {
   it('is replaced once for several requests', async () => {
     browser.logIn();
     const tab = await openTab();
-    await tab.todosLoaded();
+    await tab.startPageLoaded();
     browser.expireAccessTokens();
     browser.requests.length = 0;
 
-    await Promise.all([tab.listTodos(), tab.listTodos(), tab.listTodos()]);
+    await Promise.all([
+      tab.loadAnything(),
+      tab.loadAnything(),
+      tab.loadAnything(),
+    ]);
 
     expect(browser.countRequests(REFRESH)).toBe(1);
-    expect(browser.countRequests('/api/todos')).toBe(6);
+    expect(browser.countRequests(ANY_ROUTE)).toBe(6);
   });
 
   it('leads to one retry only, also when that is refused', async () => {
     browser.logIn();
     const tab = await openTab();
-    await tab.todosLoaded();
+    await tab.startPageLoaded();
     browser.acceptAccessTokens = false;
     browser.requests.length = 0;
 
-    await expect(tab.listTodos()).rejects.toMatchObject({ status: 401 });
+    await expect(tab.loadAnything()).rejects.toMatchObject({ status: 401 });
 
-    expect(browser.requests).toEqual(['/api/todos', REFRESH, '/api/todos']);
+    expect(browser.requests).toEqual([ANY_ROUTE, REFRESH, ANY_ROUTE]);
   });
 
   it('leads to the login page when the session is over', async () => {
     browser.logIn();
     const tab = await openTab();
-    await tab.todosLoaded();
+    await tab.startPageLoaded();
     browser.endSession();
 
-    await expect(tab.listTodos()).rejects.toMatchObject({ status: 401 });
+    await expect(tab.loadAnything()).rejects.toMatchObject({ status: 401 });
 
     expect(await tab.heading('Log in')).toBeInTheDocument();
     expect(tab.getAccessToken()).toBeNull();
@@ -293,10 +298,10 @@ describe('several tabs', () => {
     browser.logIn();
     const tabs = [await openTab(), await openTab(), await openTab()];
     for (const tab of tabs) {
-      expect(await tab.todosLoaded()).toBeInTheDocument();
+      expect(await tab.startPageLoaded()).toBeInTheDocument();
     }
     browser.expireAccessTokens();
-    await Promise.all(tabs.map((tab) => tab.listTodos()));
+    await Promise.all(tabs.map((tab) => tab.loadAnything()));
     expect(browser.reused).toBe(false);
     expect(browser.countRequests(REFRESH)).toBe(6);
   });
@@ -317,7 +322,7 @@ describe('logging out', () => {
   it('shows the login page in every tab, also after a reload', async () => {
     browser.logIn();
     const tabs = [await openTab(), await openTab()] as const;
-    await Promise.all(tabs.map((tab) => tab.todosLoaded()));
+    await Promise.all(tabs.map((tab) => tab.startPageLoaded()));
 
     await clickLogOut(tabs[0]);
 
@@ -334,7 +339,7 @@ describe('logging out', () => {
       }
       browser.logIn();
       const first = await openTab();
-      await first.todosLoaded();
+      await first.startPageLoaded();
       let answer = () => {};
       browser.refreshAnswers = new Promise((resolve) => {
         answer = resolve;
@@ -358,7 +363,7 @@ describe('logging out', () => {
   it('refreshes first when the access token has expired', async () => {
     browser.logIn();
     const tab = await openTab();
-    await tab.todosLoaded();
+    await tab.startPageLoaded();
     browser.expireAccessTokens();
     browser.requests.length = 0;
 
@@ -372,7 +377,7 @@ describe('logging out', () => {
   it('also works when the session is already over', async () => {
     browser.logIn();
     const tabs = [await openTab(), await openTab()] as const;
-    await Promise.all(tabs.map((tab) => tab.todosLoaded()));
+    await Promise.all(tabs.map((tab) => tab.startPageLoaded()));
     browser.endSession();
 
     await clickLogOut(tabs[0]);
@@ -383,7 +388,7 @@ describe('logging out', () => {
   it('says so and stays logged in when the server cannot be reached', async () => {
     browser.logIn();
     const tab = await openTab();
-    await tab.todosLoaded();
+    await tab.startPageLoaded();
     browser.online = false;
 
     await clickLogOut(tab);
@@ -419,10 +424,10 @@ describe('changing the password', () => {
     await user.click(tab.page.getByRole('button', { name: 'Change password' }));
   }
 
-  it('is reached from the todos, keeps you logged in and says what happened', async () => {
+  it('is reached from the start page, keeps you logged in and says what happened', async () => {
     browser.logIn();
     const tab = await openTab();
-    await tab.todosLoaded();
+    await tab.startPageLoaded();
     const user = userEvent.setup();
     await user.click(tab.page.getByRole('link', { name: 'Change password' }));
     await tab.heading('Change your password');
@@ -434,8 +439,8 @@ describe('changing the password', () => {
     );
     expect(tab.page.queryByLabelText('New password')).not.toBeInTheDocument();
     expect(browser.countRequests(CHANGE)).toBe(1);
-    await user.click(tab.page.getByRole('link', { name: 'Back to the todos' }));
-    expect(await tab.todosLoaded()).toBeInTheDocument();
+    await user.click(tab.page.getByRole('link', { name: /^Back to/ }));
+    expect(await tab.startPageLoaded()).toBeInTheDocument();
   });
 
   it('has a button to log out', async () => {
@@ -536,12 +541,14 @@ describe('a temporary password', () => {
       ),
     ).toBeInTheDocument();
     expect(
-      tab.page.queryByRole('link', { name: 'Back to the todos' }),
+      tab.page.queryByRole('link', { name: /^Back to/ }),
     ).not.toBeInTheDocument();
-    expect(browser.countRequests('/api/todos')).toBe(0);
+    expect(
+      browser.requests.filter((path) => !path.startsWith('/api/auth/')),
+    ).toEqual([]);
   }
 
-  it('has to be replaced after the login, and then the todos open', async () => {
+  it('has to be replaced after the login, and then the start page opens', async () => {
     const tab = await openTab();
     await tab.heading('Log in');
     await fillIn(tab, 'Log in');
@@ -558,8 +565,8 @@ describe('a temporary password', () => {
     expect(await tab.page.findByRole('status')).toHaveTextContent(
       'Your password has been changed.',
     );
-    await user.click(tab.page.getByRole('link', { name: 'Back to the todos' }));
-    expect(await tab.todosLoaded()).toBeInTheDocument();
+    await user.click(tab.page.getByRole('link', { name: /^Back to/ }));
+    expect(await tab.startPageLoaded()).toBeInTheDocument();
   });
 
   it.each(['/', '/login', '/change-password'])(

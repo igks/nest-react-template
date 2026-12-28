@@ -89,8 +89,16 @@ export function unpackPackages(...packages) {
       execFileSync('dpkg-deb', ['-x', path.join(download, file), unpacked]);
     }
     mkdirSync(path.dirname(cache), { recursive: true });
-    execFileSync('cp', ['-r', unpacked, `${cache}.new`]);
-    renameSync(`${cache}.new`, cache);
+    const copy = `${cache}.${process.pid}`;
+    execFileSync('cp', ['-r', unpacked, copy]);
+    try {
+      renameSync(copy, cache);
+    } catch (error) {
+      rmSync(copy, { recursive: true });
+      if (!existsSync(cache)) {
+        throw error;
+      }
+    }
   }
   return cache;
 }

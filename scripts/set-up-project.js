@@ -78,6 +78,7 @@ function prepareChanges(next) {
     'deploy/nginx/snippets/app-api-proxy.conf': ['apiPort'],
     'deploy/pm2/api.env.example': ['apiPort'],
     'deploy/release/common.sh': ['apiPort'],
+    'docs/how-it-works.md': ['apiPort', 'pagePort'],
     'docs/security/decisions.md': ['apiPort'],
   };
   const removals = {

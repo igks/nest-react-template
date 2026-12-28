@@ -78,26 +78,31 @@ await check('the API works as the app user', async () => {
   };
   const { body: login } = await call('POST', '/auth/register', account);
   const as = { Authorization: `Bearer ${login.accessToken}` };
-  const todo = await call('POST', '/todos', { title: 'Try it' }, as);
-  assert.equal(todo.status, 201);
-  const url = `/todos/${todo.body.id}`;
-  const done = await call('PATCH', url, { done: true }, as);
-  assert.equal(done.status, 200);
-  const list = await call('GET', '/todos', undefined, as);
-  assert.equal(list.body.items.length, 1);
-  assert.equal((await call('DELETE', url, undefined, as)).status, 204);
+  assert.equal((await call('GET', '/auth/me', undefined, as)).status, 200);
+  const change = {
+    currentPassword: account.password,
+    newPassword: randomBytes(12).toString('hex'),
+  };
+  assert.equal(
+    (await call('POST', '/auth/change-password', change, as)).status,
+    204,
+  );
+  assert.equal(
+    (await call('POST', '/auth/logout-all', undefined, as)).status,
+    204,
+  );
 });
 
 for (const [name, statement] of [
   ['create a table', 'CREATE TABLE extra (id INT)'],
-  ['change a table', 'ALTER TABLE todos ADD extra INT'],
-  ['drop a table', 'DROP TABLE todos'],
-  ['empty a table at once', 'TRUNCATE TABLE todos'],
-  ['add an index', 'CREATE INDEX extra ON todos (title)'],
+  ['change a table', 'ALTER TABLE users ADD extra INT'],
+  ['drop a table', 'DROP TABLE sessions'],
+  ['empty a table at once', 'TRUNCATE TABLE sessions'],
+  ['add an index', 'CREATE INDEX extra ON users (created_at)'],
   ['create a view', 'CREATE VIEW extra AS SELECT 1'],
   [
     'add a trigger',
-    'CREATE TRIGGER t BEFORE DELETE ON todos FOR EACH ROW SET @a = 1',
+    'CREATE TRIGGER t BEFORE DELETE ON users FOR EACH ROW SET @a = 1',
   ],
   ['drop the database', 'DROP DATABASE app'],
 ]) {
@@ -128,7 +133,7 @@ writeFileSync(
 finish(`The API runs on http://127.0.0.1:${apiPort}/api/health/ready
 Try something as the app user:
 mysql --defaults-file=${client} app -e 'SHOW TABLES'
-mysql --defaults-file=${client} app -e 'DROP TABLE todos'`);
+mysql --defaults-file=${client} app -e 'DROP TABLE users'`);
 
 async function connect(user, password, database) {
   const connection = await mysql.createConnection({

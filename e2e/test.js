@@ -22,6 +22,8 @@ export const test = base.extend({
 
 export { expect };
 
+export const startPage = (page) => page.getByRole('heading', { name: 'Todos' });
+
 export function newAccount() {
   const id = randomUUID();
   return { email: `${id}@example.test`, password: `password ${id}` };
@@ -37,6 +39,6 @@ export async function register(page) {
   const account = newAccount();
   await page.goto('/register');
   await submit(page, 'Create account', account);
-  await expect(page.getByRole('heading', { name: 'Todos' })).toBeVisible();
+  await expect(startPage(page)).toBeVisible();
   return account;
 }

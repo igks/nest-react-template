@@ -91,14 +91,14 @@ There are no roles. Everybody who is logged in has the same rights, over their o
 
 Only `jose`, `@node-rs/argon2`, Node.js, OpenSSL and GPG do cryptography. Nobody writes their own.
 
-| Key or secret                            | Algorithm                          | Used for                                       | Who has it                       | Replace it                                                      |
-| ---------------------------------------- | ---------------------------------- | ---------------------------------------------- | -------------------------------- | --------------------------------------------------------------- |
-| `ACCESS_TOKEN_KEY`                       | HMAC-SHA-256, 256 bits             | signing access tokens; nothing else            | the API                          | every year and after a leak; see "Access tokens" in `README.md` |
-| session tokens                           | 256 random bits, stored as SHA-256 | recognizing a session                          | the user's browser               | by themselves, at every refresh                                 |
-| password hashes                          | Argon2id, 19 MiB, 2 rounds         | checking passwords; they cannot be turned back | the database                     | with the password                                               |
-| TLS certificate and its key              | chosen by certbot                  | HTTPS                                          | Nginx                            | by certbot, before the certificate ends                         |
-| backup key pair                          | GPG's default, with AES            | reading backups                                | public: the server; private: you | after a leak; keep the old one as long as its backups           |
-| password of `app` and of `app_migration` | made by MySQL                      | the API's queries, and the migrations          | the API; root                    | every year and after a leak; see "MySQL" in `deploy/README.md`  |
+| Key or secret                            | Algorithm                          | Used for                                       | Who has it                       | Replace it                                                                 |
+| ---------------------------------------- | ---------------------------------- | ---------------------------------------------- | -------------------------------- | -------------------------------------------------------------------------- |
+| `ACCESS_TOKEN_KEY`                       | HMAC-SHA-256, 256 bits             | signing access tokens; nothing else            | the API                          | every year and after a leak; see [rotate-secrets.md](../rotate-secrets.md) |
+| session tokens                           | 256 random bits, stored as SHA-256 | recognizing a session                          | the user's browser               | by themselves, at every refresh                                            |
+| password hashes                          | Argon2id, 19 MiB, 2 rounds         | checking passwords; they cannot be turned back | the database                     | with the password                                                          |
+| TLS certificate and its key              | chosen by certbot                  | HTTPS                                          | Nginx                            | by certbot, before the certificate ends                                    |
+| backup key pair                          | GPG's default, with AES            | reading backups                                | public: the server; private: you | after a leak; keep the old one as long as its backups                      |
+| password of `app` and of `app_migration` | made by MySQL                      | the API's queries, and the migrations          | the API; root                    | every year and after a leak; see [rotate-secrets.md](../rotate-secrets.md) |
 
 Make a key where it is used, never send one by mail or chat, and never use one key for two things or two servers. A project that must resist a new attack on an algorithm can change it in one place: `server/src/auth/access-tokens.ts`, `server/src/auth/password-hasher.ts` or `deploy/nginx/snippets/app-hardening.conf`.
 

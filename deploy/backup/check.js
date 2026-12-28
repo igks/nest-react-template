@@ -31,7 +31,7 @@ import {
 const scripts = path.join(repoRoot, 'deploy/backup');
 const backups = path.join(work, 'backups');
 const publicKey = path.join(work, 'backup-key.asc');
-const title = 'Buy "milk" & café 🥛; it\'s \\ urgent\nsoon';
+const text = 'Buy "milk" & café 🥛; it\'s \\ urgent\nsoon';
 
 needBuild('server/dist');
 const [port] = await freePorts(1);
@@ -66,8 +66,8 @@ await check('a backup is one file that only its owner can read', () => {
 
 await check('the backup has no readable text', () => {
   const bytes = readFileSync(backup);
-  for (const text of ['milk', 'example.test', 'CREATE', 'todos', 'MySQL']) {
-    assert.ok(!bytes.includes(text), text);
+  for (const word of ['milk', 'example.test', 'CREATE', 'users', 'MySQL']) {
+    assert.ok(!bytes.includes(word), word);
   }
 });
 
@@ -77,8 +77,8 @@ await check('a restore makes a new, equal database', async () => {
   const name = output.match(/app_restored_\w+/)?.[0];
   assert.deepEqual((await databases()).toSorted(), ['app', name]);
   assert.deepEqual(await contents(name), before);
-  const [[todo]] = await root.query(`SELECT title FROM ${name}.todos LIMIT 1`);
-  assert.equal(todo.title, title);
+  const [[user]] = await root.query(`SELECT email FROM ${name}.users LIMIT 1`);
+  assert.equal(user.email, text);
   assert.deepEqual(await contents('app'), before);
 });
 
@@ -245,7 +245,7 @@ await check('systemd accepts the service, and the timer runs daily', () => {
 finish(`Look into the backup, which is not readable:
 head -c 300 ${backup}
 Look at the restored databases:
-mysql --defaults-file=${work}/.my.cnf -e 'SHOW DATABASES; SELECT id, title FROM chosen.todos'`);
+mysql --defaults-file=${work}/.my.cnf -e 'SHOW DATABASES; SELECT id, email FROM chosen.users'`);
 
 async function fillDatabase() {
   await root.query('CREATE DATABASE app CHARACTER SET utf8mb4');
@@ -263,14 +263,10 @@ async function fillDatabase() {
     DB_PASSWORD: password,
     DB_NAME: 'app',
   });
-  const [{ insertId }] = await root.query('INSERT INTO app.users SET ?', {
-    email: 'someone@example.test',
-    password_hash: 'not a real hash',
-  });
-  for (const each of [title, 'Second todo', 'Third todo']) {
-    await root.query('INSERT INTO app.todos SET ?', {
-      title: each,
-      user_id: insertId,
+  for (const email of [text, 'second@example.test', 'third@example.test']) {
+    await root.query('INSERT INTO app.users SET ?', {
+      email,
+      password_hash: 'not a real hash',
     });
   }
 }
@@ -305,7 +301,6 @@ async function contents(database) {
     'SELECT table_name AS name FROM information_schema.tables WHERE table_schema = ? ORDER BY name',
     [database],
   );
-  assert.ok(tables.length >= 5, `${database} has ${tables.length} tables`);
   const found = {};
   for (const { name } of tables) {
     const [[{ count }]] = await root.query(
@@ -316,5 +311,6 @@ async function contents(database) {
     );
     found[name] = { count, checksum };
   }
+  assert.equal(found.users?.count, 3, `the accounts in ${database}`);
   return found;
 }

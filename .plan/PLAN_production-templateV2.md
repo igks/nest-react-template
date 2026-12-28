@@ -82,7 +82,7 @@ SPA and API share one origin, so CORS stays off.
 | 2 | Production-ready server and security baseline | DONE | 1, D-8 | gate green; Exit line of §5 |
 | 3 | Login | DONE | 2, D-11, D-17, D-18 | gate green; Exit line of §6 |
 | 4 | VPS deployment | DONE | 3, D-9, D-14 | gate and deployment check scripts green; Exit line of §7 |
-| 5 | Security verification and template docs | IN PROGRESS | 4, D-13, D-15, D-16 | gate and browser tests green; Exit line of §8 |
+| 5 | Security verification and template docs | DONE | 4, D-13, D-15, D-16 | gate and browser tests green; Exit line of §8 |
 | 6 | Owner: trial deployment and publishing | NOT STARTED | 5 | Exit line of §9 |
 
 ## 3. Decision log
@@ -398,7 +398,7 @@ Tasks run in the order listed: backups (P4-5a) come before releases (P4-4a), bec
   - Files: about 4; `scripts/` (the script and its test), `package.json`, `README.md`. In a new project it changes the files that hold these values: `package.json`, `package-lock.json`, `.env.example`, `README.md`, `client/vite.config.ts`, `server/src/config/app-config.ts`, `config.spec.ts` and the placeholders in `deploy/`
   - Test: copy the repo to a scratch folder and run the script with a new name and ports. A search for `nest-react-template` and `nest_react_template` finds nothing outside `.plan/`, and `npm run dev` uses the new ports.
   - Verify: in a scratch copy, the gate passes after the rename; an invalid name or port is refused before any file changes.
-- [ ] **P5-4b — Template guide**
+- [x] **P5-4b — Template guide**
   - Do: instructions to remove `todos`, add a feature and rotate secrets. Rewrite `README.md`, including the version and upgrade guide from §15, and add `CLAUDE.md`.
   - Files: about 6; `README.md`, `CLAUDE.md`, `docs/` (remove `todos`, add a feature, rotate secrets, versions and upgrades)
   - Test: follow the guide in a scratch folder without other help: start a project, remove `todos` and start the app. Login still works.
@@ -544,6 +544,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-28 | 5 | P5-2c | The last 10 gaps closed; `asvs.md` now has 159 met, 84 not applicable, 10 exceptions, no gap. New passwords that are mostly the app's name or words like "password" are refused. A login or registration ends the session that the browser had before. Registration, logout and logout everywhere are logged. `npm run user:end-sessions` ends the sessions of one account or all. The page to change the password always has a logout button. Login and session rules are in `docs/security/decisions.md`. Tests added: 10 unit, 11 e2e, 1 client; one e2e test now also expects the logout line. |
 | 2026-12-28 | 5 | P5-3 | `security.yml` runs CodeQL, gitleaks and the ZAP baseline scan for every pull request, every push to `main`, every Monday and by hand. All three also ran on this machine: gitleaks finds nothing in the history except one common test password, now an exception, and reports a fake key in a throwaway clone that was never pushed; ZAP only has 5 notes that `e2e/zap-rules.tsv` accepts with a reason; CodeQL had one false alarm in the login guard, which was rewritten without changing what it does. `SECURITY.md` points to GitHub's private reporting, which the owner must turn on. The workflow itself runs for the first time after a push. Tests added: none; the scans are the tests. |
 | 2026-12-28 | 5 | P5-4a | `npm run project:setup -- --name my-shop --api-port 3020 --page-port 5020` sets the name, the database names and the ports, also the API's port in `deploy/`. It checks everything first, works once, and then removes itself. The names `app` in `deploy/` stay, because they are the same for every server and `deploy/README.md` explains them. In a scratch copy the gate passes after the rename and nothing holds the old name. Tests that used the template's name now follow the app's name. Tests added: 23 for the script, part of `npm test`. |
+| 2026-12-28 | 5 | P5-4b | Guides in `docs/`: how it works (moved out of `README.md`), add a feature, remove `todos`, replace secrets, versions and upgrades; a shorter `README.md` and a new `CLAUDE.md`. Tests that only used `todos` as an example no longer need it, so removing the feature does not break them. In a scratch copy, renamed with the script and stripped with the commands taken from the guide itself, the gate, the browser tests and the Nginx, MySQL, backup, PM2 and server checks pass, also on a new database. Fixed on the way: two checks that unpacked MySQL at the same time got in each other's way. Tests added: none; existing ones changed. |
 
 ## 14. Nginx example (P4-1)
 

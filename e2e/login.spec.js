@@ -1,11 +1,10 @@
-import { expect, register, submit, test } from './test.js';
+import { expect, register, startPage, submit, test } from './test.js';
 
 test('register, reload, log out and log in again', async ({ page }) => {
   const account = await register(page);
-  await expect(page.getByText('No todos yet.')).toBeVisible();
 
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Todos' })).toBeVisible();
+  await expect(startPage(page)).toBeVisible();
 
   await page.getByRole('button', { name: 'Log out' }).click();
   await expect(page.getByRole('heading', { name: 'Log in' })).toBeVisible();
@@ -15,7 +14,7 @@ test('register, reload, log out and log in again', async ({ page }) => {
   await submit(page, 'Log in', { ...account, password: 'a wrong password' });
   await expect(page.getByText('Wrong email or password')).toBeVisible();
   await submit(page, 'Log in', account);
-  await expect(page.getByRole('heading', { name: 'Todos' })).toBeVisible();
+  await expect(startPage(page)).toBeVisible();
 });
 
 test('the session is in a cookie that scripts cannot read', async ({

@@ -64,7 +64,7 @@ async function main() {
 
 async function checkWithoutApi() {
   await check('a stopped API gives 503 as JSON', async () => {
-    const response = await get('/api/todos');
+    const response = await get('/api/auth/me');
     assert.equal(response.status, 503);
     assert.deepEqual(JSON.parse(response.body), {
       statusCode: 503,
@@ -82,7 +82,7 @@ async function checkHttp() {
       `https://${domain}:${ports.https}/a/b?c=d`,
     ]);
   });
-  for (const url of ['/api/auth/login', '/API/todos', '/api']) {
+  for (const url of ['/api/auth/login', '/API/auth/me', '/api']) {
     await check(`HTTP does not redirect ${url}`, async () => {
       const response = await send(plain, requestText(url, {}, 'POST'));
       assert.equal(response.status, 403);
@@ -146,7 +146,7 @@ async function checkApi() {
     assert.deepEqual(response.header('x-powered-by'), []);
   });
   await check("the API's own errors pass through", async () => {
-    const response = await get('/api/todos');
+    const response = await get('/api/auth/me');
     assert.equal(response.status, 401);
     assert.equal(JSON.parse(response.body).message, 'Login required');
     hasHeaders(response, noStore);
@@ -205,7 +205,7 @@ async function checkErrors() {
       'a body over 64 KB',
       413,
       requestText(
-        '/api/todos',
+        '/api/auth/login',
         { 'Content-Length': 65537 },
         'POST',
         'a'.repeat(65537),
