@@ -1,0 +1,127 @@
+# Security decisions
+
+The rules that this template follows. A project made from it should read them once, change what does not fit, and keep this file in step with the code. [asvs.md](asvs.md) refers to it.
+
+## Input
+
+The server checks all input; the browser only helps the user. A field that is not listed is refused, and so is a query parameter that is sent twice. The answer is 400 with the name of the field.
+
+| Input             | Rule                                                                                                |
+| ----------------- | --------------------------------------------------------------------------------------------------- |
+| email             | a valid address of at most 254 characters; spaces around it are removed, and it is stored lowercase |
+| password at login | text of at most 128 characters                                                                      |
+| new password      | 12 to 128 characters, any kind, not on the list of common passwords; never changed or shortened     |
+| title of a todo   | 1 to 200 characters, without spaces around it                                                       |
+| `done`            | `true` or `false`                                                                                   |
+| ID in an address  | a whole number                                                                                      |
+| `limit`           | a whole number from 1 to 100                                                                        |
+| `cursor`          | only what the API gave as `nextCursor`                                                              |
+
+**Combined rules:** a new password must differ from the current one. No other fields depend on each other. When you add some, such as a start and an end date, write the rule here and check it on the server.
+
+## Limits
+
+| What                           | Limit                                                | Where                                         |
+| ------------------------------ | ---------------------------------------------------- | --------------------------------------------- |
+| failed logins                  | 5 per account and 20 per client, then growing delays | `server/src/auth/login-limits.ts`             |
+| password requests              | 10 a minute per client                               | `deploy/nginx/conf.d/app-00-limits.conf`      |
+| API requests                   | 10 a second and 300 a minute per client              | the same file, `server/src/http/hardening.ts` |
+| size of a request              | 16 KB                                                | `server/src/http/hardening.ts`                |
+| time for a request             | 30 seconds                                           | `server/src/http/hardening.ts`                |
+| todos in one answer            | 100                                                  | `server/src/todos/dto/list-todos.query.ts`    |
+| todos per user, users in total | none; add one when a project needs it                |                                               |
+
+**Expensive work.** Hashing a password takes about 20 MB of memory and much more processor time than any other request. It happens at registration, login and a password change, which is why those have the strictest limits. Everything else is a short query with an index. Work that takes longer than a few seconds, such as an export, should not run inside a request.
+
+## Access
+
+There are no roles. Everybody who is logged in has the same rights, over their own data only.
+
+| What                         | Who                                                                           |
+| ---------------------------- | ----------------------------------------------------------------------------- |
+| health checks                | everybody                                                                     |
+| register, log in, refresh    | everybody; `refresh` needs the session cookie                                 |
+| log out, change the password | the logged-in user, also with a temporary password                            |
+| own account (`me`)           | the logged-in user                                                            |
+| todos                        | the user they belong to; those of others answer 404, as if they did not exist |
+| set a password               | somebody with access to the server                                            |
+
+| Field                               | Read     | Write                           |
+| ----------------------------------- | -------- | ------------------------------- |
+| todo: `title`                       | its user | its user, when adding it        |
+| todo: `done`                        | its user | its user                        |
+| todo: `id`, `createdAt`             | its user | nobody; the server sets them    |
+| todo: the user it belongs to        | nobody   | nobody; it comes from the login |
+| account: `id`, `email`, `createdAt` | its user | nobody after the registration   |
+| account: password hash              | nobody   | through a password change only  |
+| `created_by`, `updated_by`          | nobody   | nobody; the server sets them    |
+
+## Keys
+
+Only `jose`, `@node-rs/argon2`, Node.js, OpenSSL and GPG do cryptography. Nobody writes their own.
+
+| Key or secret                            | Algorithm                          | Used for                                       | Who has it                       | Replace it                                                      |
+| ---------------------------------------- | ---------------------------------- | ---------------------------------------------- | -------------------------------- | --------------------------------------------------------------- |
+| `ACCESS_TOKEN_KEY`                       | HMAC-SHA-256, 256 bits             | signing access tokens; nothing else            | the API                          | every year and after a leak; see "Access tokens" in `README.md` |
+| session tokens                           | 256 random bits, stored as SHA-256 | recognizing a session                          | the user's browser               | by themselves, at every refresh                                 |
+| password hashes                          | Argon2id, 19 MiB, 2 rounds         | checking passwords; they cannot be turned back | the database                     | with the password                                               |
+| TLS certificate and its key              | chosen by certbot                  | HTTPS                                          | Nginx                            | by certbot, before the certificate ends                         |
+| backup key pair                          | GPG's default, with AES            | reading backups                                | public: the server; private: you | after a leak; keep the old one as long as its backups           |
+| password of `app` and of `app_migration` | made by MySQL                      | the API's queries, and the migrations          | the API; root                    | every year and after a leak; see "MySQL" in `deploy/README.md`  |
+
+Make a key where it is used, never send one by mail or chat, and never use one key for two things or two servers. A project that must resist a new attack on an algorithm can change it in one place: `server/src/auth/access-tokens.ts`, `server/src/auth/password-hasher.ts` or `deploy/nginx/snippets/app-hardening.conf`.
+
+## Connections
+
+| From         | To                                   | How                                                    |
+| ------------ | ------------------------------------ | ------------------------------------------------------ |
+| the internet | Nginx                                | HTTPS; port 80 only redirects pages and serves certbot |
+| Nginx        | the API                              | HTTP inside the server, `127.0.0.1:3010`               |
+| the API      | MySQL                                | the local socket, or TLS with a checked certificate    |
+| certbot      | Let's Encrypt                        | HTTPS                                                  |
+| the server   | Ubuntu, NodeSource and npm           | HTTPS, or signed packages; for updates and releases    |
+| the backup   | your storage service, if you set one | HTTPS, through `rclone`                                |
+| you          | the server                           | SSH with a key                                         |
+
+The API itself connects to nothing outside the server, and systemd blocks it. Users cannot give an address that the server then opens.
+
+## Data
+
+| Level    | Data                                           | Protection                                                                                                            |
+| -------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| secret   | passwords, tokens, keys                        | never logged or put in an address; stored only as a hash, or in a file that few can read; `[redacted]` in log objects |
+| personal | emails, todos, the times of the account        | HTTPS and `no-store`; only for its user; not logged; backups encrypted                                                |
+| internal | client addresses, user IDs, logs, stack traces | only for administrators; deleted after 14 days; never in an answer to another user                                    |
+| public   | the page and its files                         | `nosniff` and fixed names                                                                                             |
+
+An access token is signed, not encrypted: everybody who has one can read the user ID in it. So put nothing else in it.
+
+**Retention.** Accounts and todos stay until they are deleted, ended sessions for at most an hour, backups for 14 days. Deleting a user deletes their todos and sessions; the backups forget them 14 days later. There is no button for it yet. The database files are not encrypted on the disk; choose a server with an encrypted disk if your data needs it, and check which privacy laws apply to your project.
+
+## Logs
+
+| Log                               | What it holds                                                          | Format | Who can read it                   | Kept             |
+| --------------------------------- | ---------------------------------------------------------------------- | ------ | --------------------------------- | ---------------- |
+| the API: `/var/lib/app/.pm2/logs` | one line per request, security events (`"context":"Security"`), errors | JSON   | root and `app`                    | 14 days          |
+| PM2: `/var/lib/app/.pm2/pm2.log`  | starts, stops and crashes                                              | text   | root and `app`                    | 14 days          |
+| Nginx: `/var/log/nginx`           | one line per request, limited requests, errors                         | text   | root and `adm`                    | 14 days          |
+| MySQL: `/var/log/mysql/error.log` | starts, errors                                                         | text   | root, `mysql` and `adm`           | Ubuntu's setting |
+| systemd: `journalctl`             | backups, SSH logins, fail2ban, updates                                 | text   | root, `adm` and `systemd-journal` | Ubuntu's setting |
+
+The app writes to no other place. An API line has the time in UTC, the request ID, the method, path, client address and status; a security event has the user ID instead of the email. It never has a header, body, query string, password or token.
+
+Use the logs to look into a problem: `X-Request-Id` in an answer leads to its lines. Many `login failed` or `login limited` events mean that somebody is guessing passwords, and `refresh token reused` can mean a stolen cookie.
+
+## Updates
+
+Dependabot proposes updates every week, and security updates at once. `npm audit` runs in CI for the packages used in production, and Ubuntu installs its security updates by itself.
+
+| What                                             | Update within             |
+| ------------------------------------------------ | ------------------------- |
+| a hole that is being attacked, or rated critical | 2 days                    |
+| rated high                                       | 7 days                    |
+| rated moderate                                   | 30 days                   |
+| rated low, and all other updates                 | 90 days                   |
+| Node.js and MySQL                                | before their support ends |
+
+The time starts when a fixed version exists. If there is none, turn the feature off or write down here why it is not a risk. Packages come from the npm registry only, and `package-lock.json` lists each one with its checksum.

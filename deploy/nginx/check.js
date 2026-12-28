@@ -82,6 +82,13 @@ async function checkHttp() {
       `https://${domain}:${ports.https}/a/b?c=d`,
     ]);
   });
+  for (const url of ['/api/auth/login', '/API/todos', '/api']) {
+    await check(`HTTP does not redirect ${url}`, async () => {
+      const response = await send(plain, requestText(url, {}, 'POST'));
+      assert.equal(response.status, 403);
+      assert.deepEqual(response.header('location'), []);
+    });
+  }
   await check('certbot can prove the domain over HTTP', async () => {
     const challenge = '/.well-known/acme-challenge/token';
     const response = await send(plain, requestText(challenge));
@@ -103,7 +110,7 @@ async function checkPage() {
       assert.equal(response.body, index);
       hasHeaders(response, {
         'cache-control': 'no-cache',
-        'content-type': 'text/html',
+        'content-type': 'text/html; charset=utf-8',
       });
     });
   }
@@ -114,6 +121,9 @@ async function checkPage() {
       hasHeaders(response, {
         'cache-control': 'public, max-age=31536000, immutable',
       });
+      if (/\.(js|css)$/.test(file)) {
+        assert.match(response.header('content-type')[0], /; charset=utf-8$/);
+      }
       const unchanged = await get(`/assets/${file}`, {
         'If-None-Match': response.header('etag')[0],
       });
@@ -177,6 +187,19 @@ async function checkErrors() {
     ['a missing asset', 404, requestText('/assets/missing.js')],
     ['a hidden file', 404, requestText('/.env')],
     ['a hidden folder', 404, requestText('/.git/config')],
+    ['a list of the assets', 404, requestText('/assets/')],
+    ['TRACE to the page', 405, requestText('/', {}, 'TRACE')],
+    ['TRACE to the API', 405, requestText('/api/health/live', {}, 'TRACE')],
+    [
+      'a body with two lengths',
+      400,
+      requestText(
+        '/api/health/live',
+        { 'Content-Length': 5, 'Transfer-Encoding': 'chunked' },
+        'POST',
+        '0\r\n\r\n',
+      ),
+    ],
     ['a POST to the page', 405, requestText('/', {}, 'POST')],
     [
       'a body over 64 KB',

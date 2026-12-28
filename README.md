@@ -147,6 +147,8 @@ Every response has an `X-Request-Id` header; the log lines of that request carry
 
 The template aims at Level 2 of the OWASP security standard ASVS 5.0.0. [docs/security/asvs.md](docs/security/asvs.md) lists every requirement of Levels 1 and 2 with its result, the file that proves it, and the exceptions with their reasons. It is a self-assessment, not a certification.
 
+[docs/security/decisions.md](docs/security/decisions.md) holds the rules behind it: input, limits, access, keys, connections, data, logs and updates. Change it together with the code.
+
 ## Database changes
 
 The server finds entities and migrations by file name: `*.entity.ts` anywhere in `server/src/`, and every file in `server/src/database/migrations/`. An entity that extends `AuditableEntity` gets `id`, `created_at`, `created_by`, `updated_at` and `updated_by`; its migration must create those columns.

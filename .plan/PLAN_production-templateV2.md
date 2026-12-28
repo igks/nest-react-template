@@ -378,10 +378,15 @@ Tasks run in the order listed: backups (P4-5a) come before releases (P4-4a), bec
   - Files: about 2; `docs/security/asvs.md`, `README.md`
   - Test: pick five requirements marked as met and open the file or test they name; it proves the claim. Read every gap and every exception.
   - Verify: a comparison with the official ASVS 5.0.0 list shows that no Level 1 or 2 requirement is missing or listed twice, and that every named file exists.
-- [ ] **P5-2b — Close the ASVS gaps**
-  - Do: fix the gaps that fit the scope in §1; record the rest as exceptions with a reason (D-16).
-  - Files: at most 20; unknown until P5-2a lists the gaps. Count them first, and split by ASVS chapter if there are more. Always `docs/security/asvs.md`, and §11 of this plan
-  - Test: for each fixed gap, follow the check written next to it in `asvs.md`. For each recorded one, decide if you accept the reason.
+- [x] **P5-2b — Close the ASVS gaps: documents, Nginx and systemd**
+  - Do: fix the gaps outside chapters V6 and V7 and V16.3.1 that fit the scope in §1; record the rest as exceptions with a reason (D-16).
+  - Files: about 10; `docs/security/`, `deploy/nginx/`, `deploy/pm2/`, `README.md`, `deploy/README.md`
+  - Test: read `docs/security/decisions.md` and decide if it fits. Run `node deploy/nginx/check.js --once` and `node deploy/pm2/check.js --once`.
+  - Verify: `asvs.md` has no open gap except those of P5-2c; every fix has a test.
+- [ ] **P5-2c — Close the ASVS gaps: login, sessions and their log**
+  - Do: fix the gaps of chapters V6 and V7 and V16.3.1 that fit the scope in §1; record the rest as exceptions with a reason (D-16).
+  - Files: about 18; `server/src/auth/`, `server/src/sessions/`, `server/src/users/`, `client/src/features/auth/`, their tests, `docs/security/`, `README.md`, and §11 of this plan
+  - Test: for each fixed gap, follow the file named next to it in `asvs.md`. For each exception, decide if you accept the reason.
   - Verify: `asvs.md` has no open gap; every fix has a test.
 - [ ] **P5-3 — Automated security checks**
   - Do: add CodeQL, secret scanning and an OWASP ZAP baseline scan of the production build behind Nginx, started in CI with the script from P5-1 (D-13). Add `SECURITY.md`, which points to GitHub private vulnerability reporting (D-15).
@@ -533,6 +538,8 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-28 | 5 | none | Decided by the owner: finish all of phase 5 without a review after each task, and commit nothing until the owner has reviewed all of it. |
 | 2026-12-28 | 5 | P5-1 | `npm run test:browser` runs Playwright against the built app behind Nginx, with the MySQL accounts of `deploy/mysql/`; `e2e/serve.js` starts it all and needs no `.env.test`. A test also fails on any browser error; with an inline script in `client/index.html`, 4 of the 5 tests failed on the CSP. The Nginx starter moved from its check script to `deploy/nginx/start.js`. Fixed: the check scripts of phase 4 left an Nginx worker running, because only its main process was stopped. New development package `@playwright/test`, new CI job `browser`; the job itself runs for the first time after a push. Tests added: 5 browser. |
 | 2026-12-28 | 5 | P5-2a | `docs/security/asvs.md` lists all 253 requirements of ASVS 5.0.0 Levels 1 and 2: 128 met, 84 not applicable, 10 exceptions and 31 gaps, most of them decisions that are not written down. A script compared it with the official list: none missing, none twice, and every named file exists. Tests added: none, documents only. |
+| 2026-12-28 | 5 | P5-2b | P5-2b split: closing the 31 gaps takes more than the 20 files that the task allows. Split by ASVS chapter: documents, Nginx and systemd stay in P5-2b; login, sessions and their log are P5-2c. |
+| 2026-12-28 | 5 | P5-2b | 21 gaps closed. New `docs/security/decisions.md`: input, limits, access, keys, connections, data, logs and updates. Over plain HTTP, `/api` answers 403 instead of a redirect. The page and its files name their charset. systemd lets PM2 and the API reach this server only; only P6-1 can show that on a real server. Checks added: Nginx 7, and one more test in PM2's systemd check. 10 gaps are left for P5-2c. |
 
 ## 14. Nginx example (P4-1)
 

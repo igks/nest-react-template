@@ -20,14 +20,14 @@ Set up the server in this order: [server hardening](server-hardening.md), then M
 
 ## Nginx
 
-| File                                 | What it does                                                   |
-| ------------------------------------ | -------------------------------------------------------------- |
-| `snippets/app-hardening.conf`        | time limits, size limits and TLS settings                      |
-| `snippets/app-security-headers.conf` | the security headers, including the Content-Security-Policy    |
-| `snippets/app-api-proxy.conf`        | passes requests on to the API                                  |
-| `conf.d/app-00-limits.conf`          | how requests are counted for the limits                        |
-| `conf.d/app-10-http.conf`            | port 80: certbot's check, and a redirect to HTTPS for the rest |
-| `conf.d/app-20-https.conf`           | port 443: the page, its files and `/api`                       |
+| File                                 | What it does                                                                   |
+| ------------------------------------ | ------------------------------------------------------------------------------ |
+| `snippets/app-hardening.conf`        | time limits, size limits and TLS settings                                      |
+| `snippets/app-security-headers.conf` | the security headers, including the Content-Security-Policy                    |
+| `snippets/app-api-proxy.conf`        | passes requests on to the API                                                  |
+| `conf.d/app-00-limits.conf`          | how requests are counted for the limits                                        |
+| `conf.d/app-10-http.conf`            | port 80: certbot's check, 403 for `/api`, and a redirect to HTTPS for the rest |
+| `conf.d/app-20-https.conf`           | port 443: the page, its files and `/api`                                       |
 
 A `location` with its own `add_header` loses the headers of the server around it, so include `app-security-headers.conf` in every such `location`.
 
@@ -242,6 +242,7 @@ Run `app_pm2` only while the service runs. Otherwise it starts a PM2 of its own,
 - **Restarts.** After a crash PM2 waits 0.1 seconds, then longer each time, up to 15 seconds, and keeps trying. It also restarts the API when it uses more than 512 MB.
 - **Stopping.** The API gets 35 seconds to finish open requests, a little more than the 30 seconds that a request may take.
 - **No contact with pm2.io.** `PM2_DISABLE_VERSION_CHECK` stops PM2's daily update check, so look for new versions yourself. `pmx: false` keeps PM2's own code for measurements out of the API.
+- **The API reaches this server only.** systemd blocks every other address for PM2 and the API, so someone who takes over the API cannot send data out with it. When the API needs another server, such as a mail service or MySQL elsewhere, add `IPAddressAllow=<its address>` to `hardening.conf`. It takes addresses, not names; for a service whose addresses change, remove both `IPAddress` lines.
 - **Do not add `MemoryDenyWriteExecute`** to the systemd limits. Node cannot run with it.
 
 ## Backups

@@ -4,10 +4,10 @@ This compares the template with the OWASP Application Security Verification Stan
 
 | Result                     | Number  |
 | -------------------------- | ------- |
-| Met                        | 128     |
+| Met                        | 149     |
 | Not applicable             | 84      |
 | Exception, with the reason | 10      |
-| Gap, still to be closed    | 31      |
+| Gap, still to be closed    | 10      |
 | **Total**                  | **253** |
 
 A gap is a requirement that applies and is not met yet.
@@ -65,9 +65,9 @@ Decide for each project if you accept these:
 
 | ID     | Level | Topic                                  | Result         | Why or where                                                                                                                            |
 | ------ | ----- | -------------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| V2.1.1 | 1     | Validation rules written down          | **Gap**        | The rules are only in the code                                                                                                          |
-| V2.1.2 | 2     | Rules for combined fields written down | **Gap**        | Not written down                                                                                                                        |
-| V2.1.3 | 2     | Limits written down                    | **Gap**        | Only partly, in `README.md`                                                                                                             |
+| V2.1.1 | 1     | Validation rules written down          | Met            | `docs/security/decisions.md`, part Input                                                                                                |
+| V2.1.2 | 2     | Rules for combined fields written down | Met            | `docs/security/decisions.md`, part Input                                                                                                |
+| V2.1.3 | 2     | Limits written down                    | Met            | `docs/security/decisions.md`, part Limits                                                                                               |
 | V2.2.1 | 1     | Validate input against rules           | Met            | Every body and query has a class with rules; unknown fields are refused. `server/src/app-setup.ts`, `server/test/todos.e2e-spec.ts`     |
 | V2.2.2 | 1     | Validate on the server                 | Met            | The API checks everything again. `server/test/auth.e2e-spec.ts`                                                                         |
 | V2.2.3 | 2     | Check combined fields                  | Met            | A new password must differ from the current one. `server/src/auth/auth.service.ts`                                                      |
@@ -105,10 +105,10 @@ Decide for each project if you accept these:
 
 | ID     | Level | Topic                         | Result         | Why or where                                                                                                                                                 |
 | ------ | ----- | ----------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| V4.1.1 | 1     | Content-Type with charset     | **Gap**        | Nginx sends the page and its files without a charset                                                                                                         |
-| V4.1.2 | 2     | Redirect only pages to HTTPS  | **Gap**        | Nginx also redirects `/api/`, which hides that a client sent its data unencrypted                                                                            |
+| V4.1.1 | 1     | Content-Type with charset     | Met            | `deploy/nginx/conf.d/app-20-https.conf`, `deploy/nginx/check.js`                                                                                             |
+| V4.1.2 | 2     | Redirect only pages to HTTPS  | Met            | `/api/` gets 403 over HTTP. `deploy/nginx/conf.d/app-10-http.conf`, `deploy/nginx/check.js`                                                                  |
 | V4.1.3 | 2     | Proxy headers cannot be faked | Met            | Nginx overwrites `X-Forwarded-For`, and the API trusts it from this machine only. `deploy/nginx/snippets/app-api-proxy.conf`, `server/src/http/http.spec.ts` |
-| V4.2.1 | 2     | Request smuggling             | **Gap**        | Nginx and Node.js handle this, but no check shows it                                                                                                         |
+| V4.2.1 | 2     | Request smuggling             | Met            | A request with both `Content-Length` and `Transfer-Encoding` gets 400. `deploy/nginx/check.js`                                                               |
 | V4.3.1 | 2     | GraphQL limits                | Not applicable | No GraphQL                                                                                                                                                   |
 | V4.3.2 | 2     | GraphQL introspection         | Not applicable | No GraphQL                                                                                                                                                   |
 | V4.4.1 | 1     | WebSocket over TLS            | Not applicable | No WebSocket                                                                                                                                                 |
@@ -197,8 +197,8 @@ Decide for each project if you accept these:
 
 | ID     | Level | Topic                           | Result         | Why or where                                                                                                                     |
 | ------ | ----- | ------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| V8.1.1 | 1     | Rules for access written down   | **Gap**        | Not written down                                                                                                                 |
-| V8.1.2 | 2     | Rules per field written down    | **Gap**        | Not written down                                                                                                                 |
+| V8.1.1 | 1     | Rules for access written down   | Met            | `docs/security/decisions.md`, part Access                                                                                        |
+| V8.1.2 | 2     | Rules per field written down    | Met            | `docs/security/decisions.md`, part Access                                                                                        |
 | V8.2.1 | 1     | Access per function             | Met            | Every route needs a login unless it is marked public. `server/src/auth/login.guard.ts`, `server/test/login-required.e2e-spec.ts` |
 | V8.2.2 | 1     | Access per item                 | Met            | Every query is limited to the user. `server/test/todos.e2e-spec.ts`                                                              |
 | V8.2.3 | 2     | Access per field                | Met            | Each request lists the fields it accepts; others are refused. `server/test/todos.e2e-spec.ts`                                    |
@@ -255,8 +255,8 @@ Decide for each project if you accept these:
 
 | ID      | Level | Topic                        | Result         | Why or where                                                                                                                                         |
 | ------- | ----- | ---------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| V11.1.1 | 2     | How keys are managed         | **Gap**        | Not in one place                                                                                                                                     |
-| V11.1.2 | 2     | List of all cryptography     | **Gap**        | Not written down                                                                                                                                     |
+| V11.1.1 | 2     | How keys are managed         | Met            | `docs/security/decisions.md`, part Keys                                                                                                              |
+| V11.1.2 | 2     | List of all cryptography     | Met            | `docs/security/decisions.md`, part Keys                                                                                                              |
 | V11.2.1 | 2     | Known libraries only         | Met            | `jose`, `@node-rs/argon2`, Node.js, OpenSSL and GPG. `server/package.json`                                                                           |
 | V11.2.2 | 2     | Cryptography can be replaced | Met            | Keys have a changeover time, and each password hash holds its own settings. `server/src/auth/access-tokens.ts`, `server/src/auth/password-hasher.ts` |
 | V11.2.3 | 2     | At least 128 bits            | Met            | Keys and tokens have 256 bits. `server/src/config/app-config.ts`                                                                                     |
@@ -288,41 +288,41 @@ Decide for each project if you accept these:
 
 | ID      | Level | Topic                            | Result        | Why or where                                                                                                                                                                                       |
 | ------- | ----- | -------------------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| V13.1.1 | 2     | Connections written down         | **Gap**       | Not in one place                                                                                                                                                                                   |
+| V13.1.1 | 2     | Connections written down         | Met           | `docs/security/decisions.md`, part Connections                                                                                                                                                     |
 | V13.2.1 | 2     | No fixed passwords between parts | **Exception** | The API and the migrations each have their own MySQL account, but with a fixed password. It works on this server only and can be replaced with one command. `deploy/mysql/accounts.sql`            |
 | V13.2.2 | 2     | Least rights between parts       | Met           | `deploy/mysql/check.js`                                                                                                                                                                            |
 | V13.2.3 | 2     | No default passwords             | Met           | MySQL makes random ones. `deploy/mysql/accounts.sql`                                                                                                                                               |
-| V13.2.4 | 2     | List of allowed connections      | **Gap**       | Nothing stops the API from connecting to other servers                                                                                                                                             |
+| V13.2.4 | 2     | List of allowed connections      | Met           | systemd lets PM2 and the API reach this machine only. `deploy/pm2/pm2-app.service.d/hardening.conf`, `deploy/pm2/check.js`                                                                         |
 | V13.2.5 | 2     | List for the web server          | Met           | Nginx passes requests to one fixed address. `deploy/nginx/snippets/app-api-proxy.conf`                                                                                                             |
 | V13.3.1 | 2     | Key vault                        | **Exception** | Secrets are in files that only root and the app's user can read, outside the code and the releases. One server without a vault service does not gain enough from one. `deploy/pm2/api.env.example` |
 | V13.3.2 | 2     | Least access to secrets          | Met           | The API cannot read the migration password, and the server cannot read backups. `deploy/release/check.js`, `deploy/README.md`                                                                      |
 | V13.4.1 | 1     | No .git on the server            | Met           | A release holds only the listed files, and hidden files give 404. `deploy/release/package.sh`, `deploy/nginx/check.js`                                                                             |
 | V13.4.2 | 2     | No debug mode                    | Met           | `NODE_ENV=production`; stack traces only go to the log. `server/src/http/error-filter.ts`                                                                                                          |
-| V13.4.3 | 2     | No directory listings            | **Gap**       | Off by default, but no check shows it                                                                                                                                                              |
-| V13.4.4 | 2     | No TRACE                         | **Gap**       | Nginx refuses it, but no check shows it                                                                                                                                                            |
+| V13.4.3 | 2     | No directory listings            | Met           | `deploy/nginx/check.js`                                                                                                                                                                            |
+| V13.4.4 | 2     | No TRACE                         | Met           | `deploy/nginx/check.js`                                                                                                                                                                            |
 | V13.4.5 | 2     | No public API docs or monitoring | Met           | The docs page does not exist in production. The two health addresses are public on purpose and only say `ok`. `deploy/nginx/check.js`, `server/src/health/health.controller.ts`                    |
 
 ## V14 Data Protection
 
-| ID      | Level | Topic                                | Result  | Why or where                                                                                                                                                                                                                                     |
-| ------- | ----- | ------------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| V14.1.1 | 2     | Sensitive data is listed             | **Gap** | Not written down                                                                                                                                                                                                                                 |
-| V14.1.2 | 2     | Protection per kind of data          | **Gap** | Not written down                                                                                                                                                                                                                                 |
-| V14.2.1 | 1     | No sensitive data in URLs            | Met     | Only IDs and a cursor. `server/src/todos/todos.controller.ts`                                                                                                                                                                                    |
-| V14.2.2 | 2     | No sensitive data in server caches   | Met     | Nginx caches nothing from the API. `deploy/nginx/snippets/app-api-proxy.conf`                                                                                                                                                                    |
-| V14.2.3 | 2     | No data to third parties             | Met     | The CSP allows only our own address. `deploy/nginx/snippets/app-security-headers.conf`                                                                                                                                                           |
-| V14.2.4 | 2     | Protect data as written down         | **Gap** | Not written down                                                                                                                                                                                                                                 |
-| V14.3.1 | 1     | Clear data after logout              | Met     | Todos and the access token are only in memory, and leave every tab at logout. Without a connection the session still exists, so the page says that logging out failed; closing the tab clears the data. `client/src/features/auth/auth.test.tsx` |
-| V14.3.2 | 2     | No caching of sensitive data         | Met     | `no-store` on every API answer. `deploy/nginx/check.js`                                                                                                                                                                                          |
-| V14.3.3 | 2     | Nothing sensitive in browser storage | Met     | Lint forbids browser storage. `eslint.config.js`, `e2e/login.spec.js`                                                                                                                                                                            |
+| ID      | Level | Topic                                | Result | Why or where                                                                                                                                                                                                                                     |
+| ------- | ----- | ------------------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| V14.1.1 | 2     | Sensitive data is listed             | Met    | `docs/security/decisions.md`, part Data                                                                                                                                                                                                          |
+| V14.1.2 | 2     | Protection per kind of data          | Met    | `docs/security/decisions.md`, part Data                                                                                                                                                                                                          |
+| V14.2.1 | 1     | No sensitive data in URLs            | Met    | Only IDs and a cursor. `server/src/todos/todos.controller.ts`                                                                                                                                                                                    |
+| V14.2.2 | 2     | No sensitive data in server caches   | Met    | Nginx caches nothing from the API. `deploy/nginx/snippets/app-api-proxy.conf`                                                                                                                                                                    |
+| V14.2.3 | 2     | No data to third parties             | Met    | The CSP allows only our own address. `deploy/nginx/snippets/app-security-headers.conf`                                                                                                                                                           |
+| V14.2.4 | 2     | Protect data as written down         | Met    | The table names the protection of each kind. `docs/security/decisions.md`                                                                                                                                                                        |
+| V14.3.1 | 1     | Clear data after logout              | Met    | Todos and the access token are only in memory, and leave every tab at logout. Without a connection the session still exists, so the page says that logging out failed; closing the tab clears the data. `client/src/features/auth/auth.test.tsx` |
+| V14.3.2 | 2     | No caching of sensitive data         | Met    | `no-store` on every API answer. `deploy/nginx/check.js`                                                                                                                                                                                          |
+| V14.3.3 | 2     | Nothing sensitive in browser storage | Met    | Lint forbids browser storage. `eslint.config.js`, `e2e/login.spec.js`                                                                                                                                                                            |
 
 ## V15 Secure Coding and Architecture
 
 | ID      | Level | Topic                            | Result         | Why or where                                                                                          |
 | ------- | ----- | -------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------- |
-| V15.1.1 | 1     | Time limits for updates          | **Gap**        | Not written down                                                                                      |
+| V15.1.1 | 1     | Time limits for updates          | Met            | `docs/security/decisions.md`, part Updates                                                            |
 | V15.1.2 | 2     | List of all packages             | Met            | With source and checksum. `package-lock.json`                                                         |
-| V15.1.3 | 2     | Expensive functions written down | **Gap**        | Not written down                                                                                      |
+| V15.1.3 | 2     | Expensive functions written down | Met            | `docs/security/decisions.md`, part Limits                                                             |
 | V15.2.1 | 1     | No outdated packages             | Met            | CI checks them, and Dependabot proposes updates. `.github/workflows/ci.yml`, `.github/dependabot.yml` |
 | V15.2.2 | 2     | Protection against overload      | Met            | `server/src/http/hardening.ts`, `deploy/nginx/conf.d/app-00-limits.conf`                              |
 | V15.2.3 | 2     | No test code in production       | Met            | `server/tsconfig.build.json`, `deploy/release/check.js`                                               |
@@ -338,10 +338,10 @@ Decide for each project if you accept these:
 
 | ID      | Level | Topic                               | Result        | Why or where                                                                                                                                                            |
 | ------- | ----- | ----------------------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| V16.1.1 | 2     | What is logged where                | **Gap**       | Not written down                                                                                                                                                        |
+| V16.1.1 | 2     | What is logged where                | Met           | `docs/security/decisions.md`, part Logs                                                                                                                                 |
 | V16.2.1 | 2     | When, where, who and what           | Met           | Time, request ID, client address, user ID and event. `server/src/logging/logger.ts`, `server/src/http/request-log.ts`                                                   |
 | V16.2.2 | 2     | Same time everywhere                | Met           | UTC, with a synchronized clock. `server/src/logging/logger.ts`, `deploy/server-hardening.md`                                                                            |
-| V16.2.3 | 2     | Logs go only to listed places       | **Gap**       | There is no list                                                                                                                                                        |
+| V16.2.3 | 2     | Logs go only to listed places       | Met           | `docs/security/decisions.md`, part Logs                                                                                                                                 |
 | V16.2.4 | 2     | Common log format                   | Met           | JSON lines. `server/src/logging/logger.ts`                                                                                                                              |
 | V16.2.5 | 2     | No secrets in logs                  | Met           | `server/src/logging/logger.spec.ts`                                                                                                                                     |
 | V16.3.1 | 2     | Log every login action              | **Gap**       | Registration, logout and "log out everywhere" are missing                                                                                                               |

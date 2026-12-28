@@ -163,6 +163,12 @@ await check('systemd accepts the unit with its drop-in', () => {
   const dropIn = `${unit}.d`;
   cpSync(path.join(configs, 'pm2-app.service.d'), dropIn, { recursive: true });
   assert.equal(verifyUnit(unit), '');
+  const { stdout } = spawnSync(
+    'systemd-analyze',
+    ['security', '--offline=true', '--no-pager', unit],
+    { encoding: 'utf8' },
+  );
+  assert.match(stdout, /IPAddressDeny=.*only localhost entries/);
 
   writeFileSync(path.join(dropIn, 'wrong.conf'), '[Service]\nWrong=yes\n');
   assert.match(verifyUnit(unit), /wrong\.conf/, 'the drop-in is not read');
