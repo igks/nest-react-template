@@ -2,7 +2,7 @@
 
 Replace a secret **at once when it may have leaked**: it was in a commit, a chat, a log or a screenshot, or somebody who knew it has left. Otherwise replace the first three once a year. Never commit a secret; the secret scan in CI finds many of them, but only after the push.
 
-`app_pm2` is the function from [`deploy/README.md`](../deploy/README.md), part "Daily use".
+`app_pm2` is the function from [`deploy/deploy-app.md`](../deploy/deploy-app.md#daily-use), part "Daily use".
 
 ## The key of the access tokens
 
@@ -21,7 +21,7 @@ This shows the new password once. Put it in `/etc/app/api.env` and run `app_pm2 
 
 ## The backup key
 
-Make a new pair as described under "Make the keys" in [`deploy/README.md`](../deploy/README.md), and replace `/etc/app/backup-key.asc` on the server. Then start a backup and restore it on your own computer.
+Make a new pair as described under "Make the keys" in [`deploy/backups.md`](../deploy/backups.md#make-the-keys), and replace `/etc/app/backup-key.asc` on the server. Then start a backup and restore it on your own computer.
 
 **Keep the old private key** as long as you have backups made with it. If the private key itself has leaked, whoever has it can read every old backup they can get: delete those backups, also in the other storage, once the new ones work.
 

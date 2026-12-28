@@ -138,4 +138,4 @@ To report a security problem, see [SECURITY.md](SECURITY.md). In a new project, 
 
 ## Deployment
 
-[`deploy/README.md`](deploy/README.md) explains how to run the app on one Ubuntu server, with Nginx, PM2 and MySQL. After `npm run build`, each part can be tried on this machine, without a server and without changing anything on it: `node deploy/<part>/check.js`, for example `node deploy/nginx/check.js`. These scripts use the database of `.env.test` or a MySQL of their own.
+[`deploy/README.md`](deploy/README.md) is the start for running the app on one Ubuntu server, with Nginx, PM2 and MySQL. If the server is ready, [`deploy/deploy-app.md`](deploy/deploy-app.md) is all you need. After `npm run build`, each part can be tried on this machine, without a server and without changing anything on it: `node deploy/<part>/check.js`, for example `node deploy/nginx/check.js`. These scripts use the database of `.env.test` or a MySQL of their own.

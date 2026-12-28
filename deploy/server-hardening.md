@@ -147,7 +147,7 @@ sudo timedatectl set-ntp true
 
 ## 7. Log rotation
 
-Nginx, MySQL and the system rotate their own logs. PM2 does not, so do this step after the part about PM2 in [README.md](README.md):
+Nginx, MySQL and the system rotate their own logs. PM2 does not, so do this step after the first deployment in [deploy-app.md](deploy-app.md):
 
 ```bash
 sudo install -m 644 -o root -g root deploy/server/logrotate.conf /etc/logrotate.d/app
