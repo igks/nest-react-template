@@ -1,8 +1,16 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import mysql from 'mysql2/promise';
 import {
   check,
@@ -14,6 +22,7 @@ import {
   onExit,
   repoRoot,
   startMysql,
+  unpackPackages,
   until,
   work,
 } from '../check-support.js';
@@ -144,6 +153,93 @@ for (const [name, env, message] of [
     assert.deepEqual(readdirSync(backups), existing);
   });
 }
+
+const day = 24 * 60 * 60 * 1000;
+const kept = ['app-13-days.sql.gpg', 'other-20-days.sql.gpg', '99-notes.txt'];
+const expired = ['app-15-days.sql.gpg', 'app-30-days.sql.gpg'];
+for (const name of [...kept, ...expired]) {
+  const file = path.join(backups, name);
+  const time = new Date(Date.now() - Number(name.match(/\d+/)[0]) * day);
+  writeFileSync(file, 'old');
+  utimesSync(file, time, time);
+}
+
+await check('a failed backup removes no old one', () => {
+  const existing = readdirSync(backups);
+  const env = { DB_NAME: 'missing' };
+  assert.notEqual(run({ script: 'backup.sh', env }).status, 0);
+  assert.deepEqual(readdirSync(backups), existing);
+});
+
+await check('a backup removes those older than 14 days', async () => {
+  await sleep(1000);
+  const existing = readdirSync(backups);
+  const { status, output } = run('backup.sh');
+  assert.equal(status, 0, output);
+  const files = readdirSync(backups);
+  assert.equal(files.length, existing.length - expired.length + 1);
+  kept.forEach((name) => assert.ok(files.includes(name), name));
+  expired.forEach((name) => assert.ok(!files.includes(name), name));
+});
+
+const remote = path.join(work, 'remote');
+const withRclone = {
+  PATH: `${path.join(unpackPackages('rclone'), 'usr/bin')}:${process.env.PATH}`,
+  RCLONE_CONFIG: '/dev/null',
+};
+await check('a backup can be copied to another place', async () => {
+  await sleep(1000);
+  const env = { ...withRclone, BACKUP_REMOTE: remote };
+  const { status, output } = run({ script: 'backup.sh', env });
+  assert.equal(status, 0, output);
+  const [name, ...others] = readdirSync(remote);
+  assert.deepEqual(others, []);
+  assert.deepEqual(
+    readFileSync(path.join(remote, name)),
+    readFileSync(path.join(backups, name)),
+  );
+});
+
+await check('a failed copy is reported, and the backup is kept', async () => {
+  await sleep(1000);
+  const existing = readdirSync(backups);
+  const env = { ...withRclone, BACKUP_REMOTE: 'missing:folder' };
+  const { status, output } = run({ script: 'backup.sh', env });
+  assert.notEqual(status, 0);
+  assert.match(output, /copy .* failed/i);
+  assert.equal(readdirSync(backups).length, existing.length + 1);
+});
+
+await check('systemd accepts the service, and the timer runs daily', () => {
+  const units = path.join(work, 'units');
+  cpSync(path.join(scripts, 'systemd'), units, { recursive: true });
+  const service = path.join(units, 'app-backup.service');
+  const timer = path.join(units, 'app-backup.timer');
+  const content = readFileSync(service, 'utf8');
+  const script = '/srv/app/current/deploy/backup/backup.sh';
+  assert.ok(content.includes(script));
+  writeFileSync(
+    service,
+    content.replace(script, path.join(scripts, 'backup.sh')),
+  );
+  const { stdout, stderr } = spawnSync(
+    'systemd-analyze',
+    ['verify', '--man=no', service, timer],
+    { encoding: 'utf8' },
+  );
+  assert.equal(stdout + stderr, '');
+  const [, schedule] = readFileSync(timer, 'utf8').match(/^OnCalendar=(.*)$/m);
+  const next = execFileSync(
+    'systemd-analyze',
+    ['calendar', '--iterations=3', schedule],
+    { encoding: 'utf8', env: { ...process.env, TZ: 'UTC', LC_ALL: 'C' } },
+  );
+  const times = [
+    ...new Set(next.match(/\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?= UTC)/g)),
+  ].map((time) => Date.parse(`${time}Z`));
+  assert.equal(times.length, 3, next);
+  assert.deepEqual([times[1] - times[0], times[2] - times[1]], [day, day]);
+});
 
 finish(`Look into the backup, which is not readable:
 head -c 300 ${backup}

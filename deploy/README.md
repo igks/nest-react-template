@@ -248,6 +248,7 @@ A backup is one encrypted file. The server only has the public key, so it can ma
 | ------------------- | ----------------------------------------- |
 | `backup/backup.sh`  | saves the database into an encrypted file |
 | `backup/restore.sh` | puts a backup into a new database         |
+| `backup/systemd/`   | a service and a timer for daily backups   |
 
 ### Try it without a server
 
@@ -281,6 +282,36 @@ sudo deploy/backup/backup.sh
 ```
 
 The file goes into `/var/backups/app`, which only root can open. `DB_NAME`, `BACKUP_DIR` and `BACKUP_KEY` set another database, folder or key: `sudo DB_NAME=other deploy/backup/backup.sh`.
+
+### Back up every day
+
+The timer starts the backup of the release in use every night, some time between 3:15 and 3:30, or right after the next start if the server was off:
+
+```bash
+sudo install -d -m 700 /var/backups/app
+sudo install -m 644 deploy/backup/systemd/* /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now app-backup.timer
+sudo systemctl start app-backup.service
+journalctl -u app-backup.service
+systemctl list-timers app-backup.timer
+```
+
+Each successful backup removes those older than 14 days, also the ones that releases made. A failed one removes nothing. `KEEP_DAYS` sets another number.
+
+**Copy them to another place.** Without that, a lost server means lost backups. `rclone` can copy to most storage services:
+
+```bash
+sudo apt install rclone
+sudo rclone config --config /etc/app/rclone.conf
+printf 'BACKUP_REMOTE=my-storage:my-bucket/app\nRCLONE_CONFIG=/etc/app/rclone.conf\n' | sudo tee /etc/app/backup.env
+sudo chmod 600 /etc/app/rclone.conf /etc/app/backup.env
+sudo systemctl start app-backup.service
+```
+
+Use a storage key that can add files but not delete them, so that someone who takes over the server cannot remove the copies. Let the storage service delete old copies by itself. Choose a service with fixed keys, such as S3 or B2: the backup cannot save a renewed login in `/etc`.
+
+**Notice failures.** A failed backup or copy makes the service fail. `systemctl --failed` lists it, and `journalctl -u app-backup.service` says why. Look at this regularly, together with a test restore.
 
 ### Restore
 

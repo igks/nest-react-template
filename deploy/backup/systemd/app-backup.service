@@ -1,0 +1,15 @@
+[Unit]
+Description=Encrypted backup of the app database
+After=mysql.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/srv/app/current/deploy/backup/backup.sh
+EnvironmentFile=-/etc/app/backup.env
+TimeoutStartSec=1h
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/backups/app

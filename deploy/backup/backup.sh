@@ -5,6 +5,8 @@ umask 077
 database=${DB_NAME:-app}
 folder=${BACKUP_DIR:-/var/backups/app}
 key=${BACKUP_KEY:-/etc/app/backup-key.asc}
+keep_days=${KEEP_DAYS:-14}
+remote=${BACKUP_REMOTE:-}
 
 fail() {
   echo "$*" >&2
@@ -28,3 +30,12 @@ mysqldump --single-transaction --routines --events --triggers --hex-blob \
 sync "$partial"
 mv "$partial" "$folder/$name"
 echo "Backup saved: $folder/$name ($(du -h "$folder/$name" | cut -f1))"
+
+find "$folder" -maxdepth 1 -type f -name "$database-*.sql.gpg" \
+  -mmin "+$((keep_days * 24 * 60))" -print -delete | sed 's/^/Removed the old backup /'
+
+if [[ -n $remote ]]; then
+  rclone copy "$folder/$name" "$remote" ||
+    fail "The copy to $remote failed. The backup on this server is fine."
+  echo "Copied to $remote"
+fi
