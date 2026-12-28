@@ -56,9 +56,11 @@ In production, `HOST`, `PORT`, `APP_ORIGIN` (with `https`), `ACCESS_TOKEN_KEY`, 
 
 **Sessions.** A login ends after 7 days without use, and after 30 days at most. The API deletes ended sessions from the database every hour. `POST /api/auth/logout` ends the session of the cookie; `POST /api/auth/logout-all` ends all sessions of the user. Both need an access token, so refresh first if it has expired. An access token that was already given out keeps working until it expires.
 
+**Login in the browser.** The page keeps the access token in memory only, never in `localStorage`, `sessionStorage` or a readable cookie. Each page load gets a new one through the session cookie, and so does a request that is answered with 401, which is then sent once more. Tabs take turns with a browser lock, so two of them never use the same session cookie. A refresh is sent with `keepalive`, so a reload in the middle of it does not lose the new cookie. Browsers offer that lock only over HTTPS and on this machine (`localhost`, `127.0.0.1`). API calls go through `send` in `client/src/lib/session.ts`, and pages that need a login go under `Authenticated` in `client/src/app/routes.ts`.
+
 **Changing the password.** `POST /api/auth/change-password` needs an access token, the current password and a new one. It ends all other sessions of the user and keeps the session of the cookie; without that cookie, it ends all of them. A wrong current password gives 403.
 
-**Login by default.** Every API route needs an access token unless it is marked with `@Public()` from `server/src/auth/public.ts`. The public routes are `register`, `login`, `refresh`, the health checks and, until the page can log in, the todos. `refresh` checks the session cookie instead.
+**Login by default.** Every API route needs an access token unless it is marked with `@Public()` from `server/src/auth/public.ts`. The public routes are `register`, `login`, `refresh`, the health checks and, for now, the todos. `refresh` checks the session cookie instead.
 
 **Requests from other sites.** Every `POST` under `/api/auth` must come from the page itself: `Origin` has to equal `APP_ORIGIN`, and the header `X-CSRF: 1` is required. Otherwise it answers 403 and changes nothing. A new route that reads or sets the session cookie needs `@SameOrigin()` from `server/src/auth/same-origin.ts`. Other routes ignore the cookie and accept only the access token. "Try it out" in the API documentation works for these routes only when the documentation is opened through the page, at <http://127.0.0.1:5000/api/docs>.
 
@@ -72,7 +74,7 @@ In production, `HOST`, `PORT`, `APP_ORIGIN` (with `https`), `ACCESS_TOKEN_KEY`, 
 npm run dev
 ```
 
-This one command starts both the API (port 3010) and the page (port 5000). Open <http://127.0.0.1:5000>; the page reaches the API through `/api`. Both listen on this machine only, because there is no login. Press Ctrl+C to stop both.
+This one command starts both the API (port 3010) and the page (port 5000). Open <http://127.0.0.1:5000>; the page reaches the API through `/api`. The page asks you to log in or create an account first. Both listen on this machine only. Press Ctrl+C to stop both.
 
 ## Checks
 

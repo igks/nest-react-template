@@ -80,7 +80,7 @@ SPA and API share one origin, so CORS stays off.
 |---|-------|--------|------------|-----------|
 | 1 | Template structure and CI | DONE | D-2 | gate and CI green |
 | 2 | Production-ready server and security baseline | DONE | 1, D-8 | gate green; Exit line of §5 |
-| 3 | Login | IN PROGRESS | 2, D-11 | gate green; Exit line of §6 |
+| 3 | Login | IN PROGRESS | 2, D-11, D-17, D-18 | gate green; Exit line of §6 |
 | 4 | VPS deployment | NOT STARTED | 3, D-9, D-14 | gate and deployment check scripts green; Exit line of §7 |
 | 5 | Security verification and template docs | NOT STARTED | 4, D-13, D-15, D-16 | gate and browser tests green; Exit line of §8 |
 | 6 | Owner: trial deployment and publishing | NOT STARTED | 5 | Exit line of §9 |
@@ -105,6 +105,8 @@ SPA and API share one origin, so CORS stays off.
 | D-14 | Backups | Encrypted with a GPG public key; the private key is never on the server. Keep 14 daily backups. The off-server copy is optional, through `rclone` | DECIDED 2026-12-27 |
 | D-15 | Security contact in `SECURITY.md` | GitHub private vulnerability reporting; no email address | DECIDED 2026-12-27 |
 | D-16 | ASVS gaps | The agent fixes those within the scope in §1 and records the rest as exceptions with a reason; the owner reviews them in the PR | DECIDED 2026-12-27 |
+| D-17 | Styling and UI components | Tailwind v4 with shadcn/ui; see below | DECIDED 2026-12-28 |
+| D-18 | Forms | React Hook Form with Zod; see below | DECIDED 2026-12-28 |
 
 ### D-5: access token storage
 The access token lives in a JavaScript variable in `client/src/lib/access-token.ts` and is lost on reload. The owner first asked for `localStorage`, then chose memory on 2026-12-27: any script in the page can read `localStorage`, and OWASP advises against storing session identifiers there.
@@ -113,6 +115,28 @@ What follows from this:
 - Each page load makes one refresh request through the cookie. Show a loading state until it finishes, so the login page does not flash.
 - Each tab has its own token, so refreshes need a lock across tabs, and logout must reach the other tabs.
 - Memory does not prevent XSS: a script can still act as the user while the page is open. The CSP and lint rules are still required.
+
+### D-17: styling and UI components
+The owner chose Tailwind v4 with shadcn/ui on 2026-12-28, before more pages are built. Tailwind compiles to one CSS file. shadcn/ui copies the source of its components into the repo, so we own and maintain those files.
+
+Details, confirmed by the owner on 2026-12-28:
+- Primitives: Base UI, the default of shadcn/ui since July 2026, instead of Radix. Do not mix the two.
+- Base colour `neutral`, icons from `lucide`, system fonts, light theme only. The style and base colour cannot be changed later without adding the components again.
+- Components go in `client/src/components/ui/`. Add only those a page uses.
+
+What follows from this:
+- The CSP in §14 blocks `<style>` tags added at runtime, and it is not weakened for a component. In Base UI, `ScrollArea`, `Select` and `PasswordField` add them. Using one of these needs `CSPProvider` with `disableStyleElements` and the matching rules in our own CSS.
+- Check every component added later against that CSP before its PR.
+- No CSS-in-JS library.
+
+### D-18: forms
+The owner chose React Hook Form with Zod on 2026-12-28, together with the `Field` components from D-17.
+
+What follows from this:
+- The server decides. The browser checks only simple rules, such as a required field or the length of a new password. The list of common passwords stays on the server.
+- The login form requires a password but does not check its length, so a later change of the rules locks nobody out.
+- Zod 4 tests whether it may generate code, which the CSP in §14 blocks and reports. Turn that off with `z.config({ jitless: true })` before the first schema is used.
+- A form with one field and no rules of its own, such as the new todo, does not need the library.
 
 ---
 
@@ -155,7 +179,7 @@ What follows from this:
 
 ## 6. Phase 3 — Login
 
-Tasks run in the order listed: P3-7a comes before P3-6a, because the todo page needs a login page before the API may require login. An ID without a letter, such as P3-4 in §11, means all its parts.
+Tasks run in the order listed: P3-7a comes before P3-6a, because the todo page needs a login page before the API may require login. P3-7e, P3-7g and P3-7f come right after P3-7a, in that order, so later pages are built with the shared components and forms. An ID without a letter, such as P3-4 in §11, means all its parts.
 
 Closed PR #3 (branch `phase/production-template/3-login`) holds an earlier version of this phase, closed because it was too big for one review. Use its code as `Ref:` for the matching task, but take only what the task asks for. Where it differs from a task here, the task wins. Keep the branch until this phase is done.
 
@@ -222,11 +246,31 @@ Closed PR #3 (branch `phase/production-template/3-login`) holds an earlier versi
   - Files: about 6; `server/src/auth/` (origin guard, spec, controller, module), `server/test/auth.e2e-spec.ts`, `client/src/lib/api-schema.ts`
   - Test: call `POST /api/auth/refresh` with a valid cookie and the right `Origin` and custom header; expect success. Leave out either one, or use `Origin: https://evil.example`; expect 403 and a session that still works.
   - Verify: e2e covers a missing, wrong and `null` `Origin` and a missing custom header on every cookie-based endpoint, and a cookie alone that gives no access to `me`.
-- [ ] **P3-7a — Log in and register in the browser**
+- [x] **P3-7a — Log in and register in the browser**
   - Do: login and register pages, protected routes, and the access token in memory only (D-5). Refresh on page load, with a loading state, and once on 401; use a browser lock so several tabs do not refresh together and trigger reuse detection.
   - Files: about 18; `client/src/features/auth/` (new: login page, register page, shared form, API calls, login state, protected route, CSS, tests), `client/src/lib/access-token.ts`, `client/src/lib/http.ts`, `http.test.ts`, `client/src/app/routes.ts`, `routes.test.tsx`, `client/src/main.tsx`, `README.md`
   - Test: run `npm run dev` and open the page; expect the login page. Register, add a todo and reload: you stay logged in and the login page does not flash. Open a second tab and reload both at once; both stay logged in. Browser storage in the developer tools is empty.
   - Verify: tests cover staying logged in after a reload, two tabs refreshing at once, one retry after 401, and no token in browser storage.
+- [ ] **P3-7e — Tailwind, shadcn/ui and the login pages**
+  - Do: add Tailwind v4 through `@tailwindcss/vite`, and shadcn/ui with the choices in D-17. Read the current shadcn/ui docs for an existing Vite project first. Use the alias `@/*` for `client/src/*` in TypeScript and Vite; leave out `baseUrl`, which TypeScript 6 deprecates, unless the shadcn/ui command cannot work without it.
+  - Do: add only button, input, label, field, checkbox, card and alert. Preview each with `--dry-run`, and read the copied source before keeping it. List every new package in the PR with its reason.
+  - Do: rebuild the login and register pages, the loading and "cannot be reached" states, the not-found page and the error page with them, and remove `auth.css`. Texts, labels, roles, `autocomplete` and behaviour stay the same.
+  - Do: keep `todos.css` and the rules it needs in `global.css` until P3-7f. The todo page may look plainer until then, but must stay usable.
+  - Files: about 23; `client/package.json`, `package-lock.json`, `client/vite.config.ts`, `client/tsconfig.json`, `client/components.json` (new), `client/src/app/` (`global.css`, `ErrorPage.tsx`, `NotFoundPage.tsx`), `client/src/components/ui/` (new: seven components), `client/src/lib/utils.ts` (new, if shadcn/ui needs it), `client/src/features/auth/` (`CredentialsForm.tsx`, `LoginPage.tsx`, `RegisterPage.tsx`, `SessionGate.tsx`, `auth.css` removed), `README.md`
+  - Test: run `npm run dev`. Log in with a wrong password; the message is clear. Register and log in using only the keyboard; the focus is always visible. Both pages work at 360 px wide and at 200% zoom.
+  - Verify: the existing auth and route tests pass without weaker checks. The production build, served with the CSP from §14, shows no CSP error in the browser console on the login, register and not-found pages.
+- [ ] **P3-7g — Form handling**
+  - Do: add `react-hook-form`, `zod` and `@hookform/resolvers`, following D-18. Read their current docs first.
+  - Do: move the login and register forms to `useForm` with a Zod schema each. The schema's output must fit the generated `LoginDto` and `RegisterDto` types, so a changed API fails the type check.
+  - Do: show an error next to its field, linked with `aria-describedby` and `aria-invalid`, and move the focus to the first invalid field. Server errors in `details` that start with a field name go to that field; all others go above the button.
+  - Files: about 9; `client/package.json`, `package-lock.json`, `client/src/main.tsx`, `client/src/lib/` (form errors helper with its test), `client/src/features/auth/` (`CredentialsForm.tsx`, schemas, `auth.test.tsx`), `README.md`
+  - Test: register with a wrong email, a short password and a common one such as `password1234`; each message is next to its field. Log in with a wrong password; the message is above the button. Click the button twice quickly; the Network tab shows one request.
+  - Verify: tests cover an invalid field with its focus, a server error on a field, a server error without one, a short password on login, which is sent, and a double submit. The production build with the CSP from §14 shows no CSP error on both pages.
+- [ ] **P3-7f — Todo page with the shared components**
+  - Do: rebuild the todo page with the components from P3-7e, and remove `todos.css` and the old rules in `global.css`. Behaviour stays the same.
+  - Files: about 6; `client/src/features/todos/` (`TodosPage.tsx`, `NewTodoForm.tsx`, `TodoItem.tsx`, `todos.css` removed, `TodosPage.test.tsx` only if the markup requires it), `client/src/app/global.css`
+  - Test: add a todo, mark it done and not done, and delete it, once with the mouse and once with only the keyboard. A very long title wraps inside the page at 360 px wide.
+  - Verify: the todo tests pass without weaker checks. The production build with the CSP from §14 shows no CSP error on the todo page. The only CSS file left in `client/src/` is `global.css`.
 - [ ] **P3-6a — Require login everywhere**
   - Do: a global guard requires login on everything except routes marked `@Public()`.
   - Files: about 12; `server/src/auth/` (`@Public()`, guard, module, controller, spec), `server/src/health/health.controller.ts`, `server/src/openapi.ts`, a login helper in `server/test/support/`, `server/test/auth.e2e-spec.ts`, `todos.e2e-spec.ts` and `health.e2e-spec.ts`, `client/src/lib/api-schema.ts`
@@ -240,12 +284,12 @@ Closed PR #3 (branch `phase/production-template/3-login`) holds an earlier versi
   - Verify: e2e covers user A trying to list, change and delete user B's todo, also with a cursor made from B's todo; the migration succeeds on a table with a todo, which is then gone, and on an empty one.
 - [ ] **P3-7b — Log out in all tabs**
   - Do: a logout button. Send logout to the other tabs with `BroadcastChannel`, so they drop their token and show the login page.
-  - Files: about 8; `client/src/features/auth/` (logout button, channel, API calls, login state, CSS, tests), `client/src/features/todos/TodosPage.tsx`
+  - Files: about 8; `client/src/features/auth/` (logout button, channel, API calls, login state, tests), `client/src/features/todos/TodosPage.tsx`
   - Test: open the todos in two tabs and log out in one; both show the login page. Reload both; you stay logged out.
   - Verify: tests cover logout in one tab logging out the other, and a refresh that finishes after logout and must not log the tab in again.
 - [ ] **P3-7c — Change the password in the browser**
-  - Do: a protected change-password page with a link to it.
-  - Files: about 8; `client/src/features/auth/` (page, API calls, CSS, test), `client/src/app/routes.ts`, `routes.test.tsx`, `client/src/features/todos/TodosPage.tsx`
+  - Do: a protected change-password page with a link to it. Build the form as in P3-7g; a wrong current password shows next to its field.
+  - Files: about 8; `client/src/features/auth/` (page, API calls, test), `client/src/app/routes.ts`, `routes.test.tsx`, `client/src/features/todos/TodosPage.tsx`
   - Test: change your password while logged in with a second browser. A wrong current password shows a clear message. After the change you stay logged in, and the second browser has to log in with the new password after a reload.
   - Verify: tests cover success, a wrong current password, a refused new password, and the redirect to login when logged out.
 - [ ] **P3-7d — Block unsafe browser code**
@@ -463,6 +507,9 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-27 | 3 | P3-4b | Owner's review comments on PR #11: `POST /api/auth/logout` now needs an access token too, like `logout-all`; without one it gives 401 and the session stays. This replaces "always answers 204, also without a valid session" in the P3-4a row. With an expired access token, the browser refreshes first and then logs out (P3-7a, P3-7b). Tests added: 1 e2e. Totals: 156 unit (136 server, 20 client), 96 e2e. |
 | 2026-12-28 | 3 | P3-4c | `POST /api/auth/login` answers 429 with `Retry-After` while a delay runs. Delays start after 5 failures per account (up to 1 minute) or 20 per IP (up to 15 minutes; an IPv6 /64 counts as one) and double each time. A login resets the account, an hour without attempts resets both. An IP that logged in to the account before has its own count, so strangers cannot keep the owner out. Refused attempts are logged as `login limited`. Counts are in memory, for one API process. `change-password` and `register` are not limited here. Tests added: 15 unit, 4 e2e. Totals: 171 unit (151 server, 20 client), 100 e2e. |
 | 2026-12-28 | 3 | P3-5 | Every `POST` under `/api/auth` needs `Origin` equal to `APP_ORIGIN` and the header `X-CSRF: 1`, through `@SameOrigin()` in `server/src/auth/same-origin.ts`; otherwise it answers 403 and changes nothing. That includes `register` and `login`, which set the cookie. The header is in the OpenAPI document and the client's types. A test fails if a new route under `/api/auth` that changes something is not in the tested list. The e2e tests are in their own file, `csrf.e2e-spec.ts`, because together with `auth.e2e-spec.ts` they pass the 300 requests per minute of one app. Tests added: 11 unit, 32 e2e. Totals: 182 unit (162 server, 20 client), 132 e2e. |
+| 2026-12-28 | 3 | P3-7a | Pages `/login` and `/register`; `/` needs a login and sends you to `/login` without one. The access token is kept in memory only (`client/src/lib/access-token.ts`). `client/src/lib/session.ts` refreshes on page load, with a loading state, and once after a 401, then sends the request again; a browser lock makes tabs refresh in turn. The refresh uses `keepalive`: without it, a second reload during a refresh could lose the new cookie and end the session as token reuse (7 of 20 tries in Firefox with a 40 ms slower answer, 0 of 20 with it). If the server cannot be reached on page load, the page offers to try again. Also checked in Firefox against the real API: registration, reloads, two tabs reloading at once and empty browser storage. The todos API itself stays open until P3-6a. Tests added: 17 unit. Totals: 199 unit (162 server, 37 client), 132 e2e. |
+| 2026-12-28 | 3 | none | D-17 decided by the owner: Tailwind v4 with shadcn/ui. New tasks P3-7e (setup and login pages) and P3-7f (todo page), placed before P3-6a. P3-7b and P3-7c use the shared components instead of their own CSS files. |
+| 2026-12-28 | 3 | none | D-18 decided by the owner: React Hook Form with Zod. New task P3-7g, between P3-7e and P3-7f; P3-7c builds its form the same way. |
 
 ## 14. Nginx example (P4-1)
 
