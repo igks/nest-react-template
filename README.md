@@ -4,6 +4,16 @@ A small todo app: log in, add a todo, see your list, mark a todo done or not don
 
 Todos are stored in one MySQL table, so they are still there after a restart.
 
+## Start a project
+
+Make a repository from this template on GitHub ("Use this template"), clone it, and give it its own name before anything else:
+
+```bash
+npm run project:setup -- --name my-shop --api-port 3020 --page-port 5020
+```
+
+This sets the name of the app, the database (`my_shop`) and its user (`my_shop_app`), and the two ports; without a port option the port stays the same. It checks the values first and changes nothing when one is wrong. It works once, and then removes itself and this section. The names in `deploy/` stay `app`; [`deploy/README.md`](deploy/README.md) says what to fill in on the server.
+
 ## Requirements
 
 - Node.js 22.22.2 or newer. Development uses Node 22 (`.nvmrc`); Node 26 works too.

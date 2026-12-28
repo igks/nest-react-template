@@ -61,7 +61,10 @@ export default defineConfig([
   js.configs.recommended,
   tseslint.configs.recommended,
   {
-    files: ['{deploy,e2e,server}/**/*.{js,cjs,ts}', '**/*.config.{js,ts}'],
+    files: [
+      '{deploy,e2e,scripts,server}/**/*.{js,cjs,ts}',
+      '**/*.config.{js,ts}',
+    ],
     languageOptions: { globals: globals.node },
   },
   {

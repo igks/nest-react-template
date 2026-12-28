@@ -1,5 +1,5 @@
 import { validate } from 'class-validator';
-import { IsNotContextWords } from './context-words.js';
+import { appName, IsNotContextWords } from './context-words.js';
 
 class Body {
   @IsNotContextWords()
@@ -13,9 +13,10 @@ async function problems(password: unknown): Promise<string[]> {
 
 describe('words that are easy to guess for this app', () => {
   it.each([
-    'nest-react-template',
-    'NestReactTemplate2026!',
-    'my React password',
+    appName,
+    `${appName.toUpperCase()}_2026!`,
+    `${appName.replaceAll('-', '')}.${appName}`,
+    `my ${appName} password`,
     'admin.admin.admin',
     'Welcome--Welcome--1',
   ])('refuses %s', async (password) => {
@@ -26,7 +27,7 @@ describe('words that are easy to guess for this app', () => {
 
   it.each([
     ['a password without such words', 'kvmwqzrtbnxy'],
-    ['such a word next to enough others', 'react correct horse'],
+    ['such a word next to enough others', `${appName} correct horse`],
     ['symbols only', '!?!?!?!?!?!?'],
     ['another alphabet', 'правильная лошадь'],
     ['a value that is not text', 123456789012],

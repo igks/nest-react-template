@@ -1,9 +1,10 @@
 import { registerDecorator } from 'class-validator';
 
-const appName = 'nest-react-template';
+export const appName = 'nest-react-template';
 
 const contextWords = [
-  ...appName.split('-'),
+  appName.replaceAll('-', ''),
+  ...appName.split('-').filter((word) => word.length > 2),
   'todo',
   'password',
   'passwort',

@@ -11,6 +11,7 @@ import { DataSource, Like, type Repository } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
 import { AppConfig } from '../src/config/app-config.js';
 import { loadAppConfig } from '../src/config/load-config.js';
+import { appName } from '../src/auth/context-words.js';
 import { UnitOfWork } from '../src/database/unit-of-work.js';
 import { ReplacedTokenEntity } from '../src/sessions/replaced-token.entity.js';
 import { SessionEntity } from '../src/sessions/session.entity.js';
@@ -202,7 +203,7 @@ describe('/api/auth with MySQL', () => {
       ['a password of 129 characters', { password: 'k'.repeat(129) }],
       ['a common password', { password: '123456789012' }],
       ['a common password in capitals', { password: 'QWERTY123456' }],
-      ['the name of the app', { password: 'nest-react-template-1' }],
+      ['the name of the app', { password: `my-${appName}-password` }],
       ['no password', { password: undefined }],
       ['a password that is not text', { password: 123456789012 }],
       ['no email', { email: undefined }],
