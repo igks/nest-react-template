@@ -99,6 +99,8 @@ Then run the check scripts, which find most mistakes. Two servers, or two virtua
 
 ## The check scripts
 
+**Run them all before every deployment**; the command is in [deploy-app.md](deploy-app.md#before-every-deployment).
+
 Run `npm run build` first. Ctrl+C stops everything that a script started; with `--once` it stops after the checks.
 
 - **`nginx`:** This starts these files in an Nginx of its own, on free ports and with a self-signed certificate, together with the built API and the database of `.env.test`. It checks the answers, then prints an address to open in the browser; accept the warning about the certificate. Ctrl+C stops everything. With `--once` it stops after the checks. If Nginx is not installed, it unpacks Ubuntu's package into `node_modules/.cache` and installs nothing.

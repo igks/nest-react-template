@@ -4,6 +4,8 @@ Build, copy, set the env, start PM2, configure Nginx. It uses your own user and 
 
 **For real users, take [deploy-app.md](deploy-app.md).** The simple way has no automatic backup, no way back when a release fails, and a few seconds without the app at each update. The app also runs as you, so somebody who takes it over can read your files and your other apps.
 
+**Before the first time and before every update, run the [deployment checks](deploy-app.md#before-every-deployment)** on your computer, and go on only when all of them pass.
+
 You need Node.js 22.22.2 or newer, PM2, MySQL and Nginx on the server. The app uses the folder `/srv/app`, the port 3010, and the name `app` in MySQL and Nginx. These commands must find nothing:
 
 ```bash
@@ -125,7 +127,7 @@ With a made-up name, tell your own computer where it is: add the line `<IP of th
 
 ## Every update
 
-On your computer:
+On your computer, after the [deployment checks](deploy-app.md#before-every-deployment):
 
 ```bash
 deploy/release/package.sh
