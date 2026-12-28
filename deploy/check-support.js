@@ -1,5 +1,13 @@
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+} from 'node:fs';
 import net from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -60,6 +68,27 @@ export function readTestEnv() {
     throw new Error('DB_NAME must end in "_test". See .env.test in README.md.');
   }
   return process.env;
+}
+
+export function unpackPackages(...packages) {
+  const cache = path.join(repoRoot, 'node_modules/.cache', packages[0]);
+  if (!existsSync(cache)) {
+    console.log(`Unpacking Ubuntu's ${packages.join(' and ')} into ${cache}`);
+    const download = path.join(work, 'download');
+    const unpacked = path.join(work, 'unpacked');
+    mkdirSync(download);
+    execFileSync('apt-get', ['download', ...packages], {
+      cwd: download,
+      stdio: ['ignore', 'ignore', 'inherit'],
+    });
+    for (const file of readdirSync(download)) {
+      execFileSync('dpkg-deb', ['-x', path.join(download, file), unpacked]);
+    }
+    mkdirSync(path.dirname(cache), { recursive: true });
+    execFileSync('cp', ['-r', unpacked, `${cache}.new`]);
+    renameSync(`${cache}.new`, cache);
+  }
+  return cache;
 }
 
 export async function freePorts(count) {

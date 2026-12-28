@@ -10,6 +10,7 @@ The files hold these placeholders. Replace them in the copies on the server:
 | `/srv/app`     | the app's folder; the page is served from `current/client/dist` in it |
 | `/etc/app`     | the folder with the API's settings                                    |
 | `/var/lib/app` | the home folder of the app's user, `app`, with PM2's files            |
+| `app`          | in the MySQL files: the database and its user                         |
 
 The `app-` in the file names is the app's name. For a second app on the same server, use another name there, in the `include` lines, in `app_tls` and in the names in `app-00-limits.conf`, and another API port. Leave out its two `default_server` blocks: a server has one of each.
 
@@ -100,6 +101,64 @@ Nginx cannot see which account is being attacked; the API's own login limits do 
 - **The Content-Security-Policy** allows only files from the same address. Inline scripts, `data:` files and other sites are blocked.
 - **`APP_ORIGIN`** of the API must be exactly `https://your-domain.com`, or logging in is refused.
 - **Behind a CDN** every visitor seems to have the CDN's IP address. Set `set_real_ip_from` and `real_ip_header` first.
+
+## MySQL
+
+The API's account can only read and write rows. A second account, used only for migrations, can also create and change tables. So someone who takes over the API cannot drop a table or reach another database.
+
+| File                 | What it does                                               |
+| -------------------- | ---------------------------------------------------------- |
+| `mysql/app.cnf`      | MySQL answers on this machine only, without the X Protocol |
+| `mysql/accounts.sql` | the database and the two accounts                          |
+
+### Try it without a server
+
+```bash
+npm run build
+node deploy/mysql/check.js
+```
+
+This runs these files in a MySQL of its own in a temporary folder, migrates it, uses the API, and tries what each account must not do. The MySQL on this machine is not touched. It unpacks Ubuntu's package into `node_modules/.cache`. Ctrl+C stops everything; `--once` stops after the checks.
+
+### Set it up
+
+1. Install MySQL and its settings. Its log should show no error, and `ss` only addresses that start with `127.0.0.1`:
+
+   ```bash
+   sudo apt install mysql-server
+   sudo install -m 644 deploy/mysql/app.cnf /etc/mysql/mysql.conf.d/zz-app.cnf
+   sudo systemctl restart mysql
+   sudo tail /var/log/mysql/error.log
+   sudo ss -ltnp | grep mysqld
+   ```
+
+2. Make the database and the accounts. MySQL makes the passwords and shows each one once:
+
+   ```bash
+   sudo mysql --table < deploy/mysql/accounts.sql
+   ```
+
+3. Keep the password of `app_migration` in a file that only root can read. The password of `app` goes into `/etc/app/api.env`, in the next part. Put both between single quotes:
+
+   ```bash
+   sudo install -d /etc/app
+   sudo install -m 600 /dev/null /etc/app/migration.env
+   sudo nano /etc/app/migration.env
+   ```
+
+   ```bash
+   NODE_ENV=production
+   DB_SOCKET=/var/run/mysqld/mysqld.sock
+   DB_USER=app_migration
+   DB_PASSWORD='<the password of app_migration>'
+   DB_NAME=app
+   ```
+
+### Good to know
+
+- **A new password:** `sudo mysql -e "ALTER USER app@localhost IDENTIFIED BY RANDOM PASSWORD"` shows it. Put it in `api.env` and restart the API.
+- **Another database name:** in `GRANT`, `_` stands for any character. Write `my\_app` there, or use a name without it.
+- **A migration that needs more,** such as a trigger or a view, fails with "command denied". Grant that right to `app_migration`, never to `app`.
 
 ## The API under PM2
 

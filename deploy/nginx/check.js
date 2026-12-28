@@ -7,7 +7,6 @@ import {
   openSync,
   readdirSync,
   readFileSync,
-  renameSync,
   writeFileSync,
 } from 'node:fs';
 import net from 'node:net';
@@ -22,6 +21,7 @@ import {
   onExit,
   readTestEnv,
   repoRoot,
+  unpackPackages,
   until,
   work,
 } from '../check-support.js';
@@ -437,23 +437,7 @@ function findNginx() {
   if (existsSync('/usr/sbin/nginx')) {
     return { binary: '/usr/sbin/nginx', mimeTypes: '/etc/nginx/mime.types' };
   }
-  const cache = path.join(repoRoot, 'node_modules/.cache/nginx');
-  if (!existsSync(cache)) {
-    console.log(`Nginx is not installed. Unpacking Ubuntu's into ${cache}`);
-    const download = path.join(work, 'download');
-    const unpacked = path.join(work, 'unpacked');
-    mkdirSync(download);
-    execFileSync('apt-get', ['download', 'nginx', 'nginx-common'], {
-      cwd: download,
-      stdio: ['ignore', 'ignore', 'inherit'],
-    });
-    for (const file of readdirSync(download)) {
-      execFileSync('dpkg-deb', ['-x', path.join(download, file), unpacked]);
-    }
-    mkdirSync(path.dirname(cache), { recursive: true });
-    execFileSync('cp', ['-r', unpacked, `${cache}.new`]);
-    renameSync(`${cache}.new`, cache);
-  }
+  const cache = unpackPackages('nginx', 'nginx-common');
   return {
     binary: path.join(cache, 'usr/sbin/nginx'),
     mimeTypes: path.join(cache, 'etc/nginx/mime.types'),
