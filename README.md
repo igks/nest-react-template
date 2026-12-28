@@ -143,6 +143,10 @@ Every response has an `X-Request-Id` header; the log lines of that request carry
 
 [`deploy/README.md`](deploy/README.md) explains how to run the app on one Ubuntu server, with Nginx, PM2 and MySQL. After `npm run build`, each part can be tried on this machine, without a server and without changing anything on it: `node deploy/<part>/check.js`, for example `node deploy/nginx/check.js`. These scripts use the database of `.env.test` or a MySQL of their own.
 
+## Security
+
+The template aims at Level 2 of the OWASP security standard ASVS 5.0.0. [docs/security/asvs.md](docs/security/asvs.md) lists every requirement of Levels 1 and 2 with its result, the file that proves it, and the exceptions with their reasons. It is a self-assessment, not a certification.
+
 ## Database changes
 
 The server finds entities and migrations by file name: `*.entity.ts` anywhere in `server/src/`, and every file in `server/src/database/migrations/`. An entity that extends `AuditableEntity` gets `id`, `created_at`, `created_by`, `updated_at` and `updated_by`; its migration must create those columns.

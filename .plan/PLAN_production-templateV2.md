@@ -373,7 +373,7 @@ Tasks run in the order listed: backups (P4-5a) come before releases (P4-4a), bec
   - Files: about 10; `e2e/` (new: Playwright config, script that starts the production build behind Nginx, login tests, todo tests, CSP check), `package.json`, `eslint.config.js`, `.gitignore`, `.github/workflows/ci.yml`, `README.md`
   - Test: run the browser tests and watch them with Playwright's `--headed` option; all pass. Add an inline script to `client/index.html` and run them again; they fail on the CSP. Undo it.
   - Verify: the tests pass locally and in CI; a deliberate CSP violation fails them, then is removed.
-- [ ] **P5-2a — ASVS self-assessment**
+- [x] **P5-2a — ASVS self-assessment**
   - Do: `docs/security/asvs.md` lists every Level 1 and 2 requirement as met (with file or test), not applicable, or exception with reason. Mark the ones that are not met as a gap.
   - Files: about 2; `docs/security/asvs.md`, `README.md`
   - Test: pick five requirements marked as met and open the file or test they name; it proves the claim. Read every gap and every exception.
@@ -532,6 +532,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-28 | 4 | P4-6 | `deploy/server-hardening.md` with eight steps, each with its commands, a check and a way back; SSH keys are tested before password login is turned off. `deploy/server/` has the SSH, fail2ban and log rotation files, and a check script, so that the Exit line covers them too. The SSH file sorts first, because providers often add one that allows passwords; the check includes such a file. The steps on a real server are checked in P6-1. Checks added: 3 in `deploy/server/check.js`. Phase 4 in total: 108 checks in six scripts. Totals unchanged: 263 unit, 154 e2e. |
 | 2026-12-28 | 5 | none | Decided by the owner: finish all of phase 5 without a review after each task, and commit nothing until the owner has reviewed all of it. |
 | 2026-12-28 | 5 | P5-1 | `npm run test:browser` runs Playwright against the built app behind Nginx, with the MySQL accounts of `deploy/mysql/`; `e2e/serve.js` starts it all and needs no `.env.test`. A test also fails on any browser error; with an inline script in `client/index.html`, 4 of the 5 tests failed on the CSP. The Nginx starter moved from its check script to `deploy/nginx/start.js`. Fixed: the check scripts of phase 4 left an Nginx worker running, because only its main process was stopped. New development package `@playwright/test`, new CI job `browser`; the job itself runs for the first time after a push. Tests added: 5 browser. |
+| 2026-12-28 | 5 | P5-2a | `docs/security/asvs.md` lists all 253 requirements of ASVS 5.0.0 Levels 1 and 2: 128 met, 84 not applicable, 10 exceptions and 31 gaps, most of them decisions that are not written down. A script compared it with the official list: none missing, none twice, and every named file exists. Tests added: none, documents only. |
 
 ## 14. Nginx example (P4-1)
 
