@@ -3,6 +3,7 @@ config_dir=${CONFIG_DIR:-/etc/app}
 pm2_home=${PM2_HOME:-/var/lib/app/.pm2}
 health_url=${HEALTH_URL:-http://127.0.0.1:3010/api/health/ready}
 ready_seconds=${READY_SECONDS:-60}
+keep_releases=${KEEP_RELEASES:-5}
 process=app-api
 
 fail() {
@@ -45,6 +46,20 @@ current_release() {
   if [[ -L $app_dir/current ]]; then
     basename "$(readlink "$app_dir/current")"
   fi
+}
+
+list_releases() {
+  find "$app_dir/releases" -mindepth 1 -maxdepth 1 -type d -name '*Z' -printf '%f\n' | sort
+}
+
+clean_up() {
+  local release
+  while read -r release; do
+    if [[ $release != "$(current_release)" ]]; then
+      rm -rf "$app_dir/releases/$release"
+      echo "Removed the old release $release"
+    fi
+  done < <(list_releases | head -n "-$keep_releases")
 }
 
 activate() {

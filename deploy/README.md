@@ -316,11 +316,12 @@ The rights of `app` and `app_migration` belong to the name `app`, so they still 
 
 Each release has its own folder in `/srv/app/releases`, and `/srv/app/current` points to the one in use. Root owns the folders, so the API cannot change its own code.
 
-| File                 | What it does                                            |
-| -------------------- | ------------------------------------------------------- |
-| `release/package.sh` | on your computer: builds the app into `app.tar.gz`      |
-| `release/release.sh` | on the server: installs that archive and switches to it |
-| `release/common.sh`  | what the scripts on the server share                    |
+| File                  | What it does                                            |
+| --------------------- | ------------------------------------------------------- |
+| `release/package.sh`  | on your computer: builds the app into `app.tar.gz`      |
+| `release/release.sh`  | on the server: installs that archive and switches to it |
+| `release/rollback.sh` | on the server: goes back to an earlier release          |
+| `release/common.sh`   | what the scripts on the server share                    |
 
 ### Try it without a server
 
@@ -329,7 +330,7 @@ npm run build
 node deploy/release/check.js
 ```
 
-This makes real releases in a temporary folder, with a MySQL and PM2 of its own, and tries releases that cannot start, never answer or are interrupted. It takes about a minute. Ctrl+C stops everything; `--once` stops after the checks.
+This makes real releases in a temporary folder, with a MySQL and PM2 of its own, and tries releases that cannot start, never answer or are interrupted. It takes one to two minutes. Ctrl+C stops everything; `--once` stops after the checks.
 
 ### Prepare the server once
 
@@ -363,3 +364,13 @@ sudo /srv/app/current/deploy/release/release.sh app.tar.gz
 The script installs the packages, makes a backup, migrates, switches `current` and restarts the API. Then it waits until `/api/health/ready` answers from the new folder. If that takes longer than 60 seconds, it switches back to the release before and restarts that one. If anything fails before the switch, the running API is not touched. A failed release is removed.
 
 **Migrations are not undone** when a release is switched back. So write each migration so that the release before still works with it. Add a column first, and remove the old one a release later. If the data itself is damaged, restore the backup that the release made.
+
+### Go back
+
+```bash
+sudo /srv/app/current/deploy/release/rollback.sh
+```
+
+This switches to the release before the one in use and checks it in the same way. Give a name to choose another one: `rollback.sh 20261228T091500Z`. The names are the folders in `/srv/app/releases`. The database stays as it is.
+
+The last 5 releases are kept; each new release removes older ones, but never the one in use. `KEEP_RELEASES` sets another number.

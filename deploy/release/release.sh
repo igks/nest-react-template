@@ -60,3 +60,5 @@ activate "$release" ||
   fail "Release $release did not start. Migrations are not undone. Its log: app_pm2 logs $process"
 
 echo "Release $release runs."
+trap - EXIT
+clean_up

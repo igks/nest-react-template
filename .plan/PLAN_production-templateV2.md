@@ -349,12 +349,12 @@ Tasks run in the order listed: backups (P4-5a) come before releases (P4-4a), bec
   - Files: about 6; `deploy/release/` (release script, shared functions, check script), `deploy/pm2/ecosystem.config.cjs`, `deploy/README.md`, `README.md`
   - Test: run the check script, which releases into a scratch folder with its own PM2. After a good release, `current` points to it and the API answers. Then it releases a version that cannot start: `current` points to the first one again, which still answers.
   - Verify: after a release and an automatic switch-back, the running process uses the expected release folder, because PM2 can keep the old path behind the symlink.
-- [~] **P4-4b — Rollback command and release clean-up**
+- [x] **P4-4b — Rollback command and release clean-up**
   - Do: a script that rolls back to an earlier release. Keep the last 5 releases.
   - Files: about 5; `deploy/release/` (rollback script, release script, shared functions, check script), `deploy/README.md`
   - Test: in a scratch folder, make 6 releases; the oldest folder is gone. Roll back; the API answers from the release before.
   - Verify: after a rollback, the running process uses the expected release folder; the clean-up never removes the release in use.
-- [ ] **P4-5b — Daily backups**
+- [~] **P4-5b — Daily backups**
   - Do: run the encrypted dump daily through a systemd timer. Keep 14 daily backups, and make an optional off-server copy with `rclone` (D-14).
   - Files: about 5; `deploy/backup/` (service, timer, backup script, check script), `deploy/README.md`
   - Test: run the backup script with a short retention in a scratch folder that holds old and new backups; only the expired ones are removed. `systemd-analyze calendar` with the timer's schedule shows the next run.
@@ -527,6 +527,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-28 | 4 | P4-5a | `backup.sh` sends `mysqldump` straight into GPG, so no readable copy is on the disk, and an unfinished backup never gets a name. `restore.sh` reads the whole backup before it makes a new database; it refuses a damaged or cut-off file, a wrong key and an existing database. It also takes a readable dump, for a restore on the server without the private key there. The steps for the keys and both kinds of restore are in `deploy/README.md`. Checks added: 17 in `deploy/backup/check.js`. |
 | 2026-12-28 | 4 | none | Decided by the owner: finish all of phase 4 without a review after each task, and commit nothing until the owner has reviewed all of it. |
 | 2026-12-28 | 4 | P4-4a | `package.sh` builds the archive on your computer; `release.sh` installs it in its own folder, makes a backup, migrates from the built files, switches `current` and restarts the API. It waits until the API answers from the new folder, and otherwise switches back; also when it is interrupted. Before the switch the running API is not touched. PM2 follows the symlink: the checks read the folder of the running process. Migrations run as a separate system user, so the API's user never sees their password. The PM2 file needed no change. Checks added: 14 in `deploy/release/check.js`. |
+| 2026-12-28 | 4 | P4-4b | `rollback.sh` goes to the release before, or to a named one, and switches back when that one does not start. Each release removes all but the last 5, never the one in use. Checks added: 6 in `deploy/release/check.js`, 20 in total. |
 
 ## 14. Nginx example (P4-1)
 

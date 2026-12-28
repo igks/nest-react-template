@@ -187,9 +187,67 @@ await check('the migration password stays with the release script', () => {
   }
 });
 
+const old = ['20200101T000000Z', '20200102T000000Z', '20200103T000000Z'];
+let third;
+await check('the 6th release removes the oldest one', async () => {
+  old.forEach((name) => mkdirSync(path.join(releases, name)));
+  const { status, output } = run('release.sh', good);
+  assert.equal(status, 0, output);
+  third = current();
+  await runs(third);
+  assert.deepEqual(readdirSync(releases).toSorted(), [
+    ...old.slice(1),
+    first,
+    second,
+    third,
+  ]);
+});
+
+await check('a rollback goes to the release before', async () => {
+  const { status, output } = run('rollback.sh');
+  assert.equal(status, 0, output);
+  await runs(second);
+});
+
+await check('the clean-up keeps the release in use', () => {
+  const cleanUp = `source ${scripts}/common.sh; clean_up`;
+  execFileSync('bash', ['-c', cleanUp], {
+    env: { ...env, KEEP_RELEASES: '1' },
+  });
+  assert.deepEqual(readdirSync(releases).toSorted(), [second, third]);
+});
+
+await check('a rollback can name the release', async () => {
+  const { status, output } = run('rollback.sh', third);
+  assert.equal(status, 0, output);
+  await runs(third);
+});
+
+await check('a rollback to a broken release is switched back', async () => {
+  mkdirSync(path.join(releases, old[0]));
+  const { status, output } = run('rollback.sh', old[0]);
+  assert.notEqual(status, 0);
+  assert.match(output, new RegExp(`${third} runs again`));
+  await runs(third);
+});
+
+await check('a rollback refuses a release that is not there', async () => {
+  for (const name of [old[1], '../..', '.', third]) {
+    const pid = apiPid();
+    const { status, output } = run('rollback.sh', name);
+    assert.notEqual(status, 0, name);
+    assert.match(output, new RegExp(`Releases:[^]*${second}`));
+    assert.equal(apiPid(), pid);
+  }
+});
+
 finish(`The API runs on ${health}
 The releases are in ${releases}
-The one in use: readlink ${app}/current`);
+The one in use: readlink ${app}/current
+Go back one release:
+${Object.entries(env)
+  .map(([name, value]) => `${name}='${value}'`)
+  .join(' ')} ${path.join(scripts, 'rollback.sh')}`);
 
 function prepareServer() {
   const home = path.join(work, 'home');
