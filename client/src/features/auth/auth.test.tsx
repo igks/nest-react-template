@@ -1,4 +1,4 @@
-import { render, within } from '@testing-library/react';
+import { render, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
@@ -147,6 +147,93 @@ describe('login and registration', () => {
     expect(await tab.page.findByRole('alert')).toHaveTextContent(
       'The password is too common',
     );
+  });
+
+  it('shows a server error next to its field and focuses it', async () => {
+    const tab = await openTab('/register');
+    await tab.heading('Create an account');
+    await fillIn(tab, 'Create account', '123456789012');
+    const password = tab.page.getByLabelText('Password');
+    await waitFor(() => expect(password).toBeInvalid());
+    expect(password).toHaveAccessibleDescription(/The password is too common/);
+    expect(password).toHaveAccessibleDescription(/12 to 128 characters/);
+    expect(password).toHaveFocus();
+    expect(tab.page.getByLabelText('Email')).toBeValid();
+  });
+
+  it('shows a server error without a field above the button', async () => {
+    const tab = await openTab();
+    await tab.heading('Log in');
+    await fillIn(tab, 'Log in', 'wrong password');
+    const alert = await tab.page.findByRole('alert');
+    const button = tab.page.getByRole('button', { name: 'Log in' });
+    expect(
+      alert.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(tab.page.getByLabelText('Email')).toBeValid();
+    expect(tab.page.getByLabelText('Password')).toBeValid();
+  });
+
+  it('checks a new account before sending it, starting at the first field', async () => {
+    const tab = await openTab('/register');
+    await tab.heading('Create an account');
+    const email = tab.page.getByLabelText('Email');
+    const password = tab.page.getByLabelText('Password');
+    const user = userEvent.setup();
+    await user.type(email, 'ann');
+    await user.type(password, 'too short');
+    await user.click(tab.page.getByRole('button', { name: 'Create account' }));
+
+    await waitFor(() => expect(email).toHaveFocus());
+    expect(email).toBeInvalid();
+    expect(email).toHaveAccessibleDescription('Enter a valid email address.');
+    expect(password).toBeInvalid();
+    expect(password).toHaveAccessibleDescription(/Use 12 to 128 characters\./);
+    expect(browser.countRequests('/api/auth/register')).toBe(0);
+
+    await user.type(email, '@example.test');
+    await waitFor(() => expect(email).toBeValid());
+  });
+
+  it('counts an emoji in a new password as one character', async () => {
+    const tab = await openTab('/register');
+    await tab.heading('Create an account');
+    await fillIn(tab, 'Create account', '🦊'.repeat(11));
+    const password = tab.page.getByLabelText('Password');
+    await waitFor(() => expect(password).toBeInvalid());
+    expect(browser.countRequests('/api/auth/register')).toBe(0);
+  });
+
+  it('requires an email and a password to log in', async () => {
+    const tab = await openTab();
+    await tab.heading('Log in');
+    await userEvent.click(tab.page.getByRole('button', { name: 'Log in' }));
+    const email = tab.page.getByLabelText('Email');
+    await waitFor(() => expect(email).toHaveFocus());
+    expect(email).toHaveAccessibleDescription('Enter your email.');
+    expect(tab.page.getByLabelText('Password')).toHaveAccessibleDescription(
+      'Enter your password.',
+    );
+    expect(browser.countRequests('/api/auth/login')).toBe(0);
+  });
+
+  it('sends a short password on login', async () => {
+    const tab = await openTab();
+    await tab.heading('Log in');
+    await fillIn(tab, 'Log in', 'short');
+    expect(await tab.todosLoaded()).toBeInTheDocument();
+    expect(browser.countRequests('/api/auth/login')).toBe(1);
+  });
+
+  it('sends one request for a double click', async () => {
+    const tab = await openTab();
+    await tab.heading('Log in');
+    const user = userEvent.setup();
+    await user.type(tab.page.getByLabelText('Email'), 'ann@example.test');
+    await user.type(tab.page.getByLabelText('Password'), 'kvmwqzrtbnxy');
+    await user.dblClick(tab.page.getByRole('button', { name: 'Log in' }));
+    await tab.todosLoaded();
+    expect(browser.countRequests('/api/auth/login')).toBe(1);
   });
 
   it('keeps every token out of browser storage', async () => {

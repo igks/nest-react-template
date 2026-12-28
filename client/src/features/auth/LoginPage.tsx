@@ -2,12 +2,13 @@ import { Link, useLocation } from 'react-router';
 import { PageCard } from '@/components/PageCard';
 import { logIn } from '../../lib/session';
 import { CredentialsForm } from './CredentialsForm';
+import { loginSchema } from './schemas';
 
 export function LoginPage() {
   const { state } = useLocation();
   return (
     <PageCard title="Log in">
-      <CredentialsForm button="Log in" onSubmit={logIn} />
+      <CredentialsForm button="Log in" schema={loginSchema} onSubmit={logIn} />
       <Link
         to="/register"
         state={state}
