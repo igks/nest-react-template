@@ -3,15 +3,25 @@ import { PageCard } from '@/components/PageCard';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { restoreSession, useSessionStatus } from '../../lib/session';
+import { SessionStatus } from '../../lib/session-status';
+
+const changePasswordPath = '/change-password';
 
 export function Authenticated() {
   const status = useSessionStatus();
   const { pathname } = useLocation();
 
-  if (status === 'logged-in') {
+  if (status === SessionStatus.LoggedIn) {
     return <Outlet />;
   }
-  return status === 'logged-out' ? (
+  if (status === SessionStatus.MustChangePassword) {
+    return pathname === changePasswordPath ? (
+      <Outlet />
+    ) : (
+      <Navigate to={changePasswordPath} replace />
+    );
+  }
+  return status === SessionStatus.LoggedOut ? (
     <Navigate to="/login" state={{ from: pathname }} replace />
   ) : (
     <Waiting status={status} />
@@ -22,18 +32,25 @@ export function Unauthenticated() {
   const status = useSessionStatus();
   const { state } = useLocation();
 
-  if (status === 'logged-out') {
+  if (status === SessionStatus.LoggedOut) {
     return <Outlet />;
   }
-  return status === 'logged-in' ? (
+  if (status === SessionStatus.MustChangePassword) {
+    return <Navigate to={changePasswordPath} replace />;
+  }
+  return status === SessionStatus.LoggedIn ? (
     <Navigate to={state?.from ?? '/'} replace />
   ) : (
     <Waiting status={status} />
   );
 }
 
-function Waiting({ status }: { status: 'loading' | 'unreachable' }) {
-  if (status === 'loading') {
+function Waiting({
+  status,
+}: {
+  status: typeof SessionStatus.Loading | typeof SessionStatus.Unreachable;
+}) {
+  if (status === SessionStatus.Loading) {
     return (
       <PageCard>
         <p>Loading…</p>

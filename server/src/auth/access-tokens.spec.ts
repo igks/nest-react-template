@@ -10,13 +10,15 @@ const previousKey = randomBytes(32);
 const tokensWith = (...accessTokenKeys: Uint8Array[]) =>
   new AccessTokens({ appOrigin, accessTokenKeys } as AppConfig);
 
+const user7 = { userId: 7, mustChangePassword: false };
+
 describe('access tokens', () => {
   const tokens = tokensWith(key, previousKey);
 
   it('names the user by ID only, for 10 minutes', async () => {
     const token = await tokens.issue(7);
 
-    expect(await tokens.verify(token)).toBe(7);
+    expect(await tokens.verify(token)).toEqual(user7);
     const { iat, exp, ...claims } = decodeJwt(token);
     expect(claims).toEqual({ iss: appOrigin, aud: appOrigin, sub: '7' });
     expect(exp! - iat!).toBe(600);
@@ -26,11 +28,19 @@ describe('access tokens', () => {
     });
   });
 
+  it('says when the password has to be changed', async () => {
+    const token = await tokens.issue(7, true);
+    expect(await tokens.verify(token)).toEqual({
+      userId: 7,
+      mustChangePassword: true,
+    });
+  });
+
   it('accepts the previous key but signs with the current one', async () => {
     const old = await tokensWith(previousKey).issue(7);
-    expect(await tokens.verify(old)).toBe(7);
+    expect(await tokens.verify(old)).toEqual(user7);
     const fresh = await tokens.issue(7);
-    expect(await tokensWith(key).verify(fresh)).toBe(7);
+    expect(await tokensWith(key).verify(fresh)).toEqual(user7);
     expect(await tokensWith(previousKey).verify(fresh)).toBeUndefined();
   });
 
@@ -49,7 +59,7 @@ describe('access tokens', () => {
         .sign(signingKey);
 
     it('nothing when the claims are right', async () => {
-      expect(await tokens.verify(await sign({}))).toBe(7);
+      expect(await tokens.verify(await sign({}))).toEqual(user7);
     });
 
     it.each([

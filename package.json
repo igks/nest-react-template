@@ -22,6 +22,7 @@
     "api:check": "npm run api:types -- --check",
     "db:migrate": "npm run db:migrate --workspace server",
     "db:revert": "npm run db:revert --workspace server",
+    "user:set-password": "npm run user:set-password --workspace server --",
     "test:e2e": "npm run test:e2e --workspace server"
   },
   "devDependencies": {

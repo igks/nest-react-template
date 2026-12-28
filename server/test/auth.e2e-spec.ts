@@ -565,9 +565,14 @@ describe('/api/auth with MySQL', () => {
 
       const [header, payload, signature] = accessToken.split('.');
       const changed = signature!.startsWith('A') ? 'B' : 'A';
+      const none = Buffer.from('{"alg":"none","typ":"at+jwt"}').toString(
+        'base64url',
+      );
       for (const token of [
         undefined,
         '',
+        `${none}.${payload}.`,
+        `${none}.${payload}.${signature}`,
         `${header}.${payload}.${changed}${signature!.slice(1)}`,
         await sign('-1s', accessTokenKeys[0]!),
         await sign('10m', randomBytes(32)),
@@ -716,6 +721,16 @@ describe('/api/auth with MySQL', () => {
       expect(user.updatedAt.getTime()).toBeGreaterThan(
         user.createdAt.getTime(),
       );
+    });
+
+    it('refuses the current password as the new one', async () => {
+      const { currentPassword, accessToken, token } = await newLogin();
+      const body = { currentPassword, newPassword: currentPassword };
+      await changePassword(accessToken, body, token).expect(400, {
+        statusCode: 400,
+        message: 'Validation failed',
+        details: ['newPassword must differ from the current password'],
+      });
     });
 
     it('refuses a wrong current password and changes nothing', async () => {
@@ -908,7 +923,10 @@ function refreshToken(response: request.Response): string {
 }
 
 function accessTokenOf(response: request.Response): string {
-  expect(response.body).toEqual({ accessToken: expect.any(String) });
+  expect(response.body).toEqual({
+    accessToken: expect.any(String),
+    mustChangePassword: false,
+  });
   expect(response.get('Cache-Control')).toBe('no-store');
   return response.body.accessToken;
 }

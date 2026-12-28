@@ -4,10 +4,13 @@ import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TodosPage } from '../features/todos/TodosPage';
+import { SessionStatus } from '../lib/session-status';
 import { routes } from './routes';
 
 vi.mock('../features/todos/TodosPage', () => ({ TodosPage: vi.fn() }));
-vi.mock('../lib/session', () => ({ useSessionStatus: () => 'logged-in' }));
+vi.mock('../lib/session', () => ({
+  useSessionStatus: () => SessionStatus.LoggedIn,
+}));
 
 function open(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });

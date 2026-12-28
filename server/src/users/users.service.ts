@@ -41,7 +41,21 @@ export class UsersService {
   }
 
   async changePassword(id: number, passwordHash: string): Promise<void> {
-    await this.users.update({ id }, { passwordHash, updatedBy: id });
+    await this.users.update(
+      { id },
+      { passwordHash, temporaryPasswordExpiresAt: null, updatedBy: id },
+    );
+  }
+
+  async setTemporaryPassword(
+    id: number,
+    passwordHash: string,
+    expiresAt: Date,
+  ): Promise<void> {
+    await this.users.update(
+      { id },
+      { passwordHash, temporaryPasswordExpiresAt: expiresAt, updatedBy: null },
+    );
   }
 }
 

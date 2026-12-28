@@ -66,7 +66,17 @@ In production, `HOST`, `PORT`, `APP_ORIGIN` (with `https`), `ACCESS_TOKEN_KEY`, 
 
 **Unsafe browser code.** In `client/`, ESLint refuses `dangerouslySetInnerHTML`, `innerHTML` and similar, `eval` and other code made from text, and `localStorage` and `sessionStorage` (tests may use these two). Pass every link made from user input through `safeUrl` in `client/src/lib/safe-url.ts`: it returns `null` unless the address is a full `http:`, `https:` or `mailto:` one, so `javascript:` and `data:` links are refused. React 19 also stops `javascript:` links in the page, but not other addresses, and ESLint does not check whether `safeUrl` is used.
 
-**Changing the password.** The page is `/change-password`, linked from the todos. `POST /api/auth/change-password` needs an access token, the current password and a new one. It ends all other sessions of the user and keeps the session of the cookie; without that cookie, it ends all of them. A wrong current password gives 403.
+**Changing the password.** The page is `/change-password`, linked from the todos. `POST /api/auth/change-password` needs an access token, the current password and a different new one. It ends all other sessions of the user and keeps the session of the cookie; without that cookie, it ends all of them. A wrong current password gives 403.
+
+**A lost password.** Someone with access to the server can set a temporary password for an account. Run `npm run build` first if the server has not been built yet, then this in a terminal:
+
+```bash
+npm run user:set-password -- ann@example.com
+```
+
+It asks for the temporary password twice without showing it, applies the same rules as registration, and ends all sessions of the account. It refuses a password given as an argument, because that would stay in the shell history. It uses the same database settings as the API. An access token that was already given out keeps working for up to 10 minutes.
+
+The temporary password works for 24 hours, also for your own account. After logging in with it, the user must choose another password first: the page shows only that form, and the API answers 403 to everything except changing the password, logging out and `refresh`. `login` and `refresh` say so with `mustChangePassword`. A route that must also work with a temporary password needs `@AllowTemporaryPassword()` from `server/src/auth/temporary-password.ts`. After 24 hours the login is refused; run the command again.
 
 **Login by default.** Every API route needs an access token unless it is marked with `@Public()` from `server/src/auth/public.ts`. The public routes are `register`, `login`, `refresh` and the health checks; an e2e test fails when another route answers without a login. `refresh` checks the session cookie instead.
 

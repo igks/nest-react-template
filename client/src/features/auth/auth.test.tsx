@@ -515,3 +515,60 @@ describe('changing the password', () => {
     expect(browser.countRequests(CHANGE)).toBe(1);
   });
 });
+
+describe('a temporary password', () => {
+  beforeEach(() => {
+    browser.temporaryPassword = true;
+  });
+
+  async function expectForced(tab: Tab) {
+    expect(await tab.heading('Change your password')).toBeInTheDocument();
+    expect(tab.path()).toBe('/change-password');
+    expect(
+      tab.page.getByText(
+        'Your password is temporary. Choose a new one to continue.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      tab.page.queryByRole('link', { name: 'Back to the todos' }),
+    ).not.toBeInTheDocument();
+    expect(browser.countRequests('/api/todos')).toBe(0);
+  }
+
+  it('has to be replaced after the login, and then the todos open', async () => {
+    const tab = await openTab();
+    await tab.heading('Log in');
+    await fillIn(tab, 'Log in');
+    await expectForced(tab);
+
+    const user = userEvent.setup();
+    await user.type(
+      tab.page.getByLabelText('Current password'),
+      'temporary password',
+    );
+    await user.type(tab.page.getByLabelText('New password'), 'kvmwqzrtbnxy');
+    await user.click(tab.page.getByRole('button', { name: 'Change password' }));
+
+    expect(await tab.page.findByRole('status')).toHaveTextContent(
+      'Your password has been changed.',
+    );
+    await user.click(tab.page.getByRole('link', { name: 'Back to the todos' }));
+    expect(await tab.todosLoaded()).toBeInTheDocument();
+  });
+
+  it.each(['/', '/login', '/change-password'])(
+    'still has to be replaced after opening %s again',
+    async (path) => {
+      browser.logIn();
+      await expectForced(await openTab(path));
+    },
+  );
+
+  it('leaves the choice to log out', async () => {
+    browser.logIn();
+    const tab = await openTab();
+    await expectForced(tab);
+    await userEvent.click(tab.page.getByRole('button', { name: 'Log out' }));
+    expect(await tab.heading('Log in')).toBeInTheDocument();
+  });
+});

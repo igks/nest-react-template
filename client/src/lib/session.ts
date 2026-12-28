@@ -2,28 +2,30 @@ import { useSyncExternalStore } from 'react';
 import { getAccessToken, setAccessToken } from './access-token';
 import type { components } from './api-schema';
 import { HttpError, request, type RequestOptions } from './http';
+import { SessionStatus } from './session-status';
 
 type Schemas = components['schemas'];
-type Status = 'loading' | 'logged-in' | 'logged-out' | 'unreachable';
 
-let status: Status = 'loading';
+const loggedOutMessage = 'logged-out';
+
+let status: SessionStatus = SessionStatus.Loading;
 let logouts = 0;
 let refreshing: Promise<void> | undefined;
 const listeners = new Set<() => void>();
 const otherTabs = new BroadcastChannel('session');
 
 otherTabs.addEventListener('message', ({ data }) => {
-  if (data === 'logged-out') {
+  if (data === loggedOutMessage) {
     endSession();
   }
 });
 
-export function useSessionStatus(): Status {
+export function useSessionStatus(): SessionStatus {
   return useSyncExternalStore(subscribe, () => status);
 }
 
 export function restoreSession(): void {
-  update('loading', null);
+  update(SessionStatus.Loading, null);
   refresh().catch(() => {});
 }
 
@@ -45,7 +47,7 @@ export function logOut(): Promise<void> {
       }
     }
     endSession();
-    otherTabs.postMessage('logged-out');
+    otherTabs.postMessage(loggedOutMessage);
   });
 }
 
@@ -54,6 +56,9 @@ export function changePassword(
 ): Promise<void> {
   return oneTabAtATime(async () => {
     await postAsUser('change-password', passwords);
+    if (status === SessionStatus.MustChangePassword) {
+      update(SessionStatus.LoggedIn, null);
+    }
   });
 }
 
@@ -95,16 +100,16 @@ function refresh(): Promise<void> {
 async function renewAccessToken(): Promise<void> {
   const logoutsBefore = logouts;
   try {
-    const accessToken = await readToken(await postAuth('refresh'));
+    const login = await readLogin(await postAuth('refresh'));
     if (logouts !== logoutsBefore) {
       throw new HttpError(401, { message: 'Login required' });
     }
-    update('logged-in', accessToken);
+    startLogin(login);
   } catch (error) {
     if (isLoginRequired(error)) {
-      update('logged-out', null);
-    } else if (status === 'loading') {
-      update('unreachable', null);
+      update(SessionStatus.LoggedOut, null);
+    } else if (status === SessionStatus.Loading) {
+      update(SessionStatus.Unreachable, null);
     }
     throw error;
   }
@@ -112,7 +117,7 @@ async function renewAccessToken(): Promise<void> {
 
 function startSession(path: string, body: unknown): Promise<void> {
   return oneTabAtATime(async () =>
-    update('logged-in', await readToken(await postAuth(path, body))),
+    startLogin(await readLogin(await postAuth(path, body))),
   );
 }
 
@@ -131,7 +136,7 @@ async function postAsUser(path: string, body?: unknown): Promise<Response> {
 
 function endSession(): void {
   logouts++;
-  update('logged-out', null);
+  update(SessionStatus.LoggedOut, null);
 }
 
 function postAuth(
@@ -148,9 +153,20 @@ function postAuth(
   });
 }
 
-async function readToken(response: Response): Promise<string> {
-  const { accessToken }: Schemas['AccessTokenBody'] = await response.json();
-  return accessToken;
+function readLogin(response: Response): Promise<Schemas['AccessTokenBody']> {
+  return response.json();
+}
+
+function startLogin({
+  accessToken,
+  mustChangePassword,
+}: Schemas['AccessTokenBody']): void {
+  update(
+    mustChangePassword
+      ? SessionStatus.MustChangePassword
+      : SessionStatus.LoggedIn,
+    accessToken,
+  );
 }
 
 function authorization(
@@ -169,7 +185,7 @@ function isLoginRequired(error: unknown): boolean {
   return error instanceof HttpError && error.status === 401;
 }
 
-function update(next: Status, accessToken: string | null): void {
+function update(next: SessionStatus, accessToken: string | null): void {
   setAccessToken(accessToken);
   status = next;
   listeners.forEach((listener) => listener());

@@ -80,7 +80,7 @@ SPA and API share one origin, so CORS stays off.
 |---|-------|--------|------------|-----------|
 | 1 | Template structure and CI | DONE | D-2 | gate and CI green |
 | 2 | Production-ready server and security baseline | DONE | 1, D-8 | gate green; Exit line of §5 |
-| 3 | Login | IN PROGRESS | 2, D-11, D-17, D-18 | gate green; Exit line of §6 |
+| 3 | Login | DONE | 2, D-11, D-17, D-18 | gate green; Exit line of §6 |
 | 4 | VPS deployment | NOT STARTED | 3, D-9, D-14 | gate and deployment check scripts green; Exit line of §7 |
 | 5 | Security verification and template docs | NOT STARTED | 4, D-13, D-15, D-16 | gate and browser tests green; Exit line of §8 |
 | 6 | Owner: trial deployment and publishing | NOT STARTED | 5 | Exit line of §9 |
@@ -107,6 +107,7 @@ SPA and API share one origin, so CORS stays off.
 | D-16 | ASVS gaps | The agent fixes those within the scope in §1 and records the rest as exceptions with a reason; the owner reviews them in the PR | DECIDED 2026-12-27 |
 | D-17 | Styling and UI components | Tailwind v4 with shadcn/ui; see below | DECIDED 2026-12-28 |
 | D-18 | Forms | React Hook Form with Zod; see below | DECIDED 2026-12-28 |
+| D-19 | Password set with `user:set-password` | Temporary: it works for 24 hours, and the user must replace it before anything else. The server enforces this. Added to P3-8, with a new column in `users` and `mustChangePassword` in the answer of `login`, `register` and `refresh` | DECIDED 2026-12-28 |
 
 ### D-5: access token storage
 The access token lives in a JavaScript variable in `client/src/lib/access-token.ts` and is lost on reload. The owner first asked for `localStorage`, then chose memory on 2026-12-27: any script in the page can read `localStorage`, and OWASP advises against storing session identifiers there.
@@ -298,7 +299,7 @@ Closed PR #3 (branch `phase/production-template/3-login`) holds an earlier versi
   - Files: about 4; `eslint.config.js`, `client/src/lib/safe-url.ts` with its test, `README.md`
   - Test: add `localStorage.getItem('x')` to a client file and run `npm run lint`; expect an error. Do the same with an import from `server/`, then remove both lines.
   - Verify: each blocked form fails lint when added and is then removed; tests cover a refused `javascript:` URL, also with capitals, spaces and control characters.
-- [ ] **P3-8 — Account recovery command**
+- [x] **P3-8 — Account recovery command**
   - Do: `npm run user:set-password`, run on the server, prompts for a new password and revokes all sessions. It never takes the password as an argument.
   - Files: about 8; `server/src/users/` (command, spec), `server/src/auth/` or `server/src/sessions/` where shared code must move, `server/test/` (e2e), `package.json`, `server/package.json`, `README.md`
   - Test: run the command for your own account and type a new password; it is not shown on screen. Login works only with the new password, and a browser that was logged in has to log in again after a reload.
@@ -518,6 +519,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-28 | 3 | P3-7b | The todo page has a "Log out" button. `logOut` in `client/src/lib/session.ts` waits for the browser lock, ends the session, and tells the other tabs through a `BroadcastChannel`; they drop their token and show the login page. A refresh that finishes after a logout discards its token; the test for this fails without that check. With an expired token it refreshes first. If the server cannot be reached, the page says so and stays logged in. Also checked with two tabs of the production build in Chrome 159 with a stubbed API: no CSP error. Tests added: 6 unit. Totals: 221 unit (163 server, 58 client), 138 e2e. The timing test in `password-hasher.spec.ts` failed a second time while the other gate commands ran next to it (first time: P3-7f), and passed alone. |
 | 2026-12-28 | 3 | P3-7c | New page `/change-password`, which needs a login and is linked from the todos. A wrong current password (403) and a refused new one show next to their field; afterwards you stay logged in. `changePassword` in `client/src/lib/session.ts` holds the browser lock: if another tab replaced the session cookie meanwhile, the server would end this session too. It shares the retry after a 401 with `logOut`. `showServerError` writes field names as words ("The new password"). Also checked on the production build in Chrome 159 with a stubbed API: no CSP error. Tests added: 10 unit. Totals: 231 unit (163 server, 68 client), 138 e2e. |
 | 2026-12-28 | 3 | P3-7d | In `client/`, ESLint refuses `dangerouslySetInnerHTML`, `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `eval`, `new Function`, code as text in timers, and `localStorage` and `sessionStorage`, also through `window` and by destructuring. Tests may use the last two, to check that they stay empty. The ban on imports between `client/` and `server/` still works in both directions. Each form was added, failed lint and was removed. New `safeUrl` in `client/src/lib/safe-url.ts` allows only full `http:`, `https:` and `mailto:` addresses; no page has links from user input yet. Tests added: 23 unit. Totals: 254 unit (163 server, 91 client), 138 e2e. |
+| 2026-12-28 | 3 | P3-8 | `npm run user:set-password -- <email>` asks twice for a password without showing it, applies the registration rules, then saves it and ends all sessions of the account in one transaction. It refuses a password as an argument, needs a terminal, and runs the built server (`dist`). Added at the owner's request during the review (D-19): the password is temporary. It works for 24 hours (`users.temporary_password_expires_at`), and the access token then carries a mark with which the global guard refuses everything except changing the password and logging out; new routes are refused too. The page shows only the form to change it. `change-password` now refuses the current password as the new one, for everybody. For the Exit line, e2e now also refuses an `alg: none` token. Checked with the real command, API and page against the test database. The page's session statuses are constants in `client/src/lib/session-status.ts`, at the owner's request. Tests added: 9 unit, 16 e2e. Totals: 263 unit (167 server, 96 client), 154 e2e. |
 
 ## 14. Nginx example (P4-1)
 

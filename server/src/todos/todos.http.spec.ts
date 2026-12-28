@@ -22,7 +22,12 @@ describe('/api/todos', () => {
         { provide: APP_GUARD, useClass: LoginGuard },
         {
           provide: AccessTokens,
-          useValue: { verify: async (token: string) => Number(token) },
+          useValue: {
+            verify: async (token: string) => ({
+              userId: Number(token),
+              mustChangePassword: false,
+            }),
+          },
         },
       ],
     }).compile();

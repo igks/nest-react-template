@@ -5,11 +5,13 @@ export class FakeBrowser {
   online = true;
   reused = false;
   acceptAccessTokens = true;
+  temporaryPassword = false;
   refreshAnswers: Promise<void> = Promise.resolve();
   readonly requests: string[] = [];
   private current: string | null = null;
   private count = 0;
   private readonly accessTokens = new Set<string>();
+  private readonly limitedTokens = new Set<string>();
 
   logIn(): void {
     this.cookie = this.current = `refresh-${++this.count}`;
@@ -109,7 +111,11 @@ export class FakeBrowser {
           details: ['newPassword is too common'],
         });
       }
+      this.temporaryPassword = false;
       return new Response(null, { status: 204 });
+    }
+    if (this.limitedTokens.has(token)) {
+      return answer(403, { message: 'Change your password first' });
     }
     return answer(200, { items: [], nextCursor: null });
   }
@@ -117,7 +123,11 @@ export class FakeBrowser {
   private newAccessToken(): Response {
     const accessToken = `access-${++this.count}`;
     this.accessTokens.add(accessToken);
-    return answer(200, { accessToken });
+    const mustChangePassword = this.temporaryPassword;
+    if (mustChangePassword) {
+      this.limitedTokens.add(accessToken);
+    }
+    return answer(200, { accessToken, mustChangePassword });
   }
 }
 

@@ -202,6 +202,8 @@ export interface components {
         AccessTokenBody: {
             /** @description Valid for 10 minutes */
             accessToken: string;
+            /** @description The password is temporary. Until it is changed, this token only works for changing it and for logging out */
+            mustChangePassword: boolean;
         };
         LoginDto: {
             email: string;

@@ -2,6 +2,7 @@ import {
   type CanActivate,
   createParamDecorator,
   type ExecutionContext,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -9,6 +10,7 @@ import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import { AccessTokens } from './access-tokens.js';
 import { isPublic } from './public.js';
+import { allowsTemporaryPassword } from './temporary-password.js';
 
 const userIds = new WeakMap<Request, number>();
 
@@ -20,17 +22,24 @@ export class LoginGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    if (isPublic(this.reflector, [context.getHandler(), context.getClass()])) {
+    const targets = [context.getHandler(), context.getClass()];
+    if (isPublic(this.reflector, targets)) {
       return true;
     }
     const request = context.switchToHttp().getRequest<Request>();
     const [, token] =
       /^Bearer ([\w.-]+)$/i.exec(request.headers.authorization ?? '') ?? [];
-    const userId = token && (await this.accessTokens.verify(token));
-    if (!userId) {
+    const login = token && (await this.accessTokens.verify(token));
+    if (!login) {
       throw new UnauthorizedException('Login required');
     }
-    userIds.set(request, userId);
+    if (
+      login.mustChangePassword &&
+      !allowsTemporaryPassword(this.reflector, targets)
+    ) {
+      throw new ForbiddenException('Change your password first');
+    }
+    userIds.set(request, login.userId);
     return true;
   }
 }
