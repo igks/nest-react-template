@@ -53,7 +53,7 @@ Run them one after the other. `npm test` has a test that measures time, and `bui
 ### 0.6 Project rules
 - Base branch: `main` (D-1)
 - Services the gate needs: MySQL, for `npm run test:e2e`; its settings are in `.env.test`. The browser tests start their own MySQL and Nginx.
-- Extra checks: after a change in `deploy/<part>/`, `node deploy/<part>/check.js --once`. After adding a setting (P2-1), also those of `nginx`, `pm2`, `mysql` and `release`, because each starts the API with its own settings.
+- Extra checks: none. The scripts `deploy/<part>/check.js` are not part of development; the owner runs all of them before a deployment (P4-4), as `deploy/deploy-app.md` says. The one exception is P4-2, which writes new checks for Nginx and runs that script to see that they work.
 - Read-only files: every `.env*` file except `.env.example`
 - Generated files: `client/src/lib/api-schema.ts`
 - Skill install commands: none
@@ -102,7 +102,7 @@ mail link: APP_ORIGIN/reset-password#token=...
 | 1 | OWNER: preparation | DONE | none | Exit line of §4 |
 | 2 | Reset through the API | IN PROGRESS | 1 | gate green; Exit line of §5 |
 | 3 | Reset in the browser | NOT STARTED | 2 | gate green; Exit line of §6 |
-| 4 | Mail on the server | NOT STARTED | 3 | gate and `deploy/nginx/check.js` green; Exit line of §7 |
+| 4 | Mail on the server | NOT STARTED | 3 | gate green; Exit line of §7 |
 
 Do not set `MAIL_ENABLED=true` on a server before phase 4 is done.
 
@@ -154,7 +154,7 @@ Do not set `MAIL_ENABLED=true` on a server before phase 4 is done.
   - Test: automated tests only; no route sends mail yet
   - Verify: the spec runs against a real HTTP server on a free port and covers the exact request, both kinds of failure, both kinds of 429 and of 409, a redirect, a server that never answers, and errors without address, text or token. With fake timers: each delay, `Retry-After`, the end after 55 seconds also during an attempt, the same key for all attempts, the limit of 100, and a shutdown. `config.spec.ts` covers missing, invalid and empty values. The four `check.js --once` pass
 
-- [ ] **P2-2 — Ask for a link with `POST /api/auth/forgot-password`**
+- [x] **P2-2 — Ask for a link with `POST /api/auth/forgot-password`**
   - Do:
     - New migration for `password_resets`: the audit columns, `user_id` (foreign key, `ON DELETE CASCADE`, index), `token_hash` `binary(32)` unique, `expires_at` with an index.
     - New `server/src/password-resets/` with entity, service, module and an hourly cleanup of expired rows. The token is 32 random bytes in base64url, and only its SHA-256 is stored. Move `newToken` and `hashToken` out of `sessions.service.ts` into one shared file; do not copy them.
@@ -167,7 +167,7 @@ Do not set `MAIL_ENABLED=true` on a server before phase 4 is done.
   - Files: about 26; a migration, `server/src/password-resets/` (entity, service, module, cleanup, limits, specs), shared token file, `server/src/sessions/sessions.service.ts`, `server/src/auth/` (`expiring-map.ts`, `login-limits.ts`, DTO, controller, service, module), `server/test/` (`password-reset.e2e-spec.ts`, `login-required`, `csrf`), `deploy/nginx/` (2), `deploy/reference.md`, `docs/` (3), generated API types. If it grows past 30, make the Nginx part its own task
   - Ref: `server/src/sessions/` for the token, entity and cleanup
   - Test: run `npm run mail:catch` in one terminal, and `npm run dev` in another with the mail settings in your own `.env`; `.env.example` shows them. Ask for a link in the API documentation at the page's address: 202, and the mail appears at once. Then let the fake provider fail: the log shows the end after 1 minute, and a new request works. An unknown email: 202 and no mail. The link leads to the not-found page until P3-2
-  - Verify: e2e tests for the same status, headers and body for known and unknown emails; the answer comes while Resend has not answered yet; only the hash is in the table; an address in other letter case gets the mail at the stored address; a forged `Host` does not change the link; no fourth mail in an hour; no link after the daily limit, with the same answer, and links again on the next UTC day; 429 for one client and not for another; 403 when turned off or from another origin; a failed attempt followed by a good one; a mail that was given up does not count for the limit; two requests at once send one mail; deleting a user deletes the resets. `login-required` and `csrf` list the route. `node deploy/nginx/check.js --once` passes
+  - Verify: e2e tests for the same status, headers and body for known and unknown emails; the answer comes while Resend has not answered yet; only the hash is in the table; an address in other letter case gets the mail at the stored address; a forged `Host` does not change the link; no fourth mail in an hour; no link after the daily limit, with the same answer, and links again on the next UTC day; 429 for one client and not for another; 403 when turned off or from another origin; a failed attempt followed by a good one; a mail that was given up does not count for the limit; two requests at once send one mail; deleting a user deletes the resets. `login-required` and `csrf` list the route
 
 - [ ] **P2-3 — Set the password with `POST /api/auth/reset-password`**
   - Do:
@@ -242,7 +242,7 @@ Do not set `MAIL_ENABLED=true` on a server before phase 4 is done.
   - Files: about 9; `server/src/config/` (2), `deploy/nginx/` (`app-30-mail.conf`, `start.js`, `check.js`), `deploy/pm2/api.env.example`, `deploy/reference.md`, `docs/security/` (2)
   - Ref: `deploy/nginx/snippets/app-api-proxy.conf`
   - Test: `node deploy/nginx/check.js`, then send a `GET`, and a `POST` to another path, to the port of the mail server: both are refused
-  - Verify: the check runs against a server of its own in place of Resend and covers a mail that is passed on, another path, another method, a certificate for another name and one from an unknown CA (both refused), and that the port listens on loopback only. `config.spec.ts` covers both addresses in both environments. The check of `pm2` still finds "only localhost" in the systemd limits
+  - Verify: the check runs against a server of its own in place of Resend and covers a mail that is passed on, another path, another method, a certificate for another name and one from an unknown CA (both refused), and that the port listens on loopback only. `config.spec.ts` covers both addresses in both environments.
 
 - [ ] **P4-3 — Guides and records**
   - Do:
@@ -256,7 +256,7 @@ Do not set `MAIL_ENABLED=true` on a server before phase 4 is done.
   - Verify: `npm run format:check` passes; each changed ASVS row names a file that exists; `git grep "sends no mail"` finds nothing; `npm run project:setup` still works in a copy of the repo
 
 - [ ] **P4-4 — OWNER: send real mail from a server**
-  - Do: after P4-1, follow `deploy/mail.md` on a server, then set `MAIL_ENABLED=true` and restart
+  - Do: after P4-1, run all deployment checks as `deploy/deploy-app.md` shows, and continue only when they pass. Then follow `deploy/mail.md` on a server, then set `MAIL_ENABLED=true` and restart
   - Files: none in the repo, except corrections to `deploy/mail.md`
   - Test: reset the password of an account at two different mail services. The mail arrives within a minute, outside spam. Put a wrong token in `api.env` and restart, and ask for a link: the log has `mail given up` with the status. Repair the token, restart, and press "Send again": the mail arrives
   - Verify: from another computer, port 3011 of the server does not answer; `systemctl show pm2-app -p IPAddressDeny -p IPAddressAllow` still allows only localhost
@@ -319,3 +319,5 @@ Do not set `MAIL_ENABLED=true` on a server before phase 4 is done.
 | 2026-12-28 | none | none | Revised by the owner's wishes: Resend instead of Sender, because registering at Sender failed; a daily limit for all reset links (D-11); the test with real mail moved from phase 1 to P4-1, so it does not stop the coding. |
 | 2026-12-28 | 1 | P1-1 | Merged by the owner as d914814 (PR #15). CI passed. The ZAP scan did not start in time; its wait is now longer. |
 | 2026-12-28 | 2 | P2-1 | Approved: `MailSender` with retries, `ResendApi`, the mail settings, the fake mail provider and `npm run mail:catch`; 58 tests added. Unit 236 + 110, e2e 165, browser 5, and the checks of nginx, pm2, mysql and release pass. |
+| 2026-12-28 | 2 | P2-2 | Approved: `POST /api/auth/forgot-password`, the table `password_resets` with its cleanup, the limits and the reset mail; 31 tests added. Unit 242 + 110, e2e 190, browser 5. The checks of nginx, mysql and pm2 pass; the one of release was stopped at the owner's request. |
+| 2026-12-28 | none | none | By the owner's wish, the deployment checks are no longer part of development. They are now an important step before every deployment in the deployment guides. |

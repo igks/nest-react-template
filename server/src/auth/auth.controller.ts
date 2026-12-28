@@ -12,6 +12,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
+  ApiAcceptedResponse,
   ApiBearerAuth,
   ApiCreatedResponse,
   ApiDefaultResponse,
@@ -23,9 +24,11 @@ import { ErrorBody } from '../http/error-filter.js';
 import { AccessTokens } from './access-tokens.js';
 import { AuthService, type Login } from './auth.service.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
+import { ForgotPasswordDto } from './dto/forgot-password.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { AccessTokenBody, Account } from './dto/responses.js';
+import { ForgotPasswordService } from './forgot-password.service.js';
 import { CurrentUserId } from './login.guard.js';
 import { Public } from './public.js';
 import { RefreshGuard, RefreshToken } from './refresh.guard.js';
@@ -38,6 +41,7 @@ import { AllowTemporaryPassword } from './temporary-password.js';
 export class AuthController {
   constructor(
     private readonly auth: AuthService,
+    private readonly forgotPasswords: ForgotPasswordService,
     private readonly accessTokens: AccessTokens,
     private readonly cookie: RefreshCookie,
   ) {}
@@ -79,6 +83,18 @@ export class AuthController {
       this.cookie.read(request),
     );
     return this.answer(response, session);
+  }
+
+  @Post('forgot-password')
+  @Public()
+  @SameOrigin()
+  @HttpCode(HttpStatus.ACCEPTED)
+  @Header('Cache-Control', 'no-store')
+  @ApiAcceptedResponse({
+    description: 'A link is on its way if this email has an account',
+  })
+  forgotPassword(@Body() { email }: ForgotPasswordDto, @Ip() ip: string): void {
+    this.forgotPasswords.request(email, ip);
   }
 
   @Post('refresh')

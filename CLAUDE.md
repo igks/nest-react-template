@@ -12,7 +12,7 @@ npm run build && npm run api:check && npm run test:e2e
 npm run test:browser
 ```
 
-After a change in `deploy/`, also run `node deploy/<part>/check.js --once`. After a change to a route or DTO, run `npm run api:types` and commit `client/src/lib/api-schema.ts`.
+The scripts `deploy/<part>/check.js` are not part of development: they run before a deployment, see `deploy/deploy-app.md`. After a change to a route or DTO, run `npm run api:types` and commit `client/src/lib/api-schema.ts`.
 
 ## Rules
 

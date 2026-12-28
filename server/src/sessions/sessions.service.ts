@@ -1,8 +1,8 @@
-import { createHash, randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { LessThanOrEqual, Not, Repository } from 'typeorm';
 import { UnitOfWork } from '../database/unit-of-work.js';
+import { hashToken, newToken } from '../secret-token.js';
 import { ReplacedTokenEntity } from './replaced-token.entity.js';
 import { sessionExpiry } from './session-expiry.js';
 import { SessionEntity } from './session.entity.js';
@@ -125,12 +125,4 @@ export class SessionsService {
     const { affected } = await this.sessions.delete({ id });
     return affected ? { status: 'reused', userId } : { status: 'invalid' };
   }
-}
-
-function newToken(): string {
-  return randomBytes(32).toString('base64url');
-}
-
-function hashToken(token: string): Buffer {
-  return createHash('sha256').update(token).digest();
 }

@@ -4,8 +4,8 @@ This compares the template with the OWASP Application Security Verification Stan
 
 | Result                     | Number  |
 | -------------------------- | ------- |
-| Met                        | 160     |
-| Not applicable             | 83      |
+| Met                        | 164     |
+| Not applicable             | 79      |
 | Exception, with the reason | 10      |
 | **Total**                  | **253** |
 
@@ -60,19 +60,19 @@ Decide for each project if you accept these:
 
 ## V2 Validation and Business Logic
 
-| ID     | Level | Topic                                  | Result         | Why or where                                                                                                                            |
-| ------ | ----- | -------------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| V2.1.1 | 1     | Validation rules written down          | Met            | `docs/security/decisions.md`, part Input                                                                                                |
-| V2.1.2 | 2     | Rules for combined fields written down | Met            | `docs/security/decisions.md`, part Input                                                                                                |
-| V2.1.3 | 2     | Limits written down                    | Met            | `docs/security/decisions.md`, part Limits                                                                                               |
-| V2.2.1 | 1     | Validate input against rules           | Met            | Every body and query has a class with rules; unknown fields are refused. `server/src/app-setup.ts`, `server/test/todos.e2e-spec.ts`     |
-| V2.2.2 | 1     | Validate on the server                 | Met            | The API checks everything again. `server/test/auth.e2e-spec.ts`                                                                         |
-| V2.2.3 | 2     | Check combined fields                  | Met            | A new password must differ from the current one. `server/src/auth/auth.service.ts`                                                      |
-| V2.3.1 | 1     | Steps in the right order               | Met            | A temporary password must be replaced before anything else. `server/src/auth/login.guard.ts`, `server/test/login-required.e2e-spec.ts`  |
-| V2.3.2 | 2     | Enforce the documented limits          | Met            | Login, request and page size limits. `server/src/auth/login-limits.ts`, `server/src/http/hardening.ts`                                  |
-| V2.3.3 | 2     | Transactions                           | Met            | `server/src/database/unit-of-work.ts`, `server/test/unit-of-work.e2e-spec.ts`                                                           |
-| V2.3.4 | 2     | Lock limited goods                     | Not applicable | Nothing can be sold out or booked twice                                                                                                 |
-| V2.4.1 | 2     | Limits against automation              | Met            | Per client in Nginx, and per client and account in the API. `deploy/nginx/conf.d/app-00-limits.conf`, `server/src/auth/login-limits.ts` |
+| ID     | Level | Topic                                  | Result         | Why or where                                                                                                                                                                    |
+| ------ | ----- | -------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| V2.1.1 | 1     | Validation rules written down          | Met            | `docs/security/decisions.md`, part Input                                                                                                                                        |
+| V2.1.2 | 2     | Rules for combined fields written down | Met            | `docs/security/decisions.md`, part Input                                                                                                                                        |
+| V2.1.3 | 2     | Limits written down                    | Met            | `docs/security/decisions.md`, part Limits                                                                                                                                       |
+| V2.2.1 | 1     | Validate input against rules           | Met            | Every body and query has a class with rules; unknown fields are refused. `server/src/app-setup.ts`, `server/test/todos.e2e-spec.ts`                                             |
+| V2.2.2 | 1     | Validate on the server                 | Met            | The API checks everything again. `server/test/auth.e2e-spec.ts`                                                                                                                 |
+| V2.2.3 | 2     | Check combined fields                  | Met            | A new password must differ from the current one. `server/src/auth/auth.service.ts`                                                                                              |
+| V2.3.1 | 1     | Steps in the right order               | Met            | A temporary password must be replaced before anything else. `server/src/auth/login.guard.ts`, `server/test/login-required.e2e-spec.ts`                                          |
+| V2.3.2 | 2     | Enforce the documented limits          | Met            | Login, request and page size limits. `server/src/auth/login-limits.ts`, `server/src/http/hardening.ts`                                                                          |
+| V2.3.3 | 2     | Transactions                           | Met            | `server/src/database/unit-of-work.ts`, `server/test/unit-of-work.e2e-spec.ts`                                                                                                   |
+| V2.3.4 | 2     | Lock limited goods                     | Not applicable | Nothing can be sold out or booked twice                                                                                                                                         |
+| V2.4.1 | 2     | Limits against automation              | Met            | Per client in Nginx, and per client and account in the API. `deploy/nginx/conf.d/app-00-limits.conf`, `server/src/auth/login-limits.ts`, `server/src/auth/reset-link-limits.ts` |
 
 ## V3 Web Frontend Security
 
@@ -155,13 +155,13 @@ Decide for each project if you accept these:
 | V6.4.3  | 2     | Safe password reset                 | Met            | Only somebody with access to the server can do it. `server/src/users/set-password.command.ts`                                                                                         |
 | V6.4.4  | 2     | Lost second factor                  | Not applicable | No second factor                                                                                                                                                                      |
 | V6.5.1  | 2     | Codes work once                     | Not applicable | No codes                                                                                                                                                                              |
-| V6.5.2  | 2     | Codes are hashed                    | Not applicable | No codes                                                                                                                                                                              |
-| V6.5.3  | 2     | Codes are random                    | Not applicable | No codes                                                                                                                                                                              |
-| V6.5.4  | 2     | Codes are long enough               | Not applicable | No codes                                                                                                                                                                              |
+| V6.5.2  | 2     | Codes are hashed                    | Met            | Reset links: 256 random bits, stored as SHA-256. `server/src/secret-token.ts`, `server/test/password-reset.e2e-spec.ts`                                                               |
+| V6.5.3  | 2     | Codes are random                    | Met            | Reset links: from `node:crypto`. `server/src/secret-token.ts`                                                                                                                         |
+| V6.5.4  | 2     | Codes are long enough               | Met            | Reset links: 256 bits. `server/src/secret-token.ts`                                                                                                                                   |
 | V6.5.5  | 2     | Codes expire                        | Not applicable | No codes                                                                                                                                                                              |
 | V6.6.1  | 2     | Codes by phone                      | Not applicable | No codes                                                                                                                                                                              |
 | V6.6.2  | 2     | Codes belong to one request         | Not applicable | No codes                                                                                                                                                                              |
-| V6.6.3  | 2     | Codes cannot be guessed             | Not applicable | No codes                                                                                                                                                                              |
+| V6.6.3  | 2     | Codes cannot be guessed             | Met            | Reset links: 256 bits, and limits for each client and account. `server/src/auth/reset-link-limits.ts`                                                                                 |
 | V6.8.1  | 2     | Several identity providers          | Not applicable | No identity provider                                                                                                                                                                  |
 | V6.8.2  | 2     | Signatures of identity providers    | Not applicable | No identity provider                                                                                                                                                                  |
 | V6.8.3  | 2     | SAML                                | Not applicable | No SAML                                                                                                                                                                               |
@@ -343,7 +343,7 @@ Decide for each project if you accept these:
 | V16.2.5 | 2     | No secrets in logs                  | Met           | `server/src/logging/logger.spec.ts`                                                                                                                                     |
 | V16.3.1 | 2     | Log every login action              | Met           | `server/src/auth/auth.service.ts`, `server/test/auth.e2e-spec.ts`                                                                                                       |
 | V16.3.2 | 2     | Log refused access                  | Met           | The request line has the path, client address and status 401, 403 or 404. `server/src/http/request-log.ts`                                                              |
-| V16.3.3 | 2     | Log attempts to get around controls | Met           | Reused tokens and login limits as security events; other refusals in the request line. `server/src/auth/auth.service.ts`                                                |
+| V16.3.3 | 2     | Log attempts to get around controls | Met           | Reused tokens, login limits and limits for reset links as security events; other refusals in the request line. `server/src/auth/auth.service.ts`                        |
 | V16.3.4 | 2     | Log unexpected errors               | Met           | `server/src/http/error-filter.ts`                                                                                                                                       |
 | V16.4.1 | 2     | No log injection                    | Met           | JSON encodes every value. `server/src/logging/logger.ts`                                                                                                                |
 | V16.4.2 | 2     | Logs cannot be changed              | **Exception** | Only root and the user `app` can read the logs, but `app` writes them, so someone who takes over the API could change them. See V16.4.3. `deploy/server/logrotate.conf` |

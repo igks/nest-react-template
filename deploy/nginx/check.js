@@ -287,6 +287,8 @@ async function checkLimits() {
     ['a fake IP', login, { 'X-Forwarded-For': '203.0.113.9' }],
     ['register', '/api/auth/register'],
     ['change-password', '/api/auth/change-password'],
+    ['forgot-password', '/api/auth/forgot-password'],
+    ['reset-password', '/api/auth/reset-password'],
   ]) {
     await check(`${name} does not avoid that limit`, async () => {
       isLimited(await post('127.0.0.2', url, headers));

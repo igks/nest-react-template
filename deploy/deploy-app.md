@@ -2,10 +2,27 @@
 
 For a server that is ready: Node.js, MySQL, Nginx, certbot and PM2 work, and the domain points to it. If not, start with [prepare-server.md](prepare-server.md).
 
+- **[Before every deployment](#before-every-deployment): the deployment checks**
 - [First deployment](#first-deployment): steps 1 to 6, once
 - [Every new release](#every-new-release): three commands
 - [Go back to an earlier release](#go-back-to-an-earlier-release)
 - [Daily use](#daily-use)
+
+## Before every deployment
+
+**Important: run the deployment checks first, and deploy only when all of them pass.** They try the files in `deploy/` with the built app: the limits and headers of Nginx, the rights in MySQL, restarts, backups, and going back after a failed release. `npm test` tests none of this and CI only a small part, so a mistake would first show on your server.
+
+On your computer, with your changes committed and `.env.test` in place:
+
+```bash
+npm ci
+npm run build
+for part in nginx mysql pm2 backup release server; do
+  node "deploy/$part/check.js" --once || { echo "FAILED: $part. Do not deploy."; break; }
+done
+```
+
+This takes a few minutes. Every part has to end with "All checks passed". What each one does is in [reference.md](reference.md#the-check-scripts).
 
 ## First deployment
 
@@ -163,7 +180,7 @@ Run each line once only, and the second one only when that file is there. `app-0
 
 ## Every new release
 
-On your computer, then on the server:
+**Run the [deployment checks](#before-every-deployment) first.** Then on your computer, and after that on the server:
 
 ```bash
 deploy/release/package.sh

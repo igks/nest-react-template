@@ -25,6 +25,8 @@ The server checks all input; the browser only helps the user. A field that is no
 | ------------------------------ | ---------------------------------------------------- | --------------------------------------------- |
 | failed logins                  | 5 per account and 20 per client, then growing delays | `server/src/auth/login-limits.ts`             |
 | password requests              | 10 a minute per client                               | `deploy/nginx/conf.d/app-00-limits.conf`      |
+| requests for a reset link      | 20 an hour per client                                | `server/src/auth/reset-link-limits.ts`        |
+| mails with a reset link        | 3 an hour per account, 80 a day in total             | the same file                                 |
 | API requests                   | 10 a second and 300 a minute per client              | the same file, `server/src/http/hardening.ts` |
 | size of a request              | 16 KB                                                | `server/src/http/hardening.ts`                |
 | time for a request             | 30 seconds                                           | `server/src/http/hardening.ts`                |
@@ -46,6 +48,8 @@ There are three ways to a session, and no others:
 The e2e test in `server/test/login-required.e2e-spec.ts` fails when another route answers without a login. There is no second factor; see the exceptions in [asvs.md](asvs.md).
 
 **Words that make a password easy to guess** are in `server/src/auth/context-words.ts`: the name of the app and words like "password" and "admin". A new password is refused when fewer than 8 letters and digits are left without them. Add your company and product names there.
+
+**A reset link** works for 10 minutes and gives no session. `forgot-password` answers the same for every email, before it looks for the account, and never says that a mail could not be sent. The link goes to the stored address and is built from `APP_ORIGIN`, never from the request. Several links work side by side, so nobody can break the link of somebody else by asking for a new one. Registration does say when an email already has an account.
 
 **No lockout.** Failed logins only cause delays, of at most a minute per account, and an address that the owner used in the last 30 days has its own count. So nobody can lock somebody else out.
 
@@ -72,6 +76,7 @@ There are no roles. Everybody who is logged in has the same rights, over their o
 | ---------------------------- | ----------------------------------------------------------------------------- |
 | health checks                | everybody                                                                     |
 | register, log in, refresh    | everybody; `refresh` needs the session cookie                                 |
+| ask for a reset link         | everybody; it goes to the address of the account                              |
 | log out, change the password | the logged-in user, also with a temporary password                            |
 | own account (`me`)           | the logged-in user                                                            |
 | todos                        | the user they belong to; those of others answer 404, as if they did not exist |
@@ -95,6 +100,7 @@ Only `jose`, `@node-rs/argon2`, Node.js, OpenSSL and GPG do cryptography. Nobody
 | ---------------------------------------- | ---------------------------------- | ---------------------------------------------- | -------------------------------- | -------------------------------------------------------------------------- |
 | `ACCESS_TOKEN_KEY`                       | HMAC-SHA-256, 256 bits             | signing access tokens; nothing else            | the API                          | every year and after a leak; see [rotate-secrets.md](../rotate-secrets.md) |
 | session tokens                           | 256 random bits, stored as SHA-256 | recognizing a session                          | the user's browser               | by themselves, at every refresh                                            |
+| tokens in reset links                    | 256 random bits, stored as SHA-256 | choosing a new password                        | the user's mailbox               | by themselves, after 10 minutes                                            |
 | password hashes                          | Argon2id, 19 MiB, 2 rounds         | checking passwords; they cannot be turned back | the database                     | with the password                                                          |
 | TLS certificate and its key              | chosen by certbot                  | HTTPS                                          | Nginx                            | by certbot, before the certificate ends                                    |
 | backup key pair                          | GPG's default, with AES            | reading backups                                | public: the server; private: you | after a leak; keep the old one as long as its backups                      |
@@ -127,7 +133,7 @@ The API itself connects to nothing outside the server, and systemd blocks it. Us
 
 An access token is signed, not encrypted: everybody who has one can read the user ID in it. So put nothing else in it.
 
-**Retention.** Accounts and todos stay until they are deleted, ended sessions for at most an hour, backups for 14 days. Deleting a user deletes their todos and sessions; the backups forget them 14 days later. There is no button for it yet. The database files are not encrypted on the disk; choose a server with an encrypted disk if your data needs it, and check which privacy laws apply to your project.
+**Retention.** Accounts and todos stay until they are deleted, ended sessions and expired reset links for at most an hour, backups for 14 days. Deleting a user deletes their todos and sessions; the backups forget them 14 days later. There is no button for it yet. The database files are not encrypted on the disk; choose a server with an encrypted disk if your data needs it, and check which privacy laws apply to your project.
 
 ## Logs
 
