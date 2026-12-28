@@ -78,7 +78,7 @@ jobs:
       - name: Start the production build behind Nginx
         run: |
           node e2e/serve.js > "$RUNNER_TEMP/serve.log" 2>&1 &
-          for _ in $(seq 60); do
+          for _ in $(seq 180); do
             if grep -q 'production build runs' "$RUNNER_TEMP/serve.log"; then exit 0; fi
             sleep 1
           done
