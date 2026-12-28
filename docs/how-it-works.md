@@ -22,7 +22,7 @@ A login ends after 7 days without use, and after 30 days at most. The API delete
 
 ### Login by default
 
-Every API route needs an access token unless it is marked with `@Public()` from `server/src/auth/public.ts`. The public routes are `register`, `login`, `refresh`, `forgot-password` and the health checks; an e2e test fails when another route answers without a login. `refresh` checks the session cookie instead.
+Every API route needs an access token unless it is marked with `@Public()` from `server/src/auth/public.ts`. The public routes are `register`, `login`, `refresh`, `forgot-password`, `reset-password` and the health checks; an e2e test fails when another route answers without a login. `refresh` checks the session cookie instead.
 
 ### Requests from other sites
 
@@ -37,6 +37,8 @@ The page is `/change-password`, linked from the todos. `POST /api/auth/change-pa
 With `MAIL_ENABLED=true`, `POST /api/auth/forgot-password` with an email always answers 202, before the API looks for an account. If there is one, it gets a mail with a link right away. The link works for 10 minutes. Its token comes after `#`, so the browser never sends it to a server as part of an address; the database has only its SHA-256 hash. With mail turned off, the answer is 403.
 
 When the mail service fails, the API tries again after 2, 4, 8 and 16 seconds and stops within a minute. The answer cannot say so, because that would show that the account exists; the log has `mail given up`. The limits are in `server/src/auth/reset-link-limits.ts`: 3 mails an hour per account and 80 a day for the whole app, both without telling the user, and 20 requests an hour per IP, then 429. They are in memory, like the login limits. The 80 fit the free plan of Resend, which sends 100 mails a day; raise the number together with your plan.
+
+`POST /api/auth/reset-password` takes the token and a new password. In one transaction it sets the password, uses up the link, ends the other links of the account and ends all its sessions. Then the user gets a mail that the password was changed, and has to log in. A used, expired or unknown link gives 400, always with the same message; a refused password does not use up the link.
 
 `server/src/mail/resend-api.ts` is the only file that knows Resend. To use another mail service, change that file, its test and `e2e/fake-mail-provider.js`.
 

@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { jest } from '@jest/globals';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { Test } from '@nestjs/testing';
@@ -8,6 +9,8 @@ import { AppModule } from '../src/app.module.js';
 import { AppConfig } from '../src/config/app-config.js';
 import { loadAppConfig } from '../src/config/load-config.js';
 import { PasswordResetEntity } from '../src/password-resets/password-reset.entity.js';
+import { SessionEntity } from '../src/sessions/session.entity.js';
+import { SessionsService } from '../src/sessions/sessions.service.js';
 import { UserEntity } from '../src/users/user.entity.js';
 import { MailServer, until } from './support/mail-server.js';
 import { pageHeaders } from './support/page-headers.js';
@@ -296,6 +299,235 @@ describe('password reset by email', () => {
         app = open;
       }
       expect(await resets.countBy({ userId: id })).toBe(0);
+    });
+  });
+
+  describe('reset-password', () => {
+    const refused = {
+      statusCode: 400,
+      message: 'This link no longer works. Ask for a new one.',
+    };
+    let sessions: Repository<SessionEntity>;
+
+    beforeEach(() => {
+      sessions = app.get(DataSource).getRepository(SessionEntity);
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    const post = (path: string) =>
+      request(app.getHttpServer())
+        .post(`/api/auth/${path}`)
+        .set(pageHeaders(app))
+        .set('X-Forwarded-For', newAddress());
+
+    const login = (email: string, password: string) =>
+      post('login').send({ email, password });
+
+    const reset = (token: unknown, newPassword: unknown = randomUUID()) =>
+      post('reset-password').send({ token, newPassword });
+
+    async function register() {
+      const email = newEmail();
+      const password = randomUUID();
+      const response = await post('register')
+        .send({ email, password })
+        .expect(201);
+      const cookie = response.get('Set-Cookie')![0]!.split(';')[0]!;
+      const { id } = await users.findOneByOrFail({ email });
+      return { id, email, password, cookie };
+    }
+
+    async function newLink(email: string): Promise<string> {
+      const before = events('password reset mail sent').length;
+      await askForLink(email).expect(202);
+      await until(() => events('password reset mail sent').length > before);
+      return tokenIn(mailServer.sentTo(email).at(-1)!.text);
+    }
+
+    async function expectUnchanged(account: {
+      id: number;
+      email: string;
+      password: string;
+    }) {
+      expect(await sessions.countBy({ userId: account.id })).toBe(1);
+      await login(account.email, account.password).expect(200);
+    }
+
+    it('sets the password, ends all sessions and tells the user', async () => {
+      const account = await register();
+      const other = await register();
+      await login(account.email, account.password).expect(200);
+      const token = await newLink(account.email);
+      const newPassword = randomUUID();
+
+      const response = await reset(token, newPassword)
+        .set('Cookie', account.cookie)
+        .expect(204);
+
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(response.get('Set-Cookie')).toEqual([
+        expect.stringMatching(/^refresh=;.*Expires=Thu, 01 Jan 1970/),
+      ]);
+      expect(await sessions.countBy({ userId: account.id })).toBe(0);
+      expect(await resets.countBy({ userId: account.id })).toBe(0);
+      await post('refresh').set('Cookie', account.cookie).expect(401);
+      await login(account.email, account.password).expect(401);
+      const { body } = await login(account.email, newPassword).expect(200);
+      expect(body.mustChangePassword).toBe(false);
+      await expectUnchanged(other);
+
+      await until(() => mailServer.sentTo(account.email).length === 2);
+      const { subject, text } = mailServer.sentTo(account.email)[1]!;
+      expect(subject).toBe('Your password was changed');
+      expect(text).not.toContain('#');
+      expect(mailServer.sentTo(other.email)).toEqual([]);
+    });
+
+    it('gives the same answer for a used, expired and unknown link', async () => {
+      const account = await register();
+      const used = await newLink(account.email);
+      const password = randomUUID();
+      await reset(used, password).expect(204);
+      const expired = await newLink(account.email);
+      await resets.update(
+        { userId: account.id },
+        { expiresAt: new Date(Date.now() - 1) },
+      );
+      await login(account.email, password).expect(200);
+
+      for (const token of [used, expired, 'A'.repeat(43), '']) {
+        await reset(token).expect(400, refused);
+      }
+      await expectUnchanged({ ...account, password });
+    });
+
+    it('lets one of two requests at once use a link', async () => {
+      const { email } = await register();
+      const token = await newLink(email);
+      const passwords = [randomUUID(), randomUUID()];
+      const answers = await Promise.all(
+        passwords.map((password) => reset(token, password)),
+      );
+      const statuses = answers.map(({ status }) => status);
+      expect(statuses.toSorted()).toEqual([204, 400]);
+      await login(email, passwords[statuses.indexOf(204)]!).expect(200);
+      await login(email, passwords[statuses.indexOf(400)]!).expect(401);
+    });
+
+    it('ends the other links of the account', async () => {
+      const account = await register();
+      const other = await register();
+      const first = await newLink(account.email);
+      const second = await newLink(account.email);
+      const others = await newLink(other.email);
+      await reset(first).expect(204);
+      await reset(second).expect(400, refused);
+      await reset(others).expect(204);
+    });
+
+    it('lets one of two links win when both are used at once', async () => {
+      const { email } = await register();
+      const tokens = [await newLink(email), await newLink(email)];
+      const answers = await Promise.all(tokens.map((token) => reset(token)));
+      expect(answers.map(({ status }) => status).toSorted()).toEqual([
+        204, 400,
+      ]);
+    });
+
+    it.each([
+      ['too short', 'short'],
+      ['too common', 'password1234'],
+      ['no text', 123_456_789_012],
+    ])(
+      'refuses a password that is %s, and keeps the link',
+      async (_case, bad) => {
+        const account = await register();
+        const token = await newLink(account.email);
+        const { body } = await reset(token, bad).expect(400);
+        expect(body.details.join()).toContain('newPassword');
+        await expectUnchanged(account);
+        await reset(token).expect(204);
+      },
+    );
+
+    it.each([
+      ['nothing', undefined],
+      ['a list', ['A']],
+      ['a long text', 'A'.repeat(129)],
+    ])('refuses %s as a token', async (_case, token) => {
+      const { body } = await reset(token).expect(400);
+      expect(body.details.join()).toContain('token');
+    });
+
+    it('replaces a temporary password', async () => {
+      const { id, email } = await register();
+      await users.update({ id }, { temporaryPasswordExpiresAt: new Date(0) });
+      const newPassword = randomUUID();
+      await reset(await newLink(email), newPassword).expect(204);
+      const { body } = await login(email, newPassword).expect(200);
+      expect(body.mustChangePassword).toBe(false);
+    });
+
+    it('changes nothing when the sessions cannot be ended', async () => {
+      const account = await register();
+      const token = await newLink(account.email);
+      const endAll = jest
+        .spyOn(app.get(SessionsService), 'endAll')
+        .mockRejectedValueOnce(new Error('MySQL is down'));
+      await reset(token).expect(500);
+      expect(endAll).toHaveBeenCalledTimes(1);
+      await expectUnchanged(account);
+      expect(mailServer.sentTo(account.email)).toHaveLength(1);
+      await reset(token).expect(204);
+    });
+
+    it('counts also when the user cannot be told', async () => {
+      const { email } = await register();
+      const token = await newLink(email);
+      const newPassword = randomUUID();
+      mailServer.answer = () => 422;
+      await reset(token, newPassword).expect(204);
+      await until(() => events('mail given up').length === 1);
+      await login(email, newPassword).expect(200);
+    });
+
+    it('logs the reset and the failure, without secrets', async () => {
+      const { id, email } = await register();
+      const token = await newLink(email);
+      const newPassword = randomUUID();
+      logs.length = 0;
+      await reset(token, newPassword).expect(204);
+      await reset(token, newPassword).expect(400);
+      expect(events('password reset')).toEqual([
+        { event: 'password reset', userId: id },
+      ]);
+      expect(events('password reset failed')).toEqual([
+        { event: 'password reset failed' },
+      ]);
+      const text = JSON.stringify(logs);
+      for (const secret of [token, newPassword, email]) {
+        expect(text).not.toContain(secret);
+      }
+    });
+
+    it('is closed when mail is turned off', async () => {
+      const account = await register();
+      const token = await newLink(account.email);
+      const open = app;
+      ({ app } = await start(null));
+      try {
+        await reset(token).expect(403, {
+          statusCode: 403,
+          message: 'Password reset by email is turned off',
+        });
+      } finally {
+        await app.close();
+        app = open;
+      }
+      await expectUnchanged(account);
     });
   });
 

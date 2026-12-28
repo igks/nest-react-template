@@ -12,6 +12,7 @@ import { LoginGuard } from './login.guard.js';
 import { LoginLimits } from './login-limits.js';
 import { RefreshCookie } from './refresh-cookie.js';
 import { ResetLinkLimits } from './reset-link-limits.js';
+import { ResetPasswordService } from './reset-password.service.js';
 
 @Module({
   imports: [MailModule, PasswordResetsModule, SessionsModule, UsersModule],
@@ -23,6 +24,7 @@ import { ResetLinkLimits } from './reset-link-limits.js';
     LoginLimits,
     RefreshCookie,
     ResetLinkLimits,
+    ResetPasswordService,
     { provide: APP_GUARD, useClass: LoginGuard },
   ],
 })

@@ -55,6 +55,7 @@ describe('login by default', () => {
       'login',
       'register',
       'refresh',
+      'reset-password',
     ];
     const open: string[] = [];
     const { paths } = createApiDocument(app);
@@ -103,6 +104,7 @@ describe('login by default', () => {
       'post /api/auth/forgot-password',
       'post /api/auth/login',
       'post /api/auth/register',
+      'post /api/auth/reset-password',
     ]);
   });
 });

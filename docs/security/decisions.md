@@ -17,7 +17,7 @@ The server checks all input; the browser only helps the user. A field that is no
 | `limit`           | a whole number from 1 to 100                                                                              |
 | `cursor`          | only what the API gave as `nextCursor`                                                                    |
 
-**Combined rules:** a new password must differ from the current one. No other fields depend on each other. When you add some, such as a start and an end date, write the rule here and check it on the server.
+**Combined rules:** when a user changes the password, the new one must differ from the current one. After a reset link this is not checked: the user does not know the current one, and the answer would tell a stranger something about it. No other fields depend on each other. When you add some, such as a start and an end date, write the rule here and check it on the server.
 
 ## Limits
 
@@ -33,7 +33,7 @@ The server checks all input; the browser only helps the user. A field that is no
 | todos in one answer            | 100                                                  | `server/src/todos/dto/list-todos.query.ts`    |
 | todos per user, users in total | none; add one when a project needs it                |                                               |
 
-**Expensive work.** Hashing a password takes about 20 MB of memory and much more processor time than any other request. It happens at registration, login and a password change, which is why those have the strictest limits. Everything else is a short query with an index. Work that takes longer than a few seconds, such as an export, should not run inside a request.
+**Expensive work.** Hashing a password takes about 20 MB of memory and much more processor time than any other request. It happens at registration, login, a password change and a reset with a link that works, which is why those have the strictest limits. Everything else is a short query with an index. Work that takes longer than a few seconds, such as an export, should not run inside a request.
 
 ## Login
 
@@ -49,22 +49,23 @@ The e2e test in `server/test/login-required.e2e-spec.ts` fails when another rout
 
 **Words that make a password easy to guess** are in `server/src/auth/context-words.ts`: the name of the app and words like "password" and "admin". A new password is refused when fewer than 8 letters and digits are left without them. Add your company and product names there.
 
-**A reset link** works for 10 minutes and gives no session. `forgot-password` answers the same for every email, before it looks for the account, and never says that a mail could not be sent. The link goes to the stored address and is built from `APP_ORIGIN`, never from the request. Several links work side by side, so nobody can break the link of somebody else by asking for a new one. Registration does say when an email already has an account.
+**A reset link** works for 10 minutes and gives no session. `forgot-password` answers the same for every email, before it looks for the account, and never says that a mail could not be sent. The link goes to the stored address and is built from `APP_ORIGIN`, never from the request. It works once, and using it ends the other links of the account. Several links work side by side until then, so nobody can break the link of somebody else by asking for a new one. After a reset the owner gets a mail about it. Registration does say when an email already has an account.
 
 **No lockout.** Failed logins only cause delays, of at most a minute per account, and an address that the owner used in the last 30 days has its own count. So nobody can lock somebody else out.
 
 ## Sessions
 
-| Rule                         | Value                                                                    |
-| ---------------------------- | ------------------------------------------------------------------------ |
-| without use                  | ends after 7 days                                                        |
-| at most                      | 30 days, however often it is used                                        |
-| access token                 | 10 minutes; also the time that one keeps working after the session ended |
-| sessions per account         | no limit, so that a login never ends one on another device               |
-| one browser                  | one session: a new login ends the one before                             |
-| a changed password           | ends all other sessions                                                  |
-| a password set on the server | ends all sessions                                                        |
-| an old refresh token         | ends its session, because it may be stolen                               |
+| Rule                             | Value                                                                    |
+| -------------------------------- | ------------------------------------------------------------------------ |
+| without use                      | ends after 7 days                                                        |
+| at most                          | 30 days, however often it is used                                        |
+| access token                     | 10 minutes; also the time that one keeps working after the session ended |
+| sessions per account             | no limit, so that a login never ends one on another device               |
+| one browser                      | one session: a new login ends the one before                             |
+| a changed password               | ends all other sessions                                                  |
+| a password set with a reset link | ends all sessions, also in this browser                                  |
+| a password set on the server     | ends all sessions                                                        |
+| an old refresh token             | ends its session, because it may be stolen                               |
 
 **Why so long?** NIST SP 800-63B advises a new login after at most 30 days for a login with one factor, which is what the template has. An app with sensitive data should use shorter times, such as 1 hour without use and 24 hours at most, together with a second factor. Both times are in `server/src/sessions/session-expiry.ts`.
 
@@ -72,25 +73,26 @@ The e2e test in `server/test/login-required.e2e-spec.ts` fails when another rout
 
 There are no roles. Everybody who is logged in has the same rights, over their own data only.
 
-| What                         | Who                                                                           |
-| ---------------------------- | ----------------------------------------------------------------------------- |
-| health checks                | everybody                                                                     |
-| register, log in, refresh    | everybody; `refresh` needs the session cookie                                 |
-| ask for a reset link         | everybody; it goes to the address of the account                              |
-| log out, change the password | the logged-in user, also with a temporary password                            |
-| own account (`me`)           | the logged-in user                                                            |
-| todos                        | the user they belong to; those of others answer 404, as if they did not exist |
-| set a password, end sessions | somebody with access to the server                                            |
+| What                          | Who                                                                           |
+| ----------------------------- | ----------------------------------------------------------------------------- |
+| health checks                 | everybody                                                                     |
+| register, log in, refresh     | everybody; `refresh` needs the session cookie                                 |
+| choose a password with a link | whoever has a link that works                                                 |
+| ask for a reset link          | everybody; it goes to the address of the account                              |
+| log out, change the password  | the logged-in user, also with a temporary password                            |
+| own account (`me`)            | the logged-in user                                                            |
+| todos                         | the user they belong to; those of others answer 404, as if they did not exist |
+| set a password, end sessions  | somebody with access to the server                                            |
 
-| Field                               | Read     | Write                           |
-| ----------------------------------- | -------- | ------------------------------- |
-| todo: `title`                       | its user | its user, when adding it        |
-| todo: `done`                        | its user | its user                        |
-| todo: `id`, `createdAt`             | its user | nobody; the server sets them    |
-| todo: the user it belongs to        | nobody   | nobody; it comes from the login |
-| account: `id`, `email`, `createdAt` | its user | nobody after the registration   |
-| account: password hash              | nobody   | through a password change only  |
-| `created_by`, `updated_by`          | nobody   | nobody; the server sets them    |
+| Field                               | Read     | Write                                          |
+| ----------------------------------- | -------- | ---------------------------------------------- |
+| todo: `title`                       | its user | its user, when adding it                       |
+| todo: `done`                        | its user | its user                                       |
+| todo: `id`, `createdAt`             | its user | nobody; the server sets them                   |
+| todo: the user it belongs to        | nobody   | nobody; it comes from the login                |
+| account: `id`, `email`, `createdAt` | its user | nobody after the registration                  |
+| account: password hash              | nobody   | through a password change or a reset link only |
+| `created_by`, `updated_by`          | nobody   | nobody; the server sets them                   |
 
 ## Keys
 
