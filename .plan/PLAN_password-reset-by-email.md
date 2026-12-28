@@ -101,7 +101,7 @@ mail link: APP_ORIGIN/reset-password#token=...
 |---|-------|--------|------------|-----------|
 | 1 | OWNER: preparation | DONE | none | Exit line of §4 |
 | 2 | Reset through the API | DONE | 1 | gate green; Exit line of §5 |
-| 3 | Reset in the browser | IN PROGRESS | 2 | gate green; Exit line of §6 |
+| 3 | Reset in the browser | DONE | 2 | gate green; Exit line of §6 |
 | 4 | Mail on the server | NOT STARTED | 3 | gate green; Exit line of §7 |
 
 Do not set `MAIL_ENABLED=true` on a server before phase 4 is done.
@@ -215,7 +215,7 @@ Do not set `MAIL_ENABLED=true` on a server before phase 4 is done.
   - Test: open the link from a caught mail: the address shows no token. Set a password and log in. Open the link again: it no longer works. Repeat it while another tab is logged in: that tab shows the login page
   - Verify: tests for the token leaving the address and history, no request before the submit, success with and without a session, a second tab, a refused password that leaves the form usable, a used link, and an address without a token.
 
-- [ ] **P3-3 — Browser test from the login page to the new password**
+- [x] **P3-3 — Browser test from the login page to the new password**
   - Do: let `e2e/serve.js` start the fake provider on a free port and the API with `MAIL_ENABLED=true`. The tests run in another process, so the fake provider offers its mails to them on `127.0.0.1` only. One test: register, log out, ask for a link, open it from the mail, set a password, log in. Nginx allows 10 password requests a minute here too, and the other tests use some of them: wait until it allows more, and never raise the limit.
   - Files: about 5; `e2e/` (`serve.js`, `fake-mail-provider.js`, `password-reset.spec.js`, `test.js`), `README.md`
   - Test: `npm run test:browser -- --headed` and watch it
@@ -325,3 +325,4 @@ Do not set `MAIL_ENABLED=true` on a server before phase 4 is done.
 | 2026-12-28 | 2 | P2-4 | Approved: `change-password`, `user:set-password` and `user:end-sessions` (also with `--all`) end the open reset links in the same transaction. 7 e2e tests added. Unit 242 + 110, e2e 218, browser 5. |
 | 2026-12-28 | 3 | P3-1 | Approved: the page `/forgot-password`, linked from the login page, with "Send again" after 60 seconds and at most twice. 13 tests added. Unit 242 + 123, e2e 218, browser 5. After the review, the last message also names the spam folder. Also looked at in Chromium with a faked API. |
 | 2026-12-28 | 3 | P3-2 | Approved: the page `/reset-password`, which takes the token out of the address and the history, sends nothing before the user saves, and ends the session in all tabs. 14 tests added. Unit 242 + 137, e2e 218, browser 5. Also checked in Chromium that a server gets the token only in the body of `reset-password`. |
+| 2026-12-28 | 3 | P3-3 | Approved: a browser test of the whole way, from the login page through the mail to the new password, behind Nginx and with mail turned on. It also finds no token or email in the logs of Nginx and the API; the Nginx of the tests now writes an access log. The tests wait when the 10 password requests a minute are used up. 1 browser test added. Unit 242 + 137, e2e 218, browser 6, twice in a row. |

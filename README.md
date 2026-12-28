@@ -108,7 +108,7 @@ npm run test:e2e
 
 It applies any pending migration and deletes only the todos and accounts it creates, plus any expired sessions.
 
-The browser tests use the built app the way a server runs it: behind Nginx with HTTPS and the strict security headers. They start a MySQL of their own, so they need no `.env.test`:
+The browser tests use the built app the way a server runs it: behind Nginx with HTTPS and the strict security headers. They start a MySQL of their own, so they need no `.env.test`, and a stand-in for Resend, so no mail leaves this computer:
 
 ```bash
 npx playwright install chromium
@@ -116,7 +116,7 @@ npm run build
 npm run test:browser
 ```
 
-Add `-- --headed` to watch them. A test also fails when the browser reports an error, such as a script that the Content-Security-Policy blocks. They run on Ubuntu, and use its Nginx and MySQL packages without installing them. Nginx allows 10 password requests a minute here too, so keep logins and registrations in new tests few.
+Add `-- --headed` to watch them. A test also fails when the browser reports an error, such as a script that the Content-Security-Policy blocks. They run on Ubuntu, and use its Nginx and MySQL packages without installing them. Nginx allows 10 password requests a minute here too. `press` in `e2e/test.js` waits when they are used up, so keep logins and registrations in new tests few. The ports are 5443, and 5444 for the caught mails and the logs; `E2E_PORT` changes the first, and the second is always one higher.
 
 ## Security
 

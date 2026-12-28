@@ -111,7 +111,7 @@ events {}
 http {
   include ${mimeTypes};
   default_type application/octet-stream;
-  access_log off;
+  access_log ${work}/access.log;
   ${temporary.map((name) => `${name}_temp_path ${work}/${name};`).join('\n  ')}
   include ${work}/conf.d/*.conf;
   ${ports.key ? keyServer(ports.key) : ''}
