@@ -81,7 +81,7 @@ SPA and API share one origin, so CORS stays off.
 | 1 | Template structure and CI | DONE | D-2 | gate and CI green |
 | 2 | Production-ready server and security baseline | DONE | 1, D-8 | gate green; Exit line of §5 |
 | 3 | Login | DONE | 2, D-11, D-17, D-18 | gate green; Exit line of §6 |
-| 4 | VPS deployment | IN PROGRESS | 3, D-9, D-14 | gate and deployment check scripts green; Exit line of §7 |
+| 4 | VPS deployment | DONE | 3, D-9, D-14 | gate and deployment check scripts green; Exit line of §7 |
 | 5 | Security verification and template docs | NOT STARTED | 4, D-13, D-15, D-16 | gate and browser tests green; Exit line of §8 |
 | 6 | Owner: trial deployment and publishing | NOT STARTED | 5 | Exit line of §9 |
 
@@ -359,7 +359,7 @@ Tasks run in the order listed: backups (P4-5a) come before releases (P4-4a), bec
   - Files: about 5; `deploy/backup/` (service, timer, backup script, check script), `deploy/README.md`
   - Test: run the backup script with a short retention in a scratch folder that holds old and new backups; only the expired ones are removed. `systemd-analyze calendar` with the timer's schedule shows the next run.
   - Verify: tests cover retention, a failed dump that removes no old backup, and a failed off-server copy that is reported; `systemd-analyze verify` accepts both units.
-- [~] **P4-6 — Server hardening guide**
+- [x] **P4-6 — Server hardening guide**
   - Do: SSH keys only and no root login, firewall open on 22, 80 and 443 only, automatic security updates, fail2ban, time sync, log rotation (including PM2's log files), and an uptime check on `/api/health/ready`.
   - Files: about 5; `deploy/server-hardening.md`, `deploy/server/` (SSH, fail2ban and log rotation files), `deploy/README.md`
   - Test: read the guide as if setting up a new server. Every step has its command, a way to check it and a way back, and SSH keys are tested before password login is turned off.
@@ -529,6 +529,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-28 | 4 | P4-4a | `package.sh` builds the archive on your computer; `release.sh` installs it in its own folder, makes a backup, migrates from the built files, switches `current` and restarts the API. It waits until the API answers from the new folder, and otherwise switches back; also when it is interrupted. Before the switch the running API is not touched. PM2 follows the symlink: the checks read the folder of the running process. Migrations run as a separate system user, so the API's user never sees their password. The PM2 file needed no change. Checks added: 14 in `deploy/release/check.js`. |
 | 2026-12-28 | 4 | P4-4b | `rollback.sh` goes to the release before, or to a named one, and switches back when that one does not start. Each release removes all but the last 5, never the one in use. Checks added: 6 in `deploy/release/check.js`, 20 in total. |
 | 2026-12-28 | 4 | P4-5b | A systemd service and timer make a backup every night. `backup.sh` then removes backups older than 14 days, also those made by releases, and copies the new one with `rclone` when `BACKUP_REMOTE` is set. A failed backup removes nothing; a failed copy makes the service fail and keeps the local file. Retention counts days, not files, so that several releases on one day do not push out older daily backups. Checks added: 5 in `deploy/backup/check.js`, 22 in total; the copy is checked with the real `rclone` and a local folder. |
+| 2026-12-28 | 4 | P4-6 | `deploy/server-hardening.md` with eight steps, each with its commands, a check and a way back; SSH keys are tested before password login is turned off. `deploy/server/` has the SSH, fail2ban and log rotation files, and a check script, so that the Exit line covers them too. The SSH file sorts first, because providers often add one that allows passwords; the check includes such a file. The steps on a real server are checked in P6-1. Checks added: 3 in `deploy/server/check.js`. Phase 4 in total: 108 checks in six scripts. Totals unchanged: 263 unit, 154 e2e. |
 
 ## 14. Nginx example (P4-1)
 

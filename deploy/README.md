@@ -14,6 +14,10 @@ The files hold these placeholders. Replace them in the copies on the server:
 
 The `app-` in the file names is the app's name. For a second app on the same server, use another name there, in the `include` lines, in `app_tls` and in the names in `app-00-limits.conf`, and another API port. Leave out its two `default_server` blocks: a server has one of each.
 
+Set up the server in this order: [server hardening](server-hardening.md), then MySQL, the API under PM2, Backups, Releases, and Nginx last.
+
+`node deploy/<part>/check.js` tries the files of one part on your own computer, without a server. Run it after changing them.
+
 ## Nginx
 
 | File                                 | What it does                                                   |
