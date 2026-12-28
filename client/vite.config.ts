@@ -3,14 +3,19 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { loadEnv } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { devOrigin } from './dev-origin';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 
 export default defineConfig(({ mode }) => {
   // Only for the local dev server; none of this reaches the built client.
-  const env = loadEnv(mode, repoRoot, ['CLIENT_', 'PORT']);
+  const env = loadEnv(mode, repoRoot, ['CLIENT_', 'PORT', 'APP_ORIGIN']);
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [
+      react(),
+      tailwindcss(),
+      devOrigin(env.APP_ORIGIN || 'http://127.0.0.1:5000'),
+    ],
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     },

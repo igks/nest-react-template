@@ -71,7 +71,7 @@ This sets the name of the app, the database (`my_shop`) and its user (`my_shop_a
 npm run dev
 ```
 
-This one command starts both the API (port 3010) and the page (port 5000). Open <http://127.0.0.1:5000>; the page reaches the API through `/api`. The page asks you to log in or create an account first. The API documentation is at <http://127.0.0.1:3010/api/docs>. Both listen on this machine only. Press Ctrl+C to stop both.
+This one command starts both the API (port 3010) and the page (port 5000). Open <http://127.0.0.1:5000>; the page reaches the API through `/api`. The page asks you to log in or create an account first. The API documentation is at <http://127.0.0.1:3010/api/docs>. `http://localhost:5000` sends you to that address, because the API accepts logins only from the one in `APP_ORIGIN`. Both listen on this machine only. Press Ctrl+C to stop both.
 
 ## Configuration
 
