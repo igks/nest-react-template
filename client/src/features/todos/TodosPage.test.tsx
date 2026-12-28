@@ -179,6 +179,26 @@ describe('mark done', () => {
     expect(api.setTodoDone).toHaveBeenCalledWith(1, true);
   });
 
+  it('works by clicking the title and with the space key', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.setTodoDone)
+      .mockResolvedValueOnce({ ...milk, done: true })
+      .mockResolvedValueOnce(milk);
+    render(<TodosPage />);
+    const checkbox = await screen.findByRole('checkbox', { name: 'Buy milk' });
+
+    await user.click(screen.getByText('Buy milk'));
+    await waitFor(() => expect(checkbox).toBeChecked());
+
+    checkbox.focus();
+    await user.keyboard(' ');
+    await waitFor(() => expect(checkbox).not.toBeChecked());
+    expect(vi.mocked(api.setTodoDone).mock.calls).toEqual([
+      [1, true],
+      [1, false],
+    ]);
+  });
+
   it('shows an error that goes away after a request succeeds', async () => {
     const user = userEvent.setup();
     vi.mocked(api.setTodoDone)

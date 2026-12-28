@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
+import { PageCard } from '@/components/PageCard';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import { createTodo, deleteTodo, listTodos, setTodoDone } from './api';
 import type { Todo } from './api';
 import { NewTodoForm } from './NewTodoForm';
 import { TodoItem } from './TodoItem';
-import './todos.css';
 
 export function TodosPage() {
   const [todos, setTodos] = useState<Todo[]>([]);
@@ -84,20 +86,19 @@ export function TodosPage() {
   }
 
   return (
-    <main>
-      <h1>Todos</h1>
+    <PageCard title="Todos">
       <NewTodoForm disabled={status !== 'ready'} onAdd={handleAdd} />
       {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       )}
       {status === 'loading' && <p>Loading…</p>}
       {status === 'ready' && todos.length === 0 && !nextCursor && (
         <p>No todos yet.</p>
       )}
       {todos.length > 0 && (
-        <ul className="todo-list">
+        <ul className="w-full">
           {todos.map((todo) => (
             <TodoItem
               key={todo.id}
@@ -109,14 +110,14 @@ export function TodosPage() {
         </ul>
       )}
       {nextCursor && (
-        <button
-          type="button"
+        <Button
+          variant="outline"
           disabled={loadingMore}
           onClick={() => handleLoadMore(nextCursor)}
         >
           Load more
-        </button>
+        </Button>
       )}
-    </main>
+    </PageCard>
   );
 }

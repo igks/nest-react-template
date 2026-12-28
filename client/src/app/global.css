@@ -111,31 +111,3 @@
     @apply bg-muted font-sans text-foreground;
   }
 }
-
-@layer base {
-  main {
-    max-width: 36rem;
-    margin: 2rem auto;
-    padding: 0 1rem;
-  }
-
-  button {
-    padding: 0.5rem 0.75rem;
-  }
-
-  button,
-  input {
-    border: 1px solid var(--muted-foreground);
-    border-radius: var(--radius-sm);
-  }
-
-  .row {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-  }
-
-  .error {
-    color: var(--destructive);
-  }
-}
