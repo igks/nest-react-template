@@ -1,6 +1,6 @@
 # nest-react-template
 
-A small todo app for one person: add a todo, see the list, mark a todo done or not done, and delete it. The page is React (`client/`) and the API is NestJS (`server/`).
+A small todo app: log in, add a todo, see your list, mark a todo done or not done, and delete it. Each user sees only their own todos. The page is React (`client/`) and the API is NestJS (`server/`).
 
 Todos are stored in one MySQL table, so they are still there after a restart.
 
@@ -120,3 +120,5 @@ Every response has an `X-Request-Id` header; the log lines of that request carry
 The server finds entities and migrations by file name: `*.entity.ts` anywhere in `server/src/`, and every file in `server/src/database/migrations/`. An entity that extends `AuditableEntity` gets `id`, `created_at`, `created_by`, `updated_at` and `updated_by`; its migration must create those columns.
 
 `npm run db:migrate` applies pending migrations; run it again after pulling changes. `npm run db:revert` undoes the latest one. Undoing the first migration drops the `todos` table and every todo in it.
+
+**Todos made before accounts existed are deleted.** The migration `add-user-to-todos` gives each todo a user, so it deletes every todo that is already in the table. Undoing it does not bring them back. Deleting a user deletes their todos too.

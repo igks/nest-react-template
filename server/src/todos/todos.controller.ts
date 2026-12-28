@@ -18,6 +18,7 @@ import {
   ApiNoContentResponse,
   ApiOkResponse,
 } from '@nestjs/swagger';
+import { CurrentUserId } from '../auth/login.guard.js';
 import { ErrorBody } from '../http/error-filter.js';
 import { CreateTodoDto } from './dto/create-todo.dto.js';
 import { ListTodosQuery } from './dto/list-todos.query.js';
@@ -37,29 +38,39 @@ export class TodosController {
 
   @Get()
   @ApiOkResponse({ type: TodoPage })
-  list(@Query() query: ListTodosQuery): Promise<TodoPage> {
-    return this.todos.list(query.limit, query.cursor);
+  list(
+    @CurrentUserId() userId: number,
+    @Query() query: ListTodosQuery,
+  ): Promise<TodoPage> {
+    return this.todos.list(userId, query.limit, query.cursor);
   }
 
   @Post()
   @ApiCreatedResponse({ type: Todo })
-  create(@Body() body: CreateTodoDto): Promise<Todo> {
-    return this.todos.create(body.title);
+  create(
+    @CurrentUserId() userId: number,
+    @Body() body: CreateTodoDto,
+  ): Promise<Todo> {
+    return this.todos.create(userId, body.title);
   }
 
   @Patch(':id')
   @ApiOkResponse({ type: Todo })
   setDone(
+    @CurrentUserId() userId: number,
     @Param('id', todoId) id: number,
     @Body() body: UpdateTodoDto,
   ): Promise<Todo> {
-    return this.todos.setDone(id, body.done);
+    return this.todos.setDone(userId, id, body.done);
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
-  remove(@Param('id', todoId) id: number): Promise<void> {
-    return this.todos.remove(id);
+  remove(
+    @CurrentUserId() userId: number,
+    @Param('id', todoId) id: number,
+  ): Promise<void> {
+    return this.todos.remove(userId, id);
   }
 }
