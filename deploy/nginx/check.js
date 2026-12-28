@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
 import {
   existsSync,
   mkdirSync,
-  openSync,
   readdirSync,
   readFileSync,
   writeFileSync,
@@ -18,9 +17,9 @@ import {
   finish,
   freePorts,
   needBuild,
-  onExit,
   readTestEnv,
   repoRoot,
+  start,
   unpackPackages,
   until,
   work,
@@ -59,7 +58,7 @@ async function main() {
   const nginxArgs = ['-p', work, '-c', path.join(work, 'nginx.conf')];
   execFileSync(nginx.binary, ['-t', '-q', ...nginxArgs], { stdio: 'inherit' });
   console.log('✓ nginx -t');
-  start(nginx.binary, [...nginxArgs, '-g', 'daemon off;'], {});
+  start('Nginx', nginx.binary, [...nginxArgs, '-g', 'daemon off;']);
   await until(() => connect(ports.https).then((socket) => socket.destroy()));
 
   await checkWithoutApi();
@@ -74,7 +73,7 @@ async function main() {
     ],
     { cwd: server, env: { ...apiEnv, NODE_ENV: 'test' }, stdio: 'pipe' },
   );
-  start(process.execPath, [path.join(server, 'dist/main.js')], {
+  start('The API', process.execPath, [path.join(server, 'dist/main.js')], {
     env: apiEnv,
     cwd: server,
   });
@@ -520,20 +519,4 @@ http {
 }
 `,
   );
-}
-
-function start(command, args, options) {
-  const log = path.join(work, `${path.basename(command)}.log`);
-  const output = openSync(log, 'w');
-  const child = spawn(command, args, {
-    ...options,
-    stdio: ['ignore', output, output],
-    detached: true,
-  });
-  child.once('exit', () => {
-    console.error(readFileSync(log, 'utf8'));
-    console.error(`${path.basename(command)} stopped`);
-    process.exit(1);
-  });
-  onExit(() => child.kill());
 }

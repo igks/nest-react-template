@@ -249,3 +249,75 @@ Run `app_pm2` only while the service runs. Otherwise it starts a PM2 of its own,
 - **Stopping.** The API gets 35 seconds to finish open requests, a little more than the 30 seconds that a request may take.
 - **No contact with pm2.io.** `PM2_DISABLE_VERSION_CHECK` stops PM2's daily update check, so look for new versions yourself. `pmx: false` keeps PM2's own code for measurements out of the API.
 - **Do not add `MemoryDenyWriteExecute`** to the systemd limits. Node cannot run with it.
+
+## Backups
+
+A backup is one encrypted file. The server only has the public key, so it can make backups but not read them. The private key stays with you.
+
+| File                | What it does                              |
+| ------------------- | ----------------------------------------- |
+| `backup/backup.sh`  | saves the database into an encrypted file |
+| `backup/restore.sh` | puts a backup into a new database         |
+
+### Try it without a server
+
+```bash
+npm run build
+node deploy/backup/check.js
+```
+
+This makes and restores backups with a MySQL and keys of its own, and tries damaged files and a wrong key. Ctrl+C stops everything; `--once` stops after the checks.
+
+### Make the keys
+
+Do this once, on your own computer and **not on the server**. GPG asks for a passphrase:
+
+```bash
+gpg --quick-generate-key "app backup" default default never
+gpg --armor --export "app backup" > backup-key.asc
+gpg --armor --export-secret-keys "app backup" > backup-private-key.asc
+```
+
+Keep `backup-private-key.asc` and its passphrase in a password manager and in a second place that is not this computer, then delete the file. **Without them no backup can ever be read.** Copy `backup-key.asc` to the server:
+
+```bash
+sudo install -m 644 backup-key.asc /etc/app/backup-key.asc
+```
+
+### Back up
+
+```bash
+sudo deploy/backup/backup.sh
+```
+
+The file goes into `/var/backups/app`, which only root can open. `DB_NAME`, `BACKUP_DIR` and `BACKUP_KEY` set another database, folder or key: `sudo DB_NAME=other deploy/backup/backup.sh`.
+
+### Restore
+
+Restoring needs the private key, so do it on your own computer with a MySQL there. Try this regularly; a backup that was never restored is only a hope:
+
+```bash
+deploy/backup/restore.sh app-20261228T031500Z.sql.gpg
+```
+
+It reads the whole backup first and refuses one that is damaged. Then it makes a new database, such as `app_restored_20261228_091500`, and never changes an existing one. A second argument sets the name. It runs `sudo mysql`; set `MYSQL` for another command, such as `MYSQL="mysql --user=me --password"`.
+
+**To restore on the server,** open the backup on your own computer and send the readable dump, so that the private key stays with you:
+
+```bash
+gpg --decrypt app-20261228T031500Z.sql.gpg | ssh your-server 'umask 077; cat > app.sql'
+```
+
+On the server, restore it under a new name first and look at it. To replace the real database, stop the API, make a last backup, drop `app` and restore under that name:
+
+```bash
+deploy/backup/restore.sh app.sql
+app_pm2 stop app-api
+sudo deploy/backup/backup.sh
+sudo mysql -e 'DROP DATABASE app'
+deploy/backup/restore.sh app.sql app
+app_pm2 start app-api
+shred -u app.sql
+```
+
+The rights of `app` and `app_migration` belong to the name `app`, so they still work.

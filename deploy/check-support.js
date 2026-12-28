@@ -1,18 +1,23 @@
-import { execFileSync } from 'node:child_process';
+import assert from 'node:assert/strict';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readdirSync,
+  readFileSync,
   renameSync,
   rmSync,
+  writeFileSync,
 } from 'node:fs';
 import net from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import mysql from 'mysql2/promise';
 
 export const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 export const work = mkdtempSync(path.join(tmpdir(), 'app-check-'));
@@ -74,9 +79,8 @@ export function unpackPackages(...packages) {
   const cache = path.join(repoRoot, 'node_modules/.cache', packages[0]);
   if (!existsSync(cache)) {
     console.log(`Unpacking Ubuntu's ${packages.join(' and ')} into ${cache}`);
-    const download = path.join(work, 'download');
-    const unpacked = path.join(work, 'unpacked');
-    mkdirSync(download);
+    const download = mkdtempSync(path.join(work, 'download-'));
+    const unpacked = mkdtempSync(path.join(work, 'unpacked-'));
     execFileSync('apt-get', ['download', ...packages], {
       cwd: download,
       stdio: ['ignore', 'ignore', 'inherit'],
@@ -89,6 +93,104 @@ export function unpackPackages(...packages) {
     renameSync(`${cache}.new`, cache);
   }
   return cache;
+}
+
+export function start(name, command, args, options) {
+  const log = path.join(work, `${path.basename(command)}.log`);
+  const output = openSync(log, 'w');
+  const child = spawn(command, args, {
+    ...options,
+    stdio: ['ignore', output, output],
+    detached: true,
+  });
+  child.once('exit', () => {
+    console.error(`${readFileSync(log, 'utf8')}\n${name} stopped`);
+    process.exit(1);
+  });
+  onExit(() => child.kill('SIGKILL'));
+  return child;
+}
+
+export function startMysql(port) {
+  const unpacked = unpackPackages('mysql-server-core-8.0');
+  const binary = path.join(unpacked, 'usr/sbin/mysqld');
+  const config = path.join(work, 'my.cnf');
+  const socketPath = path.join(work, 'mysqld.sock');
+  const appConfig = path.join(repoRoot, 'deploy/mysql/app.cnf');
+  writeFileSync(
+    config,
+    `[mysqld]
+basedir=${unpacked}/usr
+datadir=${work}/data
+socket=${socketPath}
+pid-file=${work}/mysqld.pid
+port=${port}
+${readFileSync(appConfig, 'utf8')}`,
+  );
+  execFileSync(binary, [`--defaults-file=${config}`, '--initialize-insecure'], {
+    stdio: 'pipe',
+  });
+  const { pid } = start('MySQL', binary, [`--defaults-file=${config}`]);
+  return { pid, socketPath };
+}
+
+export async function createAccounts(socketPath) {
+  const admin = await mysql.createConnection({
+    socketPath,
+    user: 'root',
+    multipleStatements: true,
+  });
+  const file = path.join(repoRoot, 'deploy/mysql/accounts.sql');
+  const [results] = await admin.query(readFileSync(file, 'utf8'));
+  await admin.end();
+  const generated = results
+    .flat()
+    .filter((row) => row['generated password'])
+    .map((row) => [row.user, row['generated password']]);
+  return Object.fromEntries(generated);
+}
+
+export function makeKeys(folder) {
+  const home = path.join(work, folder);
+  mkdirSync(home, { mode: 0o700 });
+  onExit(() =>
+    spawnSync('gpgconf', ['--homedir', home, '--kill', 'all'], {
+      stdio: 'ignore',
+    }),
+  );
+  gpg(
+    home,
+    ...['--batch', '--passphrase', '', '--quick-generate-key'],
+    ...['app backup', 'default', 'default', 'never'],
+  );
+  return home;
+}
+
+export function gpg(home, ...args) {
+  return execFileSync('gpg', ['--homedir', home, ...args], {
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+}
+
+export function installPm2() {
+  const readme = readFileSync(path.join(repoRoot, 'deploy/README.md'), 'utf8');
+  const version = readme.match(/pm2@(\d+\.\d+\.\d+)/)?.[1];
+  assert.ok(version, 'deploy/README.md names no PM2 version');
+  const cache = path.join(repoRoot, `node_modules/.cache/pm2-${version}`);
+  const folder = path.join(cache, 'node_modules/pm2');
+  if (!existsSync(folder)) {
+    console.log(`Installing PM2 ${version} into ${cache}`);
+    mkdirSync(cache, { recursive: true });
+    execFileSync(
+      'npm',
+      [
+        ...['install', '--prefix', cache, '--ignore-scripts', '--no-audit'],
+        ...['--no-fund', `pm2@${version}`],
+      ],
+      { cwd: cache, stdio: ['ignore', 'ignore', 'inherit'] },
+    );
+  }
+  return folder;
 }
 
 export async function freePorts(count) {

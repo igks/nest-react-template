@@ -2,13 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  writeFileSync,
-} from 'node:fs';
+import { cpSync, readFileSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { userInfo } from 'node:os';
 import path from 'node:path';
@@ -18,6 +12,7 @@ import {
   check,
   finish,
   freePorts,
+  installPm2,
   needBuild,
   onExit,
   readTestEnv,
@@ -212,27 +207,6 @@ function writeConfigs() {
     config = config.replaceAll(from, to);
   }
   writeFileSync(ecosystem, config);
-}
-
-function installPm2() {
-  const readme = readFileSync(path.join(repoRoot, 'deploy/README.md'), 'utf8');
-  const version = readme.match(/pm2@(\d+\.\d+\.\d+)/)?.[1];
-  assert.ok(version, 'deploy/README.md names no PM2 version');
-  const cache = path.join(repoRoot, `node_modules/.cache/pm2-${version}`);
-  const folder = path.join(cache, 'node_modules/pm2');
-  if (!existsSync(folder)) {
-    console.log(`Installing PM2 ${version} into ${cache}`);
-    mkdirSync(cache, { recursive: true });
-    execFileSync(
-      'npm',
-      [
-        ...['install', '--prefix', cache, '--ignore-scripts', '--no-audit'],
-        ...['--no-fund', `pm2@${version}`],
-      ],
-      { cwd: cache, stdio: ['ignore', 'ignore', 'inherit'] },
-    );
-  }
-  return folder;
 }
 
 function pm2Command(args) {

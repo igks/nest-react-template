@@ -1,32 +1,32 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { openSync, readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import mysql from 'mysql2/promise';
 import {
   check,
+  createAccounts,
   finish,
   freePorts,
   needBuild,
   onExit,
   repoRoot,
-  unpackPackages,
+  start,
+  startMysql,
   until,
   work,
 } from '../check-support.js';
 
-const configs = path.join(repoRoot, 'deploy/mysql');
 const server = path.join(repoRoot, 'server');
-const socketPath = path.join(work, 'mysqld.sock');
 
 needBuild('server/dist');
 const [databasePort, apiPort] = await freePorts(2);
-const mysqld = startMysql();
+const { pid, socketPath } = startMysql(databasePort);
 const root = await until(() => connect('root', ''));
 await root.query('CREATE DATABASE other');
 await root.query('CREATE TABLE other.secrets (id INT)');
-const passwords = await createAccounts();
+const passwords = await createAccounts(socketPath);
 const app = await connect('app', passwords.app, 'app');
 const migration = await connect(
   'app_migration',
@@ -37,7 +37,7 @@ const migration = await connect(
 await check('MySQL listens on loopback only', () => {
   const addresses = execFileSync('ss', ['-ltnpH'], { encoding: 'utf8' })
     .split('\n')
-    .filter((line) => line.includes(`pid=${mysqld.pid},`))
+    .filter((line) => line.includes(`pid=${pid},`))
     .map((line) => line.trim().split(/\s+/)[3]);
   assert.deepEqual(addresses, [`127.0.0.1:${databasePort}`]);
 });
@@ -132,46 +132,12 @@ Try something as the app user:
 mysql --defaults-file=${client} app -e 'SHOW TABLES'
 mysql --defaults-file=${client} app -e 'DROP TABLE todos'`);
 
-function startMysql() {
-  const unpacked = unpackPackages('mysql-server-core-8.0');
-  const binary = path.join(unpacked, 'usr/sbin/mysqld');
-  const config = path.join(work, 'my.cnf');
-  const appConfig = readFileSync(path.join(configs, 'app.cnf'), 'utf8');
-  writeFileSync(
-    config,
-    `[mysqld]
-basedir=${unpacked}/usr
-datadir=${work}/data
-socket=${socketPath}
-pid-file=${work}/mysqld.pid
-port=${databasePort}
-${appConfig}`,
-  );
-  execFileSync(binary, [`--defaults-file=${config}`, '--initialize-insecure'], {
-    stdio: 'pipe',
-  });
-  return start('MySQL', binary, [`--defaults-file=${config}`], process.env);
-}
-
-async function createAccounts() {
-  const admin = await connect('root', '', undefined, true);
-  const statements = readFileSync(path.join(configs, 'accounts.sql'), 'utf8');
-  const [results] = await admin.query(statements);
-  await admin.end();
-  const generated = results
-    .flat()
-    .filter((row) => row['generated password'])
-    .map((row) => [row.user, row['generated password']]);
-  return Object.fromEntries(generated);
-}
-
-async function connect(user, password, database, multipleStatements = false) {
+async function connect(user, password, database) {
   const connection = await mysql.createConnection({
     socketPath,
     user,
     password,
     database,
-    multipleStatements,
   });
   onExit(() => connection.destroy());
   return connection;
@@ -209,29 +175,15 @@ function migrate(action) {
 
 function startApi() {
   start('The API', process.execPath, [path.join(server, 'dist/main.js')], {
-    ...databaseEnv('app'),
-    HOST: '127.0.0.1',
-    PORT: String(apiPort),
-    APP_ORIGIN: 'https://app.localhost',
-    REGISTRATION_ENABLED: 'true',
-    ACCESS_TOKEN_KEY: randomBytes(32).toString('base64'),
+    env: {
+      ...databaseEnv('app'),
+      HOST: '127.0.0.1',
+      PORT: String(apiPort),
+      APP_ORIGIN: 'https://app.localhost',
+      REGISTRATION_ENABLED: 'true',
+      ACCESS_TOKEN_KEY: randomBytes(32).toString('base64'),
+    },
   });
-}
-
-function start(name, command, args, env) {
-  const log = path.join(work, `${path.basename(command)}.log`);
-  const output = openSync(log, 'w');
-  const child = spawn(command, args, {
-    env,
-    stdio: ['ignore', output, output],
-    detached: true,
-  });
-  child.once('exit', () => {
-    console.error(`${readFileSync(log, 'utf8')}\n${name} stopped`);
-    process.exit(1);
-  });
-  onExit(() => child.kill('SIGKILL'));
-  return child;
 }
 
 async function call(method, url, body, headers) {
