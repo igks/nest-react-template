@@ -38,15 +38,22 @@ export function register(account: Schemas['RegisterDto']): Promise<void> {
 export function logOut(): Promise<void> {
   return oneTabAtATime(async () => {
     try {
-      await postLogout();
+      await postAsUser('logout');
     } catch (error) {
       if (!isLoginRequired(error)) {
         throw error;
       }
-      await logOutWithNewToken();
     }
     endSession();
     otherTabs.postMessage('logged-out');
+  });
+}
+
+export function changePassword(
+  passwords: Schemas['ChangePasswordDto'],
+): Promise<void> {
+  return oneTabAtATime(async () => {
+    await postAsUser('change-password', passwords);
   });
 }
 
@@ -109,24 +116,22 @@ function startSession(path: string, body: unknown): Promise<void> {
   );
 }
 
-async function logOutWithNewToken(): Promise<void> {
+async function postAsUser(path: string, body?: unknown): Promise<Response> {
+  const post = () => postAuth(path, body, authorization(getAccessToken()));
   try {
-    await renewAccessToken();
-    await postLogout();
+    return await post();
   } catch (error) {
     if (!isLoginRequired(error)) {
       throw error;
     }
   }
+  await renewAccessToken();
+  return post();
 }
 
 function endSession(): void {
   logouts++;
   update('logged-out', null);
-}
-
-function postLogout(): Promise<Response> {
-  return postAuth('logout', undefined, authorization(getAccessToken()));
 }
 
 function postAuth(

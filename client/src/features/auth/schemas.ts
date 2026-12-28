@@ -20,3 +20,8 @@ export const registerSchema = z.object({
   }),
   password: newPassword,
 }) satisfies z.ZodType<Schemas['RegisterDto']>;
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Enter your current password.'),
+  newPassword,
+}) satisfies z.ZodType<Schemas['ChangePasswordDto']>;

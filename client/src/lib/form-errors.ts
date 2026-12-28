@@ -20,7 +20,9 @@ export function showServerError<T extends FieldValues>(
   for (const field of fields) {
     const details = error.details.filter((detail) => fieldOf(detail) === field);
     if (details.length > 0) {
-      const message = details.map((detail) => `The ${detail}`).join('. ');
+      const message = details
+        .map((detail) => `The ${inWords(field)}${detail.slice(field.length)}`)
+        .join('. ');
       setError(field, { type: 'server', message }, { shouldFocus });
       shouldFocus = false;
     }
@@ -33,4 +35,8 @@ export function showServerError<T extends FieldValues>(
       message: others.join('. ') || error.message,
     });
   }
+}
+
+function inWords(field: string): string {
+  return field.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`);
 }

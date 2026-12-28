@@ -28,6 +28,13 @@ describe('routes', () => {
     expect(screen.getByRole('heading')).toHaveTextContent('Todos');
   });
 
+  it('shows the page to change the password', () => {
+    open('/change-password');
+    expect(screen.getByRole('heading')).toHaveTextContent(
+      'Change your password',
+    );
+  });
+
   it('shows a not-found page with a way back', async () => {
     const user = userEvent.setup();
     open('/no/such/page');

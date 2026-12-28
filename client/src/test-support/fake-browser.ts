@@ -98,6 +98,19 @@ export class FakeBrowser {
       this.cookie = this.current = null;
       return new Response(null, { status: 204 });
     }
+    if (path === '/api/auth/change-password') {
+      const { currentPassword, newPassword } = JSON.parse(String(body));
+      if (currentPassword === 'wrong password') {
+        return answer(403, { message: 'The current password is wrong' });
+      }
+      if (newPassword === '123456789012') {
+        return answer(400, {
+          message: 'Validation failed',
+          details: ['newPassword is too common'],
+        });
+      }
+      return new Response(null, { status: 204 });
+    }
     return answer(200, { items: [], nextCursor: null });
   }
 

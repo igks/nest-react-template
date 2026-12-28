@@ -397,3 +397,121 @@ describe('logging out', () => {
     await expectLoggedOut(tab);
   });
 });
+
+describe('changing the password', () => {
+  const CHANGE = '/api/auth/change-password';
+  const NEW_PASSWORD = 'kvmwqzrtbnxy';
+
+  async function openPage() {
+    browser.logIn();
+    const tab = await openTab('/change-password');
+    await tab.heading('Change your password');
+    return tab;
+  }
+
+  const current = (tab: Tab) => tab.page.getByLabelText('Current password');
+  const next = (tab: Tab) => tab.page.getByLabelText('New password');
+
+  async function change(tab: Tab, from: string, to: string) {
+    const user = userEvent.setup();
+    if (from) await user.type(current(tab), from);
+    if (to) await user.type(next(tab), to);
+    await user.click(tab.page.getByRole('button', { name: 'Change password' }));
+  }
+
+  it('is reached from the todos, keeps you logged in and says what happened', async () => {
+    browser.logIn();
+    const tab = await openTab();
+    await tab.todosLoaded();
+    const user = userEvent.setup();
+    await user.click(tab.page.getByRole('link', { name: 'Change password' }));
+    await tab.heading('Change your password');
+
+    await change(tab, 'old password', NEW_PASSWORD);
+
+    expect(await tab.page.findByRole('status')).toHaveTextContent(
+      'Your password has been changed.',
+    );
+    expect(tab.page.queryByLabelText('New password')).not.toBeInTheDocument();
+    expect(browser.countRequests(CHANGE)).toBe(1);
+    await user.click(tab.page.getByRole('link', { name: 'Back to the todos' }));
+    expect(await tab.todosLoaded()).toBeInTheDocument();
+  });
+
+  it('shows a wrong current password next to its field', async () => {
+    const tab = await openPage();
+    await change(tab, 'wrong password', NEW_PASSWORD);
+    await waitFor(() => expect(current(tab)).toBeInvalid());
+    expect(current(tab)).toHaveAccessibleDescription(
+      'The current password is wrong',
+    );
+    expect(current(tab)).toHaveFocus();
+    expect(next(tab)).toBeValid();
+    expect(tab.page.getAllByRole('alert')).toHaveLength(1);
+  });
+
+  it('shows why a new password was refused next to its field', async () => {
+    const tab = await openPage();
+    await change(tab, 'old password', '123456789012');
+    await waitFor(() => expect(next(tab)).toBeInvalid());
+    expect(next(tab)).toHaveAccessibleDescription(
+      /The new password is too common/,
+    );
+    expect(next(tab)).toHaveFocus();
+    expect(current(tab)).toBeValid();
+  });
+
+  it('checks both fields before sending them', async () => {
+    const tab = await openPage();
+    await change(tab, '', 'too short');
+    await waitFor(() => expect(current(tab)).toHaveFocus());
+    expect(current(tab)).toHaveAccessibleDescription(
+      'Enter your current password.',
+    );
+    expect(next(tab)).toHaveAccessibleDescription(/Use 12 to 128 characters\./);
+    expect(browser.countRequests(CHANGE)).toBe(0);
+  });
+
+  it('says so when the server cannot be reached', async () => {
+    const tab = await openPage();
+    browser.online = false;
+    await change(tab, 'old password', NEW_PASSWORD);
+    expect(await tab.page.findByRole('alert')).toHaveTextContent(
+      'The server cannot be reached. Try again later.',
+    );
+  });
+
+  it('asks for a login first and then comes back', async () => {
+    const tab = await openTab('/change-password');
+    await tab.heading('Log in');
+    expect(tab.path()).toBe('/login');
+    await fillIn(tab, 'Log in');
+    expect(await tab.heading('Change your password')).toBeInTheDocument();
+  });
+
+  it('refreshes first when the access token has expired', async () => {
+    const tab = await openPage();
+    browser.expireAccessTokens();
+    browser.requests.length = 0;
+    await change(tab, 'old password', NEW_PASSWORD);
+    await tab.page.findByRole('status');
+    expect(browser.requests).toEqual([CHANGE, REFRESH, CHANGE]);
+  });
+
+  it('waits for a refresh in another tab, which replaces the cookie', async () => {
+    const tab = await openPage();
+    let answer = () => {};
+    browser.refreshAnswers = new Promise((resolve) => {
+      answer = resolve;
+    });
+    await openTab();
+    await waitFor(() => expect(browser.countRequests(REFRESH)).toBe(2));
+
+    await change(tab, 'old password', NEW_PASSWORD);
+    expect(browser.countRequests(CHANGE)).toBe(0);
+    answer();
+
+    await tab.page.findByRole('status');
+    expect(browser.countRequests(CHANGE)).toBe(1);
+  });
+});

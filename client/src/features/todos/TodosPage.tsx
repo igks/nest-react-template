@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { PageCard } from '@/components/PageCard';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -87,7 +88,17 @@ export function TodosPage() {
   }
 
   return (
-    <PageCard title="Todos" action={<LogoutButton onFailure={setError} />}>
+    <PageCard
+      title="Todos"
+      action={
+        <div className="flex items-center gap-3">
+          <Link to="/change-password" className="underline underline-offset-4">
+            Change password
+          </Link>
+          <LogoutButton onFailure={setError} />
+        </div>
+      }
+    >
       <NewTodoForm disabled={status !== 'ready'} onAdd={handleAdd} />
       {error && (
         <Alert variant="destructive">

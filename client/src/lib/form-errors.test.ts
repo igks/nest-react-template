@@ -29,6 +29,18 @@ describe('showServerError', () => {
     ]);
   });
 
+  it('writes the name of a field as words', () => {
+    const setError = vi.fn();
+    showServerError<{ newPassword: string }>(
+      refused('newPassword is too common'),
+      ['newPassword'],
+      setError,
+    );
+    expect(setError.mock.calls[0]?.[1].message).toBe(
+      'The new password is too common',
+    );
+  });
+
   it('focuses the first field of the form, whatever the order of the details', () => {
     const calls = show(refused('password is too common', 'email is wrong'));
     expect(calls.map(([field, , options]) => [field, options])).toEqual([
