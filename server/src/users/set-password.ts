@@ -2,6 +2,7 @@ import { validate } from 'class-validator';
 import { IsNewPassword } from '../auth/dto/new-password.js';
 import { hashPassword } from '../auth/password-hasher.js';
 import { UnitOfWork } from '../database/unit-of-work.js';
+import { PasswordResetsService } from '../password-resets/password-resets.service.js';
 import { SessionsService } from '../sessions/sessions.service.js';
 import { findAccount, runAccountCommand } from './account-command.js';
 import { UsersService } from './users.service.js';
@@ -27,12 +28,14 @@ export async function setPassword(
 
   return runAccountCommand(async (app) => {
     const users = app.get(UsersService, { strict: false });
+    const passwordResets = app.get(PasswordResetsService, { strict: false });
     const sessions = app.get(SessionsService, { strict: false });
     const { id } = await findAccount(app, email);
     const passwordHash = await hashPassword(await askNewPassword(ask));
     const expiresAt = new Date(Date.now() + lifetimeMs);
     await app.get(UnitOfWork, { strict: false }).run(async () => {
       await users.setTemporaryPassword(id, passwordHash, expiresAt);
+      await passwordResets.endAll(id);
       await sessions.endAll(id);
     });
     return expiresAt;

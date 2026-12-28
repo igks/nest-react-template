@@ -9,6 +9,7 @@ import { AppModule } from '../src/app.module.js';
 import { AppConfig } from '../src/config/app-config.js';
 import { loadAppConfig } from '../src/config/load-config.js';
 import { PasswordResetEntity } from '../src/password-resets/password-reset.entity.js';
+import { PasswordResetsService } from '../src/password-resets/password-resets.service.js';
 import { SessionEntity } from '../src/sessions/session.entity.js';
 import { SessionsService } from '../src/sessions/sessions.service.js';
 import { UserEntity } from '../src/users/user.entity.js';
@@ -511,6 +512,47 @@ describe('password reset by email', () => {
       for (const secret of [token, newPassword, email]) {
         expect(text).not.toContain(secret);
       }
+    });
+
+    describe('after a password change by the user', () => {
+      async function change(
+        account: { email: string; password: string; cookie: string },
+        currentPassword: string,
+      ) {
+        const { body } = await login(account.email, account.password);
+        return post('change-password')
+          .set('Authorization', `Bearer ${body.accessToken}`)
+          .set('Cookie', account.cookie)
+          .send({ currentPassword, newPassword: randomUUID() });
+      }
+
+      it('refuses the open links of that user and no others', async () => {
+        const account = await register();
+        const other = await register();
+        const token = await newLink(account.email);
+        const others = await newLink(other.email);
+
+        expect((await change(account, account.password)).status).toBe(204);
+
+        await reset(token).expect(400, refused);
+        await reset(others).expect(204);
+      });
+
+      it('keeps the links when the change was refused', async () => {
+        const account = await register();
+        const token = await newLink(account.email);
+        expect((await change(account, 'a wrong password')).status).toBe(403);
+        await reset(token).expect(204);
+      });
+
+      it('changes nothing when the links cannot be ended', async () => {
+        const account = await register();
+        jest
+          .spyOn(app.get(PasswordResetsService), 'endAll')
+          .mockRejectedValueOnce(new Error('MySQL is down'));
+        expect((await change(account, account.password)).status).toBe(500);
+        await login(account.email, account.password).expect(200);
+      });
     });
 
     it('is closed when mail is turned off', async () => {

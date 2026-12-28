@@ -49,7 +49,7 @@ The e2e test in `server/test/login-required.e2e-spec.ts` fails when another rout
 
 **Words that make a password easy to guess** are in `server/src/auth/context-words.ts`: the name of the app and words like "password" and "admin". A new password is refused when fewer than 8 letters and digits are left without them. Add your company and product names there.
 
-**A reset link** works for 10 minutes and gives no session. `forgot-password` answers the same for every email, before it looks for the account, and never says that a mail could not be sent. The link goes to the stored address and is built from `APP_ORIGIN`, never from the request. It works once, and using it ends the other links of the account. Several links work side by side until then, so nobody can break the link of somebody else by asking for a new one. After a reset the owner gets a mail about it. Registration does say when an email already has an account.
+**A reset link** works for 10 minutes and gives no session. `forgot-password` answers the same for every email, before it looks for the account, and never says that a mail could not be sent. The link goes to the stored address and is built from `APP_ORIGIN`, never from the request. It works once, and using it ends the other links of the account. So does every other password change, and ending the sessions from the server. Several links work side by side until then, so nobody can break the link of somebody else by asking for a new one. After a reset the owner gets a mail about it. Registration does say when an email already has an account.
 
 **No lockout.** Failed logins only cause delays, of at most a minute per account, and an address that the owner used in the last 30 days has its own count. So nobody can lock somebody else out.
 
@@ -62,9 +62,9 @@ The e2e test in `server/test/login-required.e2e-spec.ts` fails when another rout
 | access token                     | 10 minutes; also the time that one keeps working after the session ended |
 | sessions per account             | no limit, so that a login never ends one on another device               |
 | one browser                      | one session: a new login ends the one before                             |
-| a changed password               | ends all other sessions                                                  |
+| a changed password               | ends all other sessions and the open reset links                         |
 | a password set with a reset link | ends all sessions, also in this browser                                  |
-| a password set on the server     | ends all sessions                                                        |
+| a password set on the server     | ends all sessions and the open reset links                               |
 | an old refresh token             | ends its session, because it may be stolen                               |
 
 **Why so long?** NIST SP 800-63B advises a new login after at most 30 days for a login with one factor, which is what the template has. An app with sensitive data should use shorter times, such as 1 hour without use and 24 hours at most, together with a second factor. Both times are in `server/src/sessions/session-expiry.ts`.

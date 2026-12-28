@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { AppConfig } from '../config/app-config.js';
 import { UnitOfWork } from '../database/unit-of-work.js';
+import { PasswordResetsService } from '../password-resets/password-resets.service.js';
 import { type Session, SessionsService } from '../sessions/sessions.service.js';
 import type { UserEntity } from '../users/user.entity.js';
 import { UsersService } from '../users/users.service.js';
@@ -23,6 +24,7 @@ export class AuthService {
   constructor(
     private readonly config: AppConfig,
     private readonly users: UsersService,
+    private readonly passwordResets: PasswordResetsService,
     private readonly sessions: SessionsService,
     private readonly unitOfWork: UnitOfWork,
     private readonly loginLimits: LoginLimits,
@@ -128,6 +130,7 @@ export class AuthService {
     const newHash = await hashPassword(newPassword);
     await this.unitOfWork.run(async () => {
       await this.users.changePassword(userId, newHash);
+      await this.passwordResets.endAll(userId);
       await this.sessions.endOthers(userId, token);
     });
     this.securityLog.log({ event: 'password changed', userId });

@@ -100,7 +100,7 @@ mail link: APP_ORIGIN/reset-password#token=...
 | # | Phase | Status | Depends on | Exit gate |
 |---|-------|--------|------------|-----------|
 | 1 | OWNER: preparation | DONE | none | Exit line of §4 |
-| 2 | Reset through the API | IN PROGRESS | 1 | gate green; Exit line of §5 |
+| 2 | Reset through the API | DONE | 1 | gate green; Exit line of §5 |
 | 3 | Reset in the browser | NOT STARTED | 2 | gate green; Exit line of §6 |
 | 4 | Mail on the server | NOT STARTED | 3 | gate green; Exit line of §7 |
 
@@ -182,7 +182,7 @@ Do not set `MAIL_ENABLED=true` on a server before phase 4 is done.
   - Test: take the token from a caught mail and send it with a new password: 204, and a second mail says that the password was changed. The new password works, the old one does not, and another browser is logged out. Send it again: 400
   - Verify: e2e tests for the above; an expired token; two requests at once with one token, where one wins; a second link that dies with the first; a common or short password gives 400 and the token still works; a temporary password is replaced and `mustChangePassword` is then `false`; everything stays as it was, and no mail is sent, when ending the sessions fails; no token or password in the logs
 
-- [ ] **P2-4 — Other password changes end open links**
+- [x] **P2-4 — Other password changes end open links**
   - Do: delete the open links of the user in `change-password` and in the command `user:set-password`, in the same transaction as the password. Otherwise somebody who got into the mailbox could still use an older link after the owner has changed the password. `user:end-sessions` deletes them too, also with `--all`, because it is the answer to a possible break-in.
   - Files: about 9; `server/src/auth/auth.service.ts`, `server/src/users/` (`account-command.ts`, `set-password.ts`, `end-sessions.ts`), `server/src/password-resets/` (service), `server/test/` (3), `docs/how-it-works.md`
   - Test: ask for a link, change the password in the browser, then use the token: 400
@@ -322,3 +322,4 @@ Do not set `MAIL_ENABLED=true` on a server before phase 4 is done.
 | 2026-12-28 | 2 | P2-2 | Approved: `POST /api/auth/forgot-password`, the table `password_resets` with its cleanup, the limits and the reset mail; 31 tests added. Unit 242 + 110, e2e 190, browser 5. The checks of nginx, mysql and pm2 pass; the one of release was stopped at the owner's request. |
 | 2026-12-28 | none | none | By the owner's wish, the deployment checks are no longer part of development. They are now an important step before every deployment in the deployment guides. |
 | 2026-12-28 | 2 | P2-3 | Approved: `POST /api/auth/reset-password` sets the password, uses up the link, ends the other links and all sessions in one transaction, then mails the user. The password is changed before the link is deleted, so that two links used at once wait for each other on the row of the user. 21 e2e tests added. Unit 242 + 110, e2e 211, browser 5. |
+| 2026-12-28 | 2 | P2-4 | Approved: `change-password`, `user:set-password` and `user:end-sessions` (also with `--all`) end the open reset links in the same transaction. 7 e2e tests added. Unit 242 + 110, e2e 218, browser 5. |

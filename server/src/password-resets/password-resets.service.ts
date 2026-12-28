@@ -43,6 +43,10 @@ export class PasswordResetsService {
     await this.resets.delete({ userId });
   }
 
+  async endEverybodys(): Promise<void> {
+    await this.resets.deleteAll();
+  }
+
   async removeExpired(): Promise<void> {
     await this.resets.delete({ expiresAt: LessThanOrEqual(new Date()) });
   }

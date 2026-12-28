@@ -5,6 +5,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { DataSource, Like, type Repository } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
+import { PasswordResetsService } from '../src/password-resets/password-resets.service.js';
 import { SessionEntity } from '../src/sessions/session.entity.js';
 import { setPassword } from '../src/users/set-password.js';
 import { UserEntity } from '../src/users/user.entity.js';
@@ -19,6 +20,7 @@ describe('the command that sets a password', () => {
   let app: NestExpressApplication;
   let users: Repository<UserEntity>;
   let sessions: Repository<SessionEntity>;
+  let links: PasswordResetsService;
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -28,6 +30,7 @@ describe('the command that sets a password', () => {
     await app.get(DataSource).runMigrations();
     users = app.get(DataSource).getRepository(UserEntity);
     sessions = app.get(DataSource).getRepository(SessionEntity);
+    links = app.get(PasswordResetsService);
   });
 
   afterAll(async () => {
@@ -81,6 +84,27 @@ describe('the command that sets a password', () => {
     const { updatedBy } = await users.findOneByOrFail({ id: account.id });
     expect(updatedBy).toBeNull();
     await expectUnchanged(other.email, other.id);
+  });
+
+  it('ends the open reset links of that account and no others', async () => {
+    const account = await register();
+    const other = await register();
+    const token = await links.create(account.id);
+    const others = await links.create(other.id);
+
+    await setPassword([account.email], answers(newPassword, newPassword));
+
+    expect(await links.findUserId(token)).toBeUndefined();
+    expect(await links.findUserId(others)).toBe(other.id);
+  });
+
+  it('keeps the open reset links when the password is refused', async () => {
+    const { id, email } = await register();
+    const token = await links.create(id);
+    await expect(
+      setPassword([email], answers('short', 'short')),
+    ).rejects.toThrow(/12 characters/);
+    expect(await links.findUserId(token)).toBe(id);
   });
 
   it('makes the user replace the password before anything else', async () => {

@@ -1,3 +1,5 @@
+import { UnitOfWork } from '../database/unit-of-work.js';
+import { PasswordResetsService } from '../password-resets/password-resets.service.js';
 import { SessionsService } from '../sessions/sessions.service.js';
 import { findAccount, runAccountCommand } from './account-command.js';
 
@@ -13,11 +15,19 @@ export async function endSessions(args: string[]): Promise<void> {
   }
 
   await runAccountCommand(async (app) => {
+    const passwordResets = app.get(PasswordResetsService, { strict: false });
     const sessions = app.get(SessionsService, { strict: false });
+    const unitOfWork = app.get(UnitOfWork, { strict: false });
     if (everybody) {
-      return sessions.endEverybodys();
+      return unitOfWork.run(async () => {
+        await passwordResets.endEverybodys();
+        await sessions.endEverybodys();
+      });
     }
     const { id } = await findAccount(app, who);
-    return sessions.endAll(id);
+    return unitOfWork.run(async () => {
+      await passwordResets.endAll(id);
+      await sessions.endAll(id);
+    });
   });
 }

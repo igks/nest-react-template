@@ -30,7 +30,7 @@ Every `POST` under `/api/auth` must come from the page itself: `Origin` has to e
 
 ### Changing the password
 
-The page is `/change-password`, linked from the todos. `POST /api/auth/change-password` needs an access token, the current password and a different new one. It ends all other sessions of the user and keeps the session of the cookie; without that cookie, it ends all of them. A wrong current password gives 403.
+The page is `/change-password`, linked from the todos. `POST /api/auth/change-password` needs an access token, the current password and a different new one. It ends all other sessions of the user and keeps the session of the cookie; without that cookie, it ends all of them. It also ends the open reset links of the user. A wrong current password gives 403.
 
 ### A reset link by email
 
@@ -50,13 +50,13 @@ Someone with access to the server can set a temporary password for an account. R
 npm run user:set-password -- ann@example.com
 ```
 
-It asks for the temporary password twice without showing it, applies the same rules as registration, and ends all sessions of the account. It refuses a password given as an argument, because that would stay in the shell history. It uses the same database settings as the API. An access token that was already given out keeps working for up to 10 minutes.
+It asks for the temporary password twice without showing it, applies the same rules as registration, and ends all sessions and open reset links of the account. It refuses a password given as an argument, because that would stay in the shell history. It uses the same database settings as the API. An access token that was already given out keeps working for up to 10 minutes.
 
 The temporary password works for 24 hours, also for your own account. After logging in with it, the user must choose another password first: the page shows only that form, and the API answers 403 to everything except changing the password, logging out and `refresh`. `login` and `refresh` say so with `mustChangePassword`. A route that must also work with a temporary password needs `@AllowTemporaryPassword()` from `server/src/auth/temporary-password.ts`. After 24 hours the login is refused; run the command again.
 
 ### Ending sessions from the server
 
-This logs out one account, or everybody with `--all`:
+This logs out one account, or everybody with `--all`, and ends their open reset links:
 
 ```bash
 npm run user:end-sessions -- ann@example.com

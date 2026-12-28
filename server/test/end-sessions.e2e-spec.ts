@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { DataSource, Like, type Repository } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
+import { PasswordResetsService } from '../src/password-resets/password-resets.service.js';
 import { SessionEntity } from '../src/sessions/session.entity.js';
 import { endSessions } from '../src/users/end-sessions.js';
 import { UserEntity } from '../src/users/user.entity.js';
@@ -16,6 +17,7 @@ describe('the command that ends sessions', () => {
   let app: NestExpressApplication;
   let users: Repository<UserEntity>;
   let sessions: Repository<SessionEntity>;
+  let links: PasswordResetsService;
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -25,6 +27,7 @@ describe('the command that ends sessions', () => {
     await app.get(DataSource).runMigrations();
     users = app.get(DataSource).getRepository(UserEntity);
     sessions = app.get(DataSource).getRepository(SessionEntity);
+    links = app.get(PasswordResetsService);
   });
 
   afterAll(async () => {
@@ -66,6 +69,31 @@ describe('the command that ends sessions', () => {
     expect(await sessions.count()).toBe(0);
     for (const { cookie } of accounts) {
       await post('refresh').set('Cookie', cookie).expect(401);
+    }
+  });
+
+  it('ends the open reset links of one account and no others', async () => {
+    const account = await register();
+    const other = await register();
+    const token = await links.create(account.id);
+    const others = await links.create(other.id);
+
+    await endSessions([account.email]);
+
+    expect(await links.findUserId(token)).toBeUndefined();
+    expect(await links.findUserId(others)).toBe(other.id);
+  });
+
+  it('ends the open reset links of all accounts', async () => {
+    const accounts = [await register(), await register()];
+    const tokens = await Promise.all(
+      accounts.map(({ id }) => links.create(id)),
+    );
+
+    await endSessions(['--all']);
+
+    for (const token of tokens) {
+      expect(await links.findUserId(token)).toBeUndefined();
     }
   });
 
