@@ -46,8 +46,7 @@ export function logOut(): Promise<void> {
         throw error;
       }
     }
-    endSession();
-    otherTabs.postMessage(loggedOutMessage);
+    endSessionInAllTabs();
   });
 }
 
@@ -66,6 +65,15 @@ export async function requestResetLink(
   request: Schemas['ForgotPasswordDto'],
 ): Promise<void> {
   await postAuth('forgot-password', request);
+}
+
+export function resetPassword(
+  reset: Schemas['ResetPasswordDto'],
+): Promise<void> {
+  return oneTabAtATime(async () => {
+    await postAuth('reset-password', reset);
+    endSessionInAllTabs();
+  });
 }
 
 export async function send(
@@ -138,6 +146,11 @@ async function postAsUser(path: string, body?: unknown): Promise<Response> {
   }
   await renewAccessToken();
   return post();
+}
+
+function endSessionInAllTabs(): void {
+  endSession();
+  otherTabs.postMessage(loggedOutMessage);
 }
 
 function endSession(): void {

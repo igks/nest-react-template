@@ -204,7 +204,7 @@ Do not set `MAIL_ENABLED=true` on a server before phase 4 is done.
   - Test: send your email: the message appears, and the mail is caught. Let the fake provider fail, ask again, let it work, and press "Send again" after the countdown: the mail arrives. An unknown email shows exactly the same. A text that is not an address, and a stopped server, each give a clear error
   - Verify: tests in a new `password-reset.test.tsx` with fake timers for the message, the countdown, sending again, the end after three requests, another email, an invalid email, 403 when turned off, 429 for the first request and for "Send again", and a server that cannot be reached
 
-- [ ] **P3-2 — The page to choose a new password**
+- [x] **P3-2 — The page to choose a new password**
   - Do:
     - `/reset-password`, outside both `Authenticated` and `Unauthenticated`: with either, a browser with a session, or without one, would be sent elsewhere.
     - Read the token from the part after `#` once, keep it in memory, and remove it from the address and the history at once with `replace`. It must survive the double render of React's strict mode.
@@ -324,3 +324,4 @@ Do not set `MAIL_ENABLED=true` on a server before phase 4 is done.
 | 2026-12-28 | 2 | P2-3 | Approved: `POST /api/auth/reset-password` sets the password, uses up the link, ends the other links and all sessions in one transaction, then mails the user. The password is changed before the link is deleted, so that two links used at once wait for each other on the row of the user. 21 e2e tests added. Unit 242 + 110, e2e 211, browser 5. |
 | 2026-12-28 | 2 | P2-4 | Approved: `change-password`, `user:set-password` and `user:end-sessions` (also with `--all`) end the open reset links in the same transaction. 7 e2e tests added. Unit 242 + 110, e2e 218, browser 5. |
 | 2026-12-28 | 3 | P3-1 | Approved: the page `/forgot-password`, linked from the login page, with "Send again" after 60 seconds and at most twice. 13 tests added. Unit 242 + 123, e2e 218, browser 5. After the review, the last message also names the spam folder. Also looked at in Chromium with a faked API. |
+| 2026-12-28 | 3 | P3-2 | Approved: the page `/reset-password`, which takes the token out of the address and the history, sends nothing before the user saves, and ends the session in all tabs. 14 tests added. Unit 242 + 137, e2e 218, browser 5. Also checked in Chromium that a server gets the token only in the body of `reset-password`. |

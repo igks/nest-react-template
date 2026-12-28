@@ -42,6 +42,8 @@ The page is `/forgot-password`, linked from the login page. After a request it s
 
 `POST /api/auth/reset-password` takes the token and a new password. In one transaction it sets the password, uses up the link, ends the other links of the account and ends all its sessions. Then the user gets a mail that the password was changed, and has to log in. A used, expired or unknown link gives 400, always with the same message; a refused password does not use up the link.
 
+The link opens `/reset-password`. The page keeps the token in memory and takes it out of the address and the history at once. It sends nothing until the user saves, because mail scanners open links too. Afterwards every tab of this browser shows the login page. This page is under neither `Authenticated` nor `Unauthenticated`, so the link also works in a browser that is logged in.
+
 `server/src/mail/resend-api.ts` is the only file that knows Resend. To use another mail service, change that file, its test and `e2e/fake-mail-provider.js`.
 
 ### A lost password

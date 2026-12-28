@@ -1,11 +1,14 @@
 import { act, render, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { StrictMode } from 'react';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeBrowser } from '../../test-support/fake-browser';
 
 const FORGOT_PASSWORD = '/api/auth/forgot-password';
+const RESET_PASSWORD = '/api/auth/reset-password';
+const NEW_PASSWORD = 'kvmwqzrtbnxy';
 const EMAIL = 'ann@example.test';
 const SENT =
   'If this email has an account, a link is on its way. It works for 10 minutes. Check your spam folder too.';
@@ -25,20 +28,26 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function openPage(path: string, state?: unknown) {
+async function openPage(pathname: string, state?: unknown, hash = '') {
   vi.resetModules();
   const { routes } = await import('../../app/routes');
   const { restoreSession } = await import('../../lib/session');
   const router = createMemoryRouter(routes, {
-    initialEntries: [{ pathname: path, state }],
+    initialEntries: ['/before', { pathname, state, hash }],
+    initialIndex: 1,
   });
   restoreSession();
-  const { container } = render(<RouterProvider router={router} />);
+  const { container } = render(
+    <StrictMode>
+      <RouterProvider router={router} />
+    </StrictMode>,
+  );
   const page = within(container);
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   return {
     page,
     user,
+    router,
     location: () => router.state.location,
     heading: (name: string) => page.findByRole('heading', { name }),
     press: (name: string) => user.click(page.getByRole('button', { name })),
@@ -213,5 +222,152 @@ describe('sending the link again', () => {
     await askForLink(opened, 'bob@example.test');
     await page.findByText(SENT);
     expect(browser.resetLinkEmails).toEqual([EMAIL, 'bob@example.test']);
+  });
+});
+
+describe('choosing a new password', () => {
+  const openLink = async (token = 'token-1') => {
+    const opened = await openPage('/reset-password', null, `#token=${token}`);
+    await opened.heading('Choose a new password');
+    return opened;
+  };
+
+  async function choose({ page, user, press }: Page, password = NEW_PASSWORD) {
+    const field = page.getByLabelText('New password');
+    await user.clear(field);
+    await user.type(field, password);
+    await press('Save the new password');
+  }
+
+  const saved = ({ page }: Page) =>
+    page.findByText(
+      'Your new password is saved. All your devices have to log in again.',
+    );
+
+  it('takes the token out of the address and the history', async () => {
+    const { router, location } = await openLink();
+    expect(location()).toMatchObject({ pathname: '/reset-password', hash: '' });
+    await act(() => router.navigate(-1));
+    expect(location().pathname).toBe('/before');
+    await act(() => router.navigate(1));
+    expect(location()).toMatchObject({ pathname: '/reset-password', hash: '' });
+  });
+
+  it('sends nothing until the user saves', async () => {
+    await openLink();
+    await wait(5);
+    expect(browser.countRequests(RESET_PASSWORD)).toBe(0);
+  });
+
+  it('saves the password and leads to the login', async () => {
+    const opened = await openLink();
+    await choose(opened);
+    expect(await saved(opened)).toBeInTheDocument();
+    expect(browser.passwordResets).toEqual([
+      { token: 'token-1', newPassword: NEW_PASSWORD },
+    ]);
+    expect(opened.page.queryByLabelText('New password')).toBeNull();
+    await opened.user.click(opened.page.getByRole('link', { name: 'Log in' }));
+    expect(await opened.heading('Log in')).toBeInTheDocument();
+  });
+
+  it('ends the session in this browser and in its other tabs', async () => {
+    browser.logIn();
+    const other = await openPage('/');
+    await other.page.findByText('No todos yet.');
+    const opened = await openLink();
+    await choose(opened);
+    await saved(opened);
+
+    expect(await other.heading('Log in')).toBeInTheDocument();
+    expect(browser.countRequests('/api/auth/logout')).toBe(0);
+    await opened.user.click(opened.page.getByRole('link', { name: 'Log in' }));
+    expect(await opened.heading('Log in')).toBeInTheDocument();
+  });
+
+  it('checks the password before sending it', async () => {
+    const opened = await openLink();
+    await choose(opened, 'short');
+    expect(
+      await opened.page.findByText('Use 12 to 128 characters.'),
+    ).toBeInTheDocument();
+    expect(browser.countRequests(RESET_PASSWORD)).toBe(0);
+  });
+
+  it('can be tried again after a refused password', async () => {
+    const opened = await openLink();
+    await choose(opened, '123456789012');
+    expect(
+      await opened.page.findByText('The new password is too common'),
+    ).toBeInTheDocument();
+    expect(opened.page.getByLabelText('New password')).toHaveFocus();
+    await choose(opened);
+    expect(await saved(opened)).toBeInTheDocument();
+  });
+
+  it('can be tried again when the server cannot be reached', async () => {
+    const opened = await openLink();
+    browser.online = false;
+    await choose(opened);
+    expect(await opened.page.findByRole('alert')).toHaveTextContent(
+      UNREACHABLE,
+    );
+    browser.online = true;
+    await choose(opened);
+    expect(await saved(opened)).toBeInTheDocument();
+  });
+
+  it('leads to a new link when this one no longer works', async () => {
+    const opened = await openLink('used');
+    await choose(opened);
+    expect(await opened.page.findByRole('alert')).toHaveTextContent(
+      'This link no longer works. Ask for a new one.',
+    );
+    expect(opened.page.queryByLabelText('New password')).toBeNull();
+    await opened.user.click(
+      opened.page.getByRole('link', { name: 'Ask for a new link' }),
+    );
+    expect(await opened.heading('Forgot your password?')).toBeInTheDocument();
+  });
+
+  it('keeps the session when the link does not work', async () => {
+    browser.logIn();
+    const opened = await openLink('used');
+    await choose(opened);
+    await opened.page.findByRole('alert');
+    await act(() => opened.router.navigate('/'));
+    expect(await opened.heading('Todos')).toBeInTheDocument();
+  });
+
+  it.each(['', '#token=', '#other=1'])(
+    'asks for a new link when the address ends with "%s"',
+    async (hash) => {
+      const { page, heading } = await openPage('/reset-password', null, hash);
+      await heading('Choose a new password');
+      expect(page.getByRole('alert')).toHaveTextContent(
+        'This link is not complete. Open it from the mail again, or ask for a new one.',
+      );
+      expect(page.queryByLabelText('New password')).toBeNull();
+    },
+  );
+
+  it('takes a second link that is opened in the same tab', async () => {
+    const opened = await openLink('used');
+    await choose(opened);
+    await opened.page.findByRole('alert');
+    await act(() => opened.router.navigate('/reset-password#token=token-2'));
+    await choose(opened);
+    await saved(opened);
+    expect(browser.passwordResets).toMatchObject([{ token: 'token-2' }]);
+    expect(opened.location().hash).toBe('');
+  });
+
+  it('keeps the token out of browser storage', async () => {
+    localStorage.clear();
+    sessionStorage.clear();
+    const opened = await openLink();
+    await choose(opened);
+    await saved(opened);
+    expect([localStorage.length, sessionStorage.length]).toEqual([0, 0]);
   });
 });

@@ -27,6 +27,10 @@ export const forgotPasswordSchema = z.object({
   email,
 }) satisfies z.ZodType<Schemas['ForgotPasswordDto']>;
 
+export const resetPasswordSchema = z.object({
+  newPassword,
+}) satisfies z.ZodType<Pick<Schemas['ResetPasswordDto'], 'newPassword'>>;
+
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1, 'Enter your current password.'),
   newPassword,

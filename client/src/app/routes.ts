@@ -3,6 +3,7 @@ import { ChangePasswordPage } from '../features/auth/ChangePasswordPage';
 import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage';
 import { LoginPage } from '../features/auth/LoginPage';
 import { RegisterPage } from '../features/auth/RegisterPage';
+import { ResetPasswordPage } from '../features/auth/ResetPasswordPage';
 import { Authenticated, Unauthenticated } from '../features/auth/SessionGate';
 import { TodosPage } from '../features/todos/TodosPage';
 import { ErrorPage } from './ErrorPage';
@@ -27,6 +28,7 @@ export const routes: RouteObject[] = [
           { path: '/forgot-password', Component: ForgotPasswordPage },
         ],
       },
+      { path: '/reset-password', Component: ResetPasswordPage },
       { path: '*', Component: NotFoundPage },
     ],
   },
