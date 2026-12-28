@@ -1,18 +1,44 @@
-type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+import type { components } from './api-schema';
 
-export async function send(
+type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+type ErrorBody = Partial<components['schemas']['ErrorBody']>;
+
+export class HttpError extends Error {
+  readonly status: number;
+  readonly details: string[];
+
+  constructor(status: number, { message, details }: ErrorBody) {
+    super(message ?? `Request failed with status ${status}`);
+    this.status = status;
+    this.details = details ?? [];
+  }
+}
+
+export interface RequestOptions {
+  method?: HttpMethod;
+  headers?: Record<string, string>;
+  body?: unknown;
+  keepalive?: boolean;
+}
+
+export async function request(
   path: string,
-  method: HttpMethod = 'GET',
-  body?: unknown,
+  { method = 'GET', headers, body, keepalive }: RequestOptions = {},
 ): Promise<Response> {
   const response = await fetch(`/api${path}`, {
     method,
-    headers:
-      body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    headers: {
+      ...headers,
+      ...(body !== undefined && { 'Content-Type': 'application/json' }),
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
+    keepalive,
   });
   if (!response.ok) {
-    throw new Error(`Request failed with status ${response.status}`);
+    throw new HttpError(
+      response.status,
+      await response.json().catch(() => ({})),
+    );
   }
   return response;
 }

@@ -1,5 +1,5 @@
 import type { components } from '../../lib/api-schema';
-import { send } from '../../lib/http';
+import { send } from '../../lib/session';
 
 type Schemas = components['schemas'];
 export type Todo = Schemas['Todo'];

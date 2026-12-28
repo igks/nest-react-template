@@ -7,6 +7,7 @@ import { TodosPage } from '../features/todos/TodosPage';
 import { routes } from './routes';
 
 vi.mock('../features/todos/TodosPage', () => ({ TodosPage: vi.fn() }));
+vi.mock('../lib/session', () => ({ useSessionStatus: () => 'logged-in' }));
 
 function open(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
