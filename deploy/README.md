@@ -2,12 +2,14 @@
 
 Example files for one Ubuntu 24.04 server that runs Nginx, the API and MySQL. Nginx is the only part that the internet can reach: it serves the page, passes `/api` on to the API on port 3010 of the same machine, and handles HTTPS.
 
-The files hold two placeholders. Replace them in the copies on the server:
+The files hold these placeholders. Replace them in the copies on the server:
 
-| Placeholder   | Meaning                                                               |
-| ------------- | --------------------------------------------------------------------- |
-| `example.com` | your domain                                                           |
-| `/srv/app`    | the app's folder; the page is served from `current/client/dist` in it |
+| Placeholder    | Meaning                                                               |
+| -------------- | --------------------------------------------------------------------- |
+| `example.com`  | your domain                                                           |
+| `/srv/app`     | the app's folder; the page is served from `current/client/dist` in it |
+| `/etc/app`     | the folder with the API's settings                                    |
+| `/var/lib/app` | the home folder of the app's user, `app`, with PM2's files            |
 
 The `app-` in the file names is the app's name. For a second app on the same server, use another name there, in the `include` lines, in `app_tls` and in the names in `app-00-limits.conf`, and another API port. Leave out its two `default_server` blocks: a server has one of each.
 
@@ -98,3 +100,93 @@ Nginx cannot see which account is being attacked; the API's own login limits do 
 - **The Content-Security-Policy** allows only files from the same address. Inline scripts, `data:` files and other sites are blocked.
 - **`APP_ORIGIN`** of the API must be exactly `https://your-domain.com`, or logging in is refused.
 - **Behind a CDN** every visitor seems to have the CDN's IP address. Set `set_real_ip_from` and `real_ip_header` first.
+
+## The API under PM2
+
+PM2 starts the API, starts it again after a crash, and systemd starts PM2 when the server boots. Both run as the user `app`, who cannot log in.
+
+| File                                   | What it does                                 |
+| -------------------------------------- | -------------------------------------------- |
+| `pm2/ecosystem.config.cjs`             | how PM2 runs the API                         |
+| `pm2/api.env.example`                  | the API's settings, to fill in on the server |
+| `pm2/pm2-app.service.d/hardening.conf` | limits what the systemd service may do       |
+
+### Try it without a server
+
+```bash
+npm run build
+node deploy/pm2/check.js
+```
+
+This runs the built API in a PM2 of its own with the database of `.env.test`, and checks crashes, restarts, a start at boot and the systemd unit. It installs PM2 into `node_modules/.cache`. Ctrl+C stops everything; `--once` stops after the checks.
+
+### Set it up
+
+These steps need a built release in `/srv/app/current` that the user `app` can read.
+
+1. Make the user, and install PM2. Always give the exact version, and change it here first when you upgrade:
+
+   ```bash
+   sudo useradd --system --create-home --home-dir /var/lib/app --shell /usr/sbin/nologin app
+   sudo chmod 750 /var/lib/app
+   sudo npm install --global --ignore-scripts pm2@7.1.4
+   ```
+
+2. Fill in the settings. Only root can change the file, and only the group `app` can read it:
+
+   ```bash
+   sudo install -d -m 750 -o root -g app /etc/app
+   sudo install -m 640 -o root -g app deploy/pm2/api.env.example /etc/app/api.env
+   sudo nano /etc/app/api.env
+   sudo install -m 644 deploy/pm2/ecosystem.config.cjs /etc/app/
+   ```
+
+   Put a value with `#`, spaces or quotes between single quotes.
+
+3. Make the systemd service, and add the limits:
+
+   ```bash
+   sudo pm2 startup systemd -u app --hp /var/lib/app
+   sudo install -d /etc/systemd/system/pm2-app.service.d
+   sudo install -m 644 deploy/pm2/pm2-app.service.d/hardening.conf /etc/systemd/system/pm2-app.service.d/
+   sudo systemctl daemon-reload
+   ```
+
+4. Start the API once by hand and save that. Then stop this PM2, so that systemd starts it with the limits:
+
+   ```bash
+   app_pm2() { (cd / && sudo -u app env HOME=/var/lib/app PM2_HOME=/var/lib/app/.pm2 PM2_DISABLE_VERSION_CHECK=true pm2 "$@"); }
+   app_pm2 start /etc/app/ecosystem.config.cjs
+   app_pm2 save
+   app_pm2 kill
+   sudo systemctl restart pm2-app
+   ```
+
+5. Check it, also after a reboot:
+
+   ```bash
+   systemctl status pm2-app
+   curl http://127.0.0.1:3010/api/health/ready
+   ps -o user,cmd -C node
+   ```
+
+### Daily use
+
+These need the function `app_pm2` from step 4.
+
+| Task                                   | Command                                                        |
+| -------------------------------------- | -------------------------------------------------------------- |
+| see the state or the log               | `app_pm2 status`, `app_pm2 logs app-api`                       |
+| restart, also after changing `api.env` | `app_pm2 restart app-api`                                      |
+| after changing `ecosystem.config.cjs`  | `app_pm2 delete app-api`, then `start` and `save` as in step 4 |
+
+Run `app_pm2` only while the service runs. Otherwise it starts a PM2 of its own, without the limits.
+
+### Good to know
+
+- **One process only.** The API counts its rate and login limits in memory, so two processes would each have their own count.
+- **Secrets stay in `api.env`.** Node reads the file itself. PM2 writes the environment of its processes to `dump.pm2` as plain text, so never add secrets to `ecosystem.config.cjs`. `filter_env` keeps the variables of your shell out.
+- **Restarts.** After a crash PM2 waits 0.1 seconds, then longer each time, up to 15 seconds, and keeps trying. It also restarts the API when it uses more than 512 MB.
+- **Stopping.** The API gets 35 seconds to finish open requests, a little more than the 30 seconds that a request may take.
+- **No contact with pm2.io.** `PM2_DISABLE_VERSION_CHECK` stops PM2's daily update check, so look for new versions yourself. `pmx: false` keeps PM2's own code for measurements out of the API.
+- **Do not add `MemoryDenyWriteExecute`** to the systemd limits. Node cannot run with it.

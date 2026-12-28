@@ -4,23 +4,28 @@ import { once } from 'node:events';
 import {
   existsSync,
   mkdirSync,
-  mkdtempSync,
   openSync,
   readdirSync,
   readFileSync,
   renameSync,
-  rmSync,
   writeFileSync,
 } from 'node:fs';
 import net from 'node:net';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { text } from 'node:stream/consumers';
-import { setTimeout as sleep } from 'node:timers/promises';
 import tls from 'node:tls';
-import { fileURLToPath } from 'node:url';
+import {
+  check,
+  finish,
+  freePorts,
+  needBuild,
+  onExit,
+  readTestEnv,
+  repoRoot,
+  until,
+  work,
+} from '../check-support.js';
 
-const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const configs = path.join(repoRoot, 'deploy/nginx');
 const page = path.join(repoRoot, 'client/dist');
 const server = path.join(repoRoot, 'server');
@@ -38,26 +43,12 @@ const securityHeaders = {
   'cross-origin-resource-policy': 'same-origin',
 };
 
-const work = mkdtempSync(path.join(tmpdir(), 'nginx-check-'));
-const children = [];
-let failures = 0;
 let ports;
-
-process.once('SIGINT', () => process.exit());
-process.once('SIGTERM', () => process.exit());
-process.once('exit', () => {
-  children.forEach((child) => child.kill());
-  rmSync(work, { recursive: true, force: true, maxRetries: 5 });
-});
 
 await main();
 
 async function main() {
-  for (const built of [page, path.join(server, 'dist')]) {
-    if (!existsSync(built)) {
-      throw new Error(`${built} is missing. Run "npm run build" first.`);
-    }
-  }
+  needBuild('client/dist', 'server/dist');
   const [http, https, api, key] = await freePorts(4);
   ports = { http, https, api, key };
   const apiEnv = readApiEnv();
@@ -97,14 +88,7 @@ async function main() {
   await checkErrors();
   await checkTls();
   await checkLimits();
-  process.exitCode = failures ? 1 : 0;
-  console.log(failures ? `\n${failures} failed` : '\nAll checks passed');
-
-  if (!process.argv.includes('--once')) {
-    console.log(`\nOpen https://${domain}:${ports.https} (Ctrl+C stops it)`);
-  } else {
-    process.exit();
-  }
+  finish(`Open https://${domain}:${ports.https}`);
 }
 
 async function checkWithoutApi() {
@@ -368,16 +352,6 @@ async function checkLimits() {
   });
 }
 
-async function check(name, run) {
-  try {
-    await run();
-    console.log(`✓ ${name}`);
-  } catch (error) {
-    failures++;
-    console.log(`✗ ${name}\n  ${error.message.replaceAll('\n', '\n  ')}`);
-  }
-}
-
 function hasHeaders(response, others = {}) {
   for (const [name, value] of Object.entries({
     ...securityHeaders,
@@ -448,30 +422,9 @@ async function secure(options = {}, localAddress = '127.0.0.1') {
   return socket;
 }
 
-async function freePorts(count) {
-  const servers = Array.from({ length: count }, () => net.createServer());
-  const found = [];
-  for (const each of servers) {
-    each.listen(0, '127.0.0.1');
-    await once(each, 'listening');
-    found.push(each.address().port);
-  }
-  for (const each of servers) {
-    each.close();
-  }
-  return found;
-}
-
 function readApiEnv() {
-  const file = path.join(repoRoot, '.env.test');
-  if (existsSync(file)) {
-    process.loadEnvFile(file);
-  }
-  if (!process.env.DB_NAME?.endsWith('_test')) {
-    throw new Error('DB_NAME must end in "_test". See .env.test in README.md.');
-  }
   return {
-    ...process.env,
+    ...readTestEnv(),
     NODE_ENV: 'production',
     HOST: '127.0.0.1',
     PORT: String(ports.api),
@@ -598,19 +551,5 @@ function start(command, args, options) {
     console.error(`${path.basename(command)} stopped`);
     process.exit(1);
   });
-  children.push(child);
-}
-
-async function until(attempt) {
-  const end = Date.now() + 20_000;
-  for (;;) {
-    try {
-      return await attempt();
-    } catch (error) {
-      if (Date.now() > end) {
-        throw error;
-      }
-      await sleep(100);
-    }
-  }
+  onExit(() => child.kill());
 }
