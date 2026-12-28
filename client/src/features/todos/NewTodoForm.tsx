@@ -2,6 +2,7 @@ import { useState, type SubmitEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { useBoolean } from '@/hooks/useBoolean';
 
 interface Props {
   disabled: boolean;
@@ -10,19 +11,19 @@ interface Props {
 
 export function NewTodoForm({ disabled, onAdd }: Props) {
   const [title, setTitle] = useState('');
-  const [adding, setAdding] = useState(false);
+  const adding = useBoolean();
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = title.trim();
-    if (!trimmed || adding) {
+    if (!trimmed || adding.value) {
       return;
     }
-    setAdding(true);
+    adding.setTrue();
     if (await onAdd(trimmed)) {
       setTitle('');
     }
-    setAdding(false);
+    adding.setFalse();
   }
 
   return (
@@ -37,7 +38,7 @@ export function NewTodoForm({ disabled, onAdd }: Props) {
             autoComplete="off"
             onChange={(event) => setTitle(event.target.value)}
           />
-          <Button type="submit" disabled={disabled || adding}>
+          <Button type="submit" disabled={disabled || adding.value}>
             Add
           </Button>
         </div>

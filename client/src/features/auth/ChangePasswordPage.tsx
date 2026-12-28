@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { PageCard } from '@/components/PageCard';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { useBoolean } from '@/hooks/useBoolean';
 import { useSessionStatus } from '@/lib/session';
 import { SessionStatus } from '@/lib/session-status';
 import { ChangePasswordForm } from './ChangePasswordForm';
@@ -9,7 +10,7 @@ import { LogoutButton } from './LogoutButton';
 
 export function ChangePasswordPage() {
   const temporary = useSessionStatus() === SessionStatus.MustChangePassword;
-  const [changed, setChanged] = useState(false);
+  const changed = useBoolean();
   const [error, setError] = useState<string | null>(null);
 
   return (
@@ -25,7 +26,7 @@ export function ChangePasswordPage() {
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
-      {changed ? (
+      {changed.value ? (
         <Alert role="status">
           <AlertDescription>
             Your password has been changed. Your other devices have to log in
@@ -33,7 +34,7 @@ export function ChangePasswordPage() {
           </AlertDescription>
         </Alert>
       ) : (
-        <ChangePasswordForm onChanged={() => setChanged(true)} />
+        <ChangePasswordForm onChanged={changed.setTrue} />
       )}
       {!temporary && (
         <Link to="/" className="underline underline-offset-4">

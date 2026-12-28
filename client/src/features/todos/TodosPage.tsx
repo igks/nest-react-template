@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { PageCard } from '@/components/PageCard';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { useBoolean } from '@/hooks/useBoolean';
 import { LogoutButton } from '../auth/LogoutButton';
 import { createTodo, deleteTodo, listTodos, setTodoDone } from './api';
 import type { Todo } from './api';
@@ -15,7 +16,7 @@ export function TodosPage() {
     'loading',
   );
   const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
+  const loadingMore = useBoolean();
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -55,13 +56,13 @@ export function TodosPage() {
   }
 
   async function handleLoadMore(cursor: string) {
-    setLoadingMore(true);
+    loadingMore.setTrue();
     await run(async () => {
       const page = await listTodos(cursor);
       setTodos((current) => [...current, ...page.items]);
       setNextCursor(page.nextCursor);
     }, 'Could not load more todos.');
-    setLoadingMore(false);
+    loadingMore.setFalse();
   }
 
   function handleAdd(title: string) {
@@ -124,7 +125,7 @@ export function TodosPage() {
       {nextCursor && (
         <Button
           variant="outline"
-          disabled={loadingMore}
+          disabled={loadingMore.value}
           onClick={() => handleLoadMore(nextCursor)}
         >
           Load more

@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { useBoolean } from '@/hooks/useBoolean';
 import { logOut } from '../../lib/session';
 
 interface Props {
@@ -7,23 +7,23 @@ interface Props {
 }
 
 export function LogoutButton({ onFailure }: Props) {
-  const [loggingOut, setLoggingOut] = useState(false);
+  const loggingOut = useBoolean();
 
   async function handleClick() {
-    setLoggingOut(true);
+    loggingOut.setTrue();
     try {
       await logOut();
     } catch {
       onFailure('Could not log out. Try again.');
     }
-    setLoggingOut(false);
+    loggingOut.setFalse();
   }
 
   return (
     <Button
       variant="outline"
       size="sm"
-      disabled={loggingOut}
+      disabled={loggingOut.value}
       onClick={handleClick}
     >
       Log out
