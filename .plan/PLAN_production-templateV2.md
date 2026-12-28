@@ -80,9 +80,9 @@ SPA and API share one origin, so CORS stays off.
 |---|-------|--------|------------|-----------|
 | 1 | Template structure and CI | DONE | D-2 | gate and CI green |
 | 2 | Production-ready server and security baseline | DONE | 1, D-8 | gate green; Exit line of §5 |
-| 3 | Login | IN PROGRESS | 2, D-11, D-17, D-18 | gate green; Exit line of §6 |
-| 4 | VPS deployment | NOT STARTED | 3, D-9, D-14 | gate and deployment check scripts green; Exit line of §7 |
-| 5 | Security verification and template docs | NOT STARTED | 4, D-13, D-15, D-16 | gate and browser tests green; Exit line of §8 |
+| 3 | Login | DONE | 2, D-11, D-17, D-18 | gate green; Exit line of §6 |
+| 4 | VPS deployment | DONE | 3, D-9, D-14 | gate and deployment check scripts green; Exit line of §7 |
+| 5 | Security verification and template docs | DONE | 4, D-13, D-15, D-16 | gate and browser tests green; Exit line of §8 |
 | 6 | Owner: trial deployment and publishing | NOT STARTED | 5 | Exit line of §9 |
 
 ## 3. Decision log
@@ -107,6 +107,7 @@ SPA and API share one origin, so CORS stays off.
 | D-16 | ASVS gaps | The agent fixes those within the scope in §1 and records the rest as exceptions with a reason; the owner reviews them in the PR | DECIDED 2026-12-27 |
 | D-17 | Styling and UI components | Tailwind v4 with shadcn/ui; see below | DECIDED 2026-12-28 |
 | D-18 | Forms | React Hook Form with Zod; see below | DECIDED 2026-12-28 |
+| D-19 | Password set with `user:set-password` | Temporary: it works for 24 hours, and the user must replace it before anything else. The server enforces this. Added to P3-8, with a new column in `users` and `mustChangePassword` in the answer of `login`, `register` and `refresh` | DECIDED 2026-12-28 |
 
 ### D-5: access token storage
 The access token lives in a JavaScript variable in `client/src/lib/access-token.ts` and is lost on reload. The owner first asked for `localStorage`, then chose memory on 2026-12-27: any script in the page can read `localStorage`, and OWASP advises against storing session identifiers there.
@@ -251,7 +252,7 @@ Closed PR #3 (branch `phase/production-template/3-login`) holds an earlier versi
   - Files: about 18; `client/src/features/auth/` (new: login page, register page, shared form, API calls, login state, protected route, CSS, tests), `client/src/lib/access-token.ts`, `client/src/lib/http.ts`, `http.test.ts`, `client/src/app/routes.ts`, `routes.test.tsx`, `client/src/main.tsx`, `README.md`
   - Test: run `npm run dev` and open the page; expect the login page. Register, add a todo and reload: you stay logged in and the login page does not flash. Open a second tab and reload both at once; both stay logged in. Browser storage in the developer tools is empty.
   - Verify: tests cover staying logged in after a reload, two tabs refreshing at once, one retry after 401, and no token in browser storage.
-- [ ] **P3-7e — Tailwind, shadcn/ui and the login pages**
+- [x] **P3-7e — Tailwind, shadcn/ui and the login pages**
   - Do: add Tailwind v4 through `@tailwindcss/vite`, and shadcn/ui with the choices in D-17. Read the current shadcn/ui docs for an existing Vite project first. Use the alias `@/*` for `client/src/*` in TypeScript and Vite; leave out `baseUrl`, which TypeScript 6 deprecates, unless the shadcn/ui command cannot work without it.
   - Do: add only button, input, label, field, checkbox, card and alert. Preview each with `--dry-run`, and read the copied source before keeping it. List every new package in the PR with its reason.
   - Do: rebuild the login and register pages, the loading and "cannot be reached" states, the not-found page and the error page with them, and remove `auth.css`. Texts, labels, roles, `autocomplete` and behaviour stay the same.
@@ -259,46 +260,46 @@ Closed PR #3 (branch `phase/production-template/3-login`) holds an earlier versi
   - Files: about 23; `client/package.json`, `package-lock.json`, `client/vite.config.ts`, `client/tsconfig.json`, `client/components.json` (new), `client/src/app/` (`global.css`, `ErrorPage.tsx`, `NotFoundPage.tsx`), `client/src/components/ui/` (new: seven components), `client/src/lib/utils.ts` (new, if shadcn/ui needs it), `client/src/features/auth/` (`CredentialsForm.tsx`, `LoginPage.tsx`, `RegisterPage.tsx`, `SessionGate.tsx`, `auth.css` removed), `README.md`
   - Test: run `npm run dev`. Log in with a wrong password; the message is clear. Register and log in using only the keyboard; the focus is always visible. Both pages work at 360 px wide and at 200% zoom.
   - Verify: the existing auth and route tests pass without weaker checks. The production build, served with the CSP from §14, shows no CSP error in the browser console on the login, register and not-found pages.
-- [ ] **P3-7g — Form handling**
+- [x] **P3-7g — Form handling**
   - Do: add `react-hook-form`, `zod` and `@hookform/resolvers`, following D-18. Read their current docs first.
   - Do: move the login and register forms to `useForm` with a Zod schema each. The schema's output must fit the generated `LoginDto` and `RegisterDto` types, so a changed API fails the type check.
   - Do: show an error next to its field, linked with `aria-describedby` and `aria-invalid`, and move the focus to the first invalid field. Server errors in `details` that start with a field name go to that field; all others go above the button.
   - Files: about 9; `client/package.json`, `package-lock.json`, `client/src/main.tsx`, `client/src/lib/` (form errors helper with its test), `client/src/features/auth/` (`CredentialsForm.tsx`, schemas, `auth.test.tsx`), `README.md`
   - Test: register with a wrong email, a short password and a common one such as `password1234`; each message is next to its field. Log in with a wrong password; the message is above the button. Click the button twice quickly; the Network tab shows one request.
   - Verify: tests cover an invalid field with its focus, a server error on a field, a server error without one, a short password on login, which is sent, and a double submit. The production build with the CSP from §14 shows no CSP error on both pages.
-- [ ] **P3-7f — Todo page with the shared components**
+- [x] **P3-7f — Todo page with the shared components**
   - Do: rebuild the todo page with the components from P3-7e, and remove `todos.css` and the old rules in `global.css`. Behaviour stays the same.
   - Files: about 6; `client/src/features/todos/` (`TodosPage.tsx`, `NewTodoForm.tsx`, `TodoItem.tsx`, `todos.css` removed, `TodosPage.test.tsx` only if the markup requires it), `client/src/app/global.css`
   - Test: add a todo, mark it done and not done, and delete it, once with the mouse and once with only the keyboard. A very long title wraps inside the page at 360 px wide.
   - Verify: the todo tests pass without weaker checks. The production build with the CSP from §14 shows no CSP error on the todo page. The only CSS file left in `client/src/` is `global.css`.
-- [ ] **P3-6a — Require login everywhere**
+- [x] **P3-6a — Require login everywhere**
   - Do: a global guard requires login on everything except routes marked `@Public()`.
   - Files: about 12; `server/src/auth/` (`@Public()`, guard, module, controller, spec), `server/src/health/health.controller.ts`, `server/src/openapi.ts`, a login helper in `server/test/support/`, `server/test/auth.e2e-spec.ts`, `todos.e2e-spec.ts` and `health.e2e-spec.ts`, `client/src/lib/api-schema.ts`
   - Test: `GET /api/todos` without a token gives 401; `/api/health/live` and `/api/health/ready` still answer. In the browser, log in and use the todos as before.
   - Verify: a test goes through all routes and fails if one outside a fixed public list answers without login.
-- [ ] **P3-6b — Give each user their own todos**
+- [x] **P3-6b — Give each user their own todos**
   - Do: add `user_id` to `todos` with a foreign key and limit every query to it. Another user's todo gives 404.
   - Do: the migration deletes todos that already exist (D-11). Say so in the PR and in `README.md`.
   - Files: about 13; `server/src/todos/` (entity, both store files, service, controller, HTTP spec), a migration, `database-options.ts`, `server/test/support/in-memory-todo-store.ts`, `server/test/todos.e2e-spec.ts`, `README.md`
   - Test: register two users in two browser profiles. Each sees only their own todos. With user A's token, `PATCH` and `DELETE` a todo of user B; expect 404, and B's todo is unchanged.
   - Verify: e2e covers user A trying to list, change and delete user B's todo, also with a cursor made from B's todo; the migration succeeds on a table with a todo, which is then gone, and on an empty one.
-- [ ] **P3-7b — Log out in all tabs**
+- [x] **P3-7b — Log out in all tabs**
   - Do: a logout button. Send logout to the other tabs with `BroadcastChannel`, so they drop their token and show the login page.
   - Files: about 8; `client/src/features/auth/` (logout button, channel, API calls, login state, tests), `client/src/features/todos/TodosPage.tsx`
   - Test: open the todos in two tabs and log out in one; both show the login page. Reload both; you stay logged out.
   - Verify: tests cover logout in one tab logging out the other, and a refresh that finishes after logout and must not log the tab in again.
-- [ ] **P3-7c — Change the password in the browser**
+- [x] **P3-7c — Change the password in the browser**
   - Do: a protected change-password page with a link to it. Build the form as in P3-7g; a wrong current password shows next to its field.
   - Files: about 8; `client/src/features/auth/` (page, API calls, test), `client/src/app/routes.ts`, `routes.test.tsx`, `client/src/features/todos/TodosPage.tsx`
   - Test: change your password while logged in with a second browser. A wrong current password shows a clear message. After the change you stay logged in, and the second browser has to log in with the new password after a reload.
   - Verify: tests cover success, a wrong current password, a refused new password, and the redirect to login when logged out.
-- [ ] **P3-7d — Block unsafe browser code**
+- [x] **P3-7d — Block unsafe browser code**
   - Do: ESLint blocks `dangerouslySetInnerHTML`, `innerHTML`, `eval` and use of `localStorage` or `sessionStorage`. Extend the existing `client/**` rules: a later block that sets `no-restricted-syntax` replaces the ban on imports between `client/` and `server/`.
   - Do: links built from user input allow only `http:`, `https:` and `mailto:`, so `javascript:` URLs are refused.
   - Files: about 4; `eslint.config.js`, `client/src/lib/safe-url.ts` with its test, `README.md`
   - Test: add `localStorage.getItem('x')` to a client file and run `npm run lint`; expect an error. Do the same with an import from `server/`, then remove both lines.
   - Verify: each blocked form fails lint when added and is then removed; tests cover a refused `javascript:` URL, also with capitals, spaces and control characters.
-- [ ] **P3-8 — Account recovery command**
+- [x] **P3-8 — Account recovery command**
   - Do: `npm run user:set-password`, run on the server, prompts for a new password and revokes all sessions. It never takes the password as an argument.
   - Files: about 8; `server/src/users/` (command, spec), `server/src/auth/` or `server/src/sessions/` where shared code must move, `server/test/` (e2e), `package.json`, `server/package.json`, `README.md`
   - Test: run the command for your own account and type a new password; it is not shown on screen. Login works only with the new password, and a browser that was logged in has to log in again after a reload.
@@ -312,19 +313,19 @@ All files go in `deploy/`, with placeholders for domain and app name.
 
 Tasks run in the order listed: backups (P4-5a) come before releases (P4-4a), because a release makes a backup first. All of them are tested without the VPS; checks that need the real server or domain are in P6-1.
 
-- [ ] **P4-1a — Serve the app through Nginx with HTTPS**
+- [x] **P4-1a — Serve the app through Nginx with HTTPS**
   - Do: turn the example in §14 into files under `deploy/nginx/`: HTTPS with HTTP redirect, SPA fallback, `/api` proxy, long caching for hashed assets and none for `index.html`.
   - Do: headers for the SPA: HSTS, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, and a CSP with `default-src 'self'`, no inline script, `object-src 'none'`, `base-uri 'none'`, `frame-ancestors 'none'` and Trusted Types. Set `build.assetsInlineLimit: 0` in Vite, because the CSP blocks `data:` files.
   - Do: certificates through certbot, with a renewal hook that reloads Nginx.
   - Files: about 9; `deploy/nginx/` (three snippets, the HTTP and HTTPS files, a check script that runs its own Nginx on a free port with a self-signed certificate), `deploy/README.md`, `client/vite.config.ts`, `README.md`
   - Test: run the check script, open the address it prints and accept the certificate. Register, log in and add a todo; the browser console shows no CSP error. Reload on a path other than `/`; the page still opens.
   - Verify: `nginx -t` passes; every response, errors included, has the security headers once.
-- [ ] **P4-1b — Rate limits in Nginx**
+- [x] **P4-1b — Rate limits in Nginx**
   - Do: rate limits per client IP, strict on the password endpoints, on top of the API's own limits (P2-4, P3-4).
   - Files: about 5; `deploy/nginx/` (limits file, HTTPS file, API proxy snippet, check script), `deploy/README.md`
   - Test: with the check script running, send 10 login requests in a row; expect 429 as JSON with `Retry-After` after the first few. `GET /api/health/live` still answers.
   - Verify: requests over the limit get 429, also with changed letter case or a fake `X-Forwarded-For`; the 429 has the security headers once.
-- [ ] **P4-2 — PM2 for the API**
+- [x] **P4-2 — PM2 for the API**
   - Do: `ecosystem.config.cjs` with one process in `fork` mode, because the rate limits are kept in memory. Set automatic restart with growing delays, a memory limit, and a `kill_timeout` long enough to finish open requests.
   - Do: install a pinned PM2 version and run it as the app's own user without a login shell, never as root. Start it at boot with the systemd unit from `pm2 startup`, plus `pm2 save`.
   - Do: harden that unit with a drop-in file (`NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`), with `PM2_HOME` outside `/home` and writable. Do not set `MemoryDenyWriteExecute`, which breaks Node.
@@ -332,33 +333,33 @@ Tasks run in the order listed: backups (P4-5a) come before releases (P4-4a), bec
   - Files: about 5; `deploy/pm2/` (`ecosystem.config.cjs`, systemd drop-in, example `api.env` without values, check script), `deploy/README.md`
   - Test: run the check script, which uses its own `PM2_HOME` and a test env file. Kill the API process; it comes back by itself. Search the `dump.pm2` it names for the test password; expect no match.
   - Verify: the API returns after a crash; `dump.pm2` contains no secret; `systemd-analyze verify` accepts the unit with its drop-in. The reboot and the process user are checked in P6-1.
-- [ ] **P4-3 — MySQL accounts**
+- [x] **P4-3 — MySQL accounts**
   - Do: SQL for an app user (`SELECT`, `INSERT`, `UPDATE`, `DELETE`) and a separate migration user. MySQL listens on loopback only.
   - Files: about 4; `deploy/mysql/` (accounts SQL, MySQL config file, check script), `deploy/README.md`
   - Test: run the SQL on a throwaway MySQL. Migrate as the migration user and start the API as the app user; todos work. As the app user, `DROP TABLE todos` is refused.
   - Verify: the check script proves that the app user can read and write rows but not create, change or drop a table, and that MySQL listens on loopback only.
-- [ ] **P4-5a — Back up and restore the database**
+- [x] **P4-5a — Back up and restore the database**
   - Do: a script that makes a dump encrypted with a GPG public key (D-14), and a restore script that targets a new database by default. Document how to make the key pair and keep the private key off the server.
   - Files: about 4; `deploy/backup/` (backup script, restore script, check script), `deploy/README.md`
   - Test: back up a test database with a few todos, then restore it. The todos are in a new database and the original is unchanged. Opening the backup file shows no readable text.
   - Verify: restore a dump into an empty test database and compare row counts; a wrong key and a damaged file fail with a clear message.
-- [ ] **P4-4a — Release script with automatic switch-back**
+- [x] **P4-4a — Release script with automatic switch-back**
   - Do: each release goes in its own folder with a `current` symlink: install with `npm ci --omit=dev`, back up, migrate, switch, restart through PM2, check `/api/health/ready`, and switch back if it fails. `npm run db:migrate` calls `nest build`, a development package, so the release runs the migrations from the built files.
   - Do: document that migrations must work with the previous release, because rollback does not undo them.
   - Files: about 6; `deploy/release/` (release script, shared functions, check script), `deploy/pm2/ecosystem.config.cjs`, `deploy/README.md`, `README.md`
   - Test: run the check script, which releases into a scratch folder with its own PM2. After a good release, `current` points to it and the API answers. Then it releases a version that cannot start: `current` points to the first one again, which still answers.
   - Verify: after a release and an automatic switch-back, the running process uses the expected release folder, because PM2 can keep the old path behind the symlink.
-- [ ] **P4-4b — Rollback command and release clean-up**
+- [x] **P4-4b — Rollback command and release clean-up**
   - Do: a script that rolls back to an earlier release. Keep the last 5 releases.
   - Files: about 5; `deploy/release/` (rollback script, release script, shared functions, check script), `deploy/README.md`
   - Test: in a scratch folder, make 6 releases; the oldest folder is gone. Roll back; the API answers from the release before.
   - Verify: after a rollback, the running process uses the expected release folder; the clean-up never removes the release in use.
-- [ ] **P4-5b — Daily backups**
+- [x] **P4-5b — Daily backups**
   - Do: run the encrypted dump daily through a systemd timer. Keep 14 daily backups, and make an optional off-server copy with `rclone` (D-14).
   - Files: about 5; `deploy/backup/` (service, timer, backup script, check script), `deploy/README.md`
   - Test: run the backup script with a short retention in a scratch folder that holds old and new backups; only the expired ones are removed. `systemd-analyze calendar` with the timer's schedule shows the next run.
   - Verify: tests cover retention, a failed dump that removes no old backup, and a failed off-server copy that is reported; `systemd-analyze verify` accepts both units.
-- [ ] **P4-6 — Server hardening guide**
+- [x] **P4-6 — Server hardening guide**
   - Do: SSH keys only and no root login, firewall open on 22, 80 and 443 only, automatic security updates, fail2ban, time sync, log rotation (including PM2's log files), and an uptime check on `/api/health/ready`.
   - Files: about 5; `deploy/server-hardening.md`, `deploy/server/` (SSH, fail2ban and log rotation files), `deploy/README.md`
   - Test: read the guide as if setting up a new server. Every step has its command, a way to check it and a way back, and SSH keys are tested before password login is turned off.
@@ -367,32 +368,37 @@ Tasks run in the order listed: backups (P4-5a) come before releases (P4-4a), bec
 
 ## 8. Phase 5 — Security verification and template docs
 
-- [ ] **P5-1 — Browser tests**
+- [x] **P5-1 — Browser tests**
   - Do: Playwright for register, login, reload, todo use and logout, run against the production build behind Nginx so a CSP violation fails the test.
   - Files: about 10; `e2e/` (new: Playwright config, script that starts the production build behind Nginx, login tests, todo tests, CSP check), `package.json`, `eslint.config.js`, `.gitignore`, `.github/workflows/ci.yml`, `README.md`
   - Test: run the browser tests and watch them with Playwright's `--headed` option; all pass. Add an inline script to `client/index.html` and run them again; they fail on the CSP. Undo it.
   - Verify: the tests pass locally and in CI; a deliberate CSP violation fails them, then is removed.
-- [ ] **P5-2a — ASVS self-assessment**
+- [x] **P5-2a — ASVS self-assessment**
   - Do: `docs/security/asvs.md` lists every Level 1 and 2 requirement as met (with file or test), not applicable, or exception with reason. Mark the ones that are not met as a gap.
   - Files: about 2; `docs/security/asvs.md`, `README.md`
   - Test: pick five requirements marked as met and open the file or test they name; it proves the claim. Read every gap and every exception.
   - Verify: a comparison with the official ASVS 5.0.0 list shows that no Level 1 or 2 requirement is missing or listed twice, and that every named file exists.
-- [ ] **P5-2b — Close the ASVS gaps**
-  - Do: fix the gaps that fit the scope in §1; record the rest as exceptions with a reason (D-16).
-  - Files: at most 20; unknown until P5-2a lists the gaps. Count them first, and split by ASVS chapter if there are more. Always `docs/security/asvs.md`, and §11 of this plan
-  - Test: for each fixed gap, follow the check written next to it in `asvs.md`. For each recorded one, decide if you accept the reason.
+- [x] **P5-2b — Close the ASVS gaps: documents, Nginx and systemd**
+  - Do: fix the gaps outside chapters V6 and V7 and V16.3.1 that fit the scope in §1; record the rest as exceptions with a reason (D-16).
+  - Files: about 10; `docs/security/`, `deploy/nginx/`, `deploy/pm2/`, `README.md`, `deploy/README.md`
+  - Test: read `docs/security/decisions.md` and decide if it fits. Run `node deploy/nginx/check.js --once` and `node deploy/pm2/check.js --once`.
+  - Verify: `asvs.md` has no open gap except those of P5-2c; every fix has a test.
+- [x] **P5-2c — Close the ASVS gaps: login, sessions and their log**
+  - Do: fix the gaps of chapters V6 and V7 and V16.3.1 that fit the scope in §1; record the rest as exceptions with a reason (D-16).
+  - Files: about 18; `server/src/auth/`, `server/src/sessions/`, `server/src/users/`, `client/src/features/auth/`, their tests, `docs/security/`, `README.md`, and §11 of this plan
+  - Test: for each fixed gap, follow the file named next to it in `asvs.md`. For each exception, decide if you accept the reason.
   - Verify: `asvs.md` has no open gap; every fix has a test.
-- [ ] **P5-3 — Automated security checks**
+- [x] **P5-3 — Automated security checks**
   - Do: add CodeQL, secret scanning and an OWASP ZAP baseline scan of the production build behind Nginx, started in CI with the script from P5-1 (D-13). Add `SECURITY.md`, which points to GitHub private vulnerability reporting (D-15).
   - Files: about 6; `.github/workflows/` (CodeQL, secret scan, ZAP), the ZAP rules file, `SECURITY.md`, `README.md`
   - Test: open the Actions tab; the CodeQL and secret scan ran on this PR. Start the ZAP scan by hand and read its report. `SECURITY.md` says how to report a problem.
   - Verify: all three run green; the secret scanner, run locally on a scratch commit with a fake secret, reports it. That commit is never pushed.
-- [ ] **P5-4a — Script to start a project**
+- [x] **P5-4a — Script to start a project**
   - Do: a script that sets the app name, database names and ports.
   - Files: about 4; `scripts/` (the script and its test), `package.json`, `README.md`. In a new project it changes the files that hold these values: `package.json`, `package-lock.json`, `.env.example`, `README.md`, `client/vite.config.ts`, `server/src/config/app-config.ts`, `config.spec.ts` and the placeholders in `deploy/`
   - Test: copy the repo to a scratch folder and run the script with a new name and ports. A search for `nest-react-template` and `nest_react_template` finds nothing outside `.plan/`, and `npm run dev` uses the new ports.
   - Verify: in a scratch copy, the gate passes after the rename; an invalid name or port is refused before any file changes.
-- [ ] **P5-4b — Template guide**
+- [x] **P5-4b — Template guide**
   - Do: instructions to remove `todos`, add a feature and rotate secrets. Rewrite `README.md`, including the version and upgrade guide from §15, and add `CLAUDE.md`.
   - Files: about 6; `README.md`, `CLAUDE.md`, `docs/` (remove `todos`, add a feature, rotate secrets, versions and upgrades)
   - Test: follow the guide in a scratch folder without other help: start a project, remove `todos` and start the app. Login still works.
@@ -433,14 +439,14 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | OWASP Top 10:2025 | Tasks |
 |---|---|
 | A01 Broken Access Control | P3-5, P3-6 |
-| A02 Security Misconfiguration | P2-2, P2-4, P4-1, P4-2, P4-6 |
+| A02 Security Misconfiguration | P2-2, P2-4, P4-1, P4-2, P4-6, P5-1, P5-2b |
 | A03 Software Supply Chain Failures | P1-1, P1-4, P5-3 |
 | A04 Cryptographic Failures | P2-2, P3-1, P3-2, P3-3, P4-1, P4-5 |
 | A05 Injection | P2-4, P3-7, P4-1; TypeORM parameters |
 | A06 Insecure Design | §3, P2-4, P3-4, P4-1, P5-2 |
-| A07 Authentication Failures | P3-1 to P3-4, P4-1 |
+| A07 Authentication Failures | P3-1 to P3-4, P4-1, P5-2c |
 | A08 Software or Data Integrity Failures | P1-4, P4-4 |
-| A09 Security Logging and Alerting Failures | P2-3, P3-2, P3-4, P4-6 |
+| A09 Security Logging and Alerting Failures | P2-3, P3-2, P3-4, P4-6, P5-2c |
 | A10 Mishandling of Exceptional Conditions | P2-3, P2-5 |
 
 **Known exceptions so far**
@@ -448,6 +454,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 - Registration reveals whether an email is in use until email verification exists. Rate limits reduce this; `REGISTRATION_ENABLED=false` removes it.
 - MySQL 8.0 no longer gets fixes from Oracle, and Node 22 support ends 2027-04-30. Fine for local development; production should use the versions in §15.
 - A stolen access token stays valid for up to 10 minutes after logout.
+- From the ASVS self-assessment (P5-2), with the reasons in `docs/security/asvs.md`: the cookie prefix `__Secure-` instead of `__Host-`; no list of sessions for users; plain HTTP between Nginx and the API inside the server; a fixed MySQL password; no key vault; logs that stay on the server, where the API's own user can change them.
 
 ## 12. Backlog
 
@@ -510,6 +517,37 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-28 | 3 | P3-7a | Pages `/login` and `/register`; `/` needs a login and sends you to `/login` without one. The access token is kept in memory only (`client/src/lib/access-token.ts`). `client/src/lib/session.ts` refreshes on page load, with a loading state, and once after a 401, then sends the request again; a browser lock makes tabs refresh in turn. The refresh uses `keepalive`: without it, a second reload during a refresh could lose the new cookie and end the session as token reuse (7 of 20 tries in Firefox with a 40 ms slower answer, 0 of 20 with it). If the server cannot be reached on page load, the page offers to try again. Also checked in Firefox against the real API: registration, reloads, two tabs reloading at once and empty browser storage. The todos API itself stays open until P3-6a. Tests added: 17 unit. Totals: 199 unit (162 server, 37 client), 132 e2e. |
 | 2026-12-28 | 3 | none | D-17 decided by the owner: Tailwind v4 with shadcn/ui. New tasks P3-7e (setup and login pages) and P3-7f (todo page), placed before P3-6a. P3-7b and P3-7c use the shared components instead of their own CSS files. |
 | 2026-12-28 | 3 | none | D-18 decided by the owner: React Hook Form with Zod. New task P3-7g, between P3-7e and P3-7f; P3-7c builds its form the same way. |
+| 2026-12-28 | 3 | P3-7e | Tailwind v4 and seven shadcn/ui components on Base UI; login, register, loading, unreachable, not-found and error pages rebuilt on a shared `PageCard`; `auth.css` removed. `FieldSeparator` is left out, so `separator` is not needed; the variants of `shadcn/tailwind.css` are copied, so the `shadcn` package is not. The ban on imports from `server/` also covers `@/`. The production build with the CSP from §14, in Chrome 159 with a stubbed API, shows no CSP error on login, register and not-found. No tests added or changed. Totals: 199 unit (162 server, 37 client), 132 e2e. |
+| 2026-12-28 | 3 | P3-7g | Login and register use React Hook Form with a Zod schema each (`client/src/features/auth/schemas.ts`), which must fit the generated `LoginDto` and `RegisterDto`; checked with a changed type, which fails the type check. New `FormField` links label, hint and error to the input; `showServerError` in `client/src/lib/form-errors.ts` puts server details next to their field and all others above the button. Login checks only that both fields are filled in. A new password is counted in characters, so an emoji is one. Zod's code generation is off (`client/src/lib/zod-config.ts`, first import in `main.tsx`): the production build with the CSP from §14, in Chrome 159 with a stubbed API, shows no CSP error on both pages, and shows one without that setting. Tests added: 14 unit. Totals: 213 unit (162 server, 51 client), 132 e2e. |
+| 2026-12-28 | 3 | P3-7f | The todo page uses the shared card, field, checkbox, button and alert; `todos.css` and the old rules in `global.css` are gone, so `global.css` is the only CSS file in `client/src/`. The page is as wide as the login page (28rem, was 36rem). The production build with the CSP from §14, in Chrome 159 with a stubbed API, shows no CSP error while adding, ticking and deleting with the mouse and with only the keyboard, and a title of 185 characters wraps at 360 px. Tests added: 1 unit, which also passes on the old page. Totals: 214 unit (162 server, 52 client), 132 e2e. The timing test in `password-hasher.spec.ts` failed once (ratio 2.02, limit 2) while browsers and e2e ran at the same time, and passed in 4 runs after that. |
+| 2026-12-28 | 3 | P3-6a | The todos need an access token like every other route; without one all four requests give 401 and change nothing. The public routes are now `register`, `login`, `refresh` and the two health checks. The global guard, `@Public()` and the test over all routes came with P3-4b, so this task only closes the todos. That test reads the routes from the OpenAPI document. New `loginHeaders` helper for e2e tests; the stopped-database test logs in to reach its 500. Tests added: 1 e2e. Totals: 214 unit (162 server, 52 client), 133 e2e. |
+| 2026-12-28 | 3 | P3-6b | `todos` has `user_id` with a foreign key; deleting a user deletes their todos. Every query is limited to the logged-in user, and another user's todo gives 404. The index for paging now starts with `user_id`. `created_by` and `updated_by` are set on todos. The migration deletes all existing todos (D-11); `README.md` says so. It has run on the test database only. Its test runs on a scratch copy of the table, so other rows stay. Tests added: 1 unit, 5 e2e. Totals: 215 unit (163 server, 52 client), 138 e2e. |
+| 2026-12-28 | 3 | P3-7b | The todo page has a "Log out" button. `logOut` in `client/src/lib/session.ts` waits for the browser lock, ends the session, and tells the other tabs through a `BroadcastChannel`; they drop their token and show the login page. A refresh that finishes after a logout discards its token; the test for this fails without that check. With an expired token it refreshes first. If the server cannot be reached, the page says so and stays logged in. Also checked with two tabs of the production build in Chrome 159 with a stubbed API: no CSP error. Tests added: 6 unit. Totals: 221 unit (163 server, 58 client), 138 e2e. The timing test in `password-hasher.spec.ts` failed a second time while the other gate commands ran next to it (first time: P3-7f), and passed alone. |
+| 2026-12-28 | 3 | P3-7c | New page `/change-password`, which needs a login and is linked from the todos. A wrong current password (403) and a refused new one show next to their field; afterwards you stay logged in. `changePassword` in `client/src/lib/session.ts` holds the browser lock: if another tab replaced the session cookie meanwhile, the server would end this session too. It shares the retry after a 401 with `logOut`. `showServerError` writes field names as words ("The new password"). Also checked on the production build in Chrome 159 with a stubbed API: no CSP error. Tests added: 10 unit. Totals: 231 unit (163 server, 68 client), 138 e2e. |
+| 2026-12-28 | 3 | P3-7d | In `client/`, ESLint refuses `dangerouslySetInnerHTML`, `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `eval`, `new Function`, code as text in timers, and `localStorage` and `sessionStorage`, also through `window` and by destructuring. Tests may use the last two, to check that they stay empty. The ban on imports between `client/` and `server/` still works in both directions. Each form was added, failed lint and was removed. New `safeUrl` in `client/src/lib/safe-url.ts` allows only full `http:`, `https:` and `mailto:` addresses; no page has links from user input yet. Tests added: 23 unit. Totals: 254 unit (163 server, 91 client), 138 e2e. |
+| 2026-12-28 | 3 | P3-8 | `npm run user:set-password -- <email>` asks twice for a password without showing it, applies the registration rules, then saves it and ends all sessions of the account in one transaction. It refuses a password as an argument, needs a terminal, and runs the built server (`dist`). Added at the owner's request during the review (D-19): the password is temporary. It works for 24 hours (`users.temporary_password_expires_at`), and the access token then carries a mark with which the global guard refuses everything except changing the password and logging out; new routes are refused too. The page shows only the form to change it. `change-password` now refuses the current password as the new one, for everybody. For the Exit line, e2e now also refuses an `alg: none` token. Checked with the real command, API and page against the test database. The page's session statuses are constants in `client/src/lib/session-status.ts`, at the owner's request. Tests added: 9 unit, 16 e2e. Totals: 263 unit (167 server, 96 client), 154 e2e. |
+| 2026-12-28 | 4 | P4-1a | The §14 example as files in `deploy/nginx/`, without the rate limits (P4-1b), and `deploy/README.md` with the setup and certbot steps. Two differences from §14: the default HTTPS server also includes the security headers, because it answers requests without a `Host`, and the renewal hook runs `nginx -t` before the reload. The redirect from HTTP has no security headers: browsers ignore HSTS there. `deploy/nginx/check.js` starts Nginx, the built API and the test database, checks the answers and then stays open for a browser; without an installed Nginx it unpacks Ubuntu's package. ESLint now knows `deploy/` as Node code. certbot itself is checked in P6-1. Checks added: 27 in the check script. Totals unchanged: 263 unit, 154 e2e. |
+| 2026-12-28 | 4 | P4-1b | The limits of §14: 10 a minute for `login`, `register` and `change-password` together, 10 a second for `/api/`, 50 a second for the page, 50 open connections. Two differences from §14: the key for an IPv6 /64 leaves out zeros at its end, because Nginx writes such an address in two ways and one user then had several counts; and limited requests are logged as errors, because Ubuntu's Nginx does not write warnings. Checks added: 13 in `deploy/nginx/check.js`, 40 in total. Totals unchanged: 263 unit, 154 e2e. |
+| 2026-12-28 | 4 | P4-2 | `deploy/pm2/` with the PM2 file (one process in `fork` mode, restarts after 0.1 s up to 15 s without giving up, 512 MB, 35 s to stop), an example `api.env`, the systemd drop-in and a check script; the setup in `deploy/README.md`; PM2 pinned to 7.1.4. Beyond the task: `filter_env` keeps the shell's variables out of `dump.pm2`, `pmx: false` and `PM2_DISABLE_VERSION_CHECK` turn off PM2's own measurements and its contact with pm2.io, and `LimitCORE=0` prevents memory dumps, which could hold secrets. `npm audit` reports a moderate problem in PM2's `semver` (slow parsing of crafted version ranges); PM2 has no fixed version yet, and the API does not use it. The systemd limits are checked by `systemd-analyze` only; the running service, the reboot and the process user are checked in P6-1. The helpers of the check scripts moved to `deploy/check-support.js`. Checks added: 7 in `deploy/pm2/check.js`; Nginx 40, unchanged. Totals unchanged: 263 unit, 154 e2e. |
+| 2026-12-28 | 4 | P4-3 | `deploy/mysql/` with the accounts, the MySQL settings and a check script, and the setup in `deploy/README.md`. The app user can only read and write rows; `app_migration` can also create, change and drop tables. MySQL makes both passwords itself, so none is in a file or in the shell history. The X Protocol, a second port that the app does not use, is off. The check script runs Ubuntu's MySQL package unpacked in a temporary folder, because AppArmor allows the installed MySQL only its own folders. How the release script uses the migration account follows in P4-4a. Checks added: 16 in `deploy/mysql/check.js`; Nginx 40 and PM2 7, unchanged. Totals unchanged: 263 unit, 154 e2e. |
+| 2026-12-28 | 4 | P4-5a | `backup.sh` sends `mysqldump` straight into GPG, so no readable copy is on the disk, and an unfinished backup never gets a name. `restore.sh` reads the whole backup before it makes a new database; it refuses a damaged or cut-off file, a wrong key and an existing database. It also takes a readable dump, for a restore on the server without the private key there. The steps for the keys and both kinds of restore are in `deploy/README.md`. Checks added: 17 in `deploy/backup/check.js`. |
+| 2026-12-28 | 4 | none | Decided by the owner: finish all of phase 4 without a review after each task, and commit nothing until the owner has reviewed all of it. |
+| 2026-12-28 | 4 | P4-4a | `package.sh` builds the archive on your computer; `release.sh` installs it in its own folder, makes a backup, migrates from the built files, switches `current` and restarts the API. It waits until the API answers from the new folder, and otherwise switches back; also when it is interrupted. Before the switch the running API is not touched. PM2 follows the symlink: the checks read the folder of the running process. Migrations run as a separate system user, so the API's user never sees their password. The PM2 file needed no change. Checks added: 14 in `deploy/release/check.js`. |
+| 2026-12-28 | 4 | P4-4b | `rollback.sh` goes to the release before, or to a named one, and switches back when that one does not start. Each release removes all but the last 5, never the one in use. Checks added: 6 in `deploy/release/check.js`, 20 in total. |
+| 2026-12-28 | 4 | P4-5b | A systemd service and timer make a backup every night. `backup.sh` then removes backups older than 14 days, also those made by releases, and copies the new one with `rclone` when `BACKUP_REMOTE` is set. A failed backup removes nothing; a failed copy makes the service fail and keeps the local file. Retention counts days, not files, so that several releases on one day do not push out older daily backups. Checks added: 5 in `deploy/backup/check.js`, 22 in total; the copy is checked with the real `rclone` and a local folder. |
+| 2026-12-28 | 4 | P4-6 | `deploy/server-hardening.md` with eight steps, each with its commands, a check and a way back; SSH keys are tested before password login is turned off. `deploy/server/` has the SSH, fail2ban and log rotation files, and a check script, so that the Exit line covers them too. The SSH file sorts first, because providers often add one that allows passwords; the check includes such a file. The steps on a real server are checked in P6-1. Checks added: 3 in `deploy/server/check.js`. Phase 4 in total: 108 checks in six scripts. Totals unchanged: 263 unit, 154 e2e. |
+| 2026-12-28 | 5 | none | Decided by the owner: finish all of phase 5 without a review after each task, and commit nothing until the owner has reviewed all of it. |
+| 2026-12-28 | 5 | P5-1 | `npm run test:browser` runs Playwright against the built app behind Nginx, with the MySQL accounts of `deploy/mysql/`; `e2e/serve.js` starts it all and needs no `.env.test`. A test also fails on any browser error; with an inline script in `client/index.html`, 4 of the 5 tests failed on the CSP. The Nginx starter moved from its check script to `deploy/nginx/start.js`. Fixed: the check scripts of phase 4 left an Nginx worker running, because only its main process was stopped. New development package `@playwright/test`, new CI job `browser`; the job itself runs for the first time after a push. Tests added: 5 browser. |
+| 2026-12-28 | 5 | P5-2a | `docs/security/asvs.md` lists all 253 requirements of ASVS 5.0.0 Levels 1 and 2: 128 met, 84 not applicable, 10 exceptions and 31 gaps, most of them decisions that are not written down. A script compared it with the official list: none missing, none twice, and every named file exists. Tests added: none, documents only. |
+| 2026-12-28 | 5 | P5-2b | P5-2b split: closing the 31 gaps takes more than the 20 files that the task allows. Split by ASVS chapter: documents, Nginx and systemd stay in P5-2b; login, sessions and their log are P5-2c. |
+| 2026-12-28 | 5 | P5-2b | 21 gaps closed. New `docs/security/decisions.md`: input, limits, access, keys, connections, data, logs and updates. Over plain HTTP, `/api` answers 403 instead of a redirect. The page and its files name their charset. systemd lets PM2 and the API reach this server only; only P6-1 can show that on a real server. Checks added: Nginx 7, and one more test in PM2's systemd check. 10 gaps are left for P5-2c. |
+| 2026-12-28 | 5 | P5-2c | The last 10 gaps closed; `asvs.md` now has 159 met, 84 not applicable, 10 exceptions, no gap. New passwords that are mostly the app's name or words like "password" are refused. A login or registration ends the session that the browser had before. Registration, logout and logout everywhere are logged. `npm run user:end-sessions` ends the sessions of one account or all. The page to change the password always has a logout button. Login and session rules are in `docs/security/decisions.md`. Tests added: 10 unit, 11 e2e, 1 client; one e2e test now also expects the logout line. |
+| 2026-12-28 | 5 | P5-3 | `security.yml` runs CodeQL, gitleaks and the ZAP baseline scan for every pull request, every push to `main`, every Monday and by hand. All three also ran on this machine: gitleaks finds nothing in the history except one common test password, now an exception, and reports a fake key in a throwaway clone that was never pushed; ZAP only has 5 notes that `e2e/zap-rules.tsv` accepts with a reason; CodeQL had one false alarm in the login guard, which was rewritten without changing what it does. `SECURITY.md` points to GitHub's private reporting, which the owner must turn on. The workflow itself runs for the first time after a push. Tests added: none; the scans are the tests. |
+| 2026-12-28 | 5 | P5-4a | `npm run project:setup -- --name my-shop --api-port 3020 --page-port 5020` sets the name, the database names and the ports, also the API's port in `deploy/`. It checks everything first, works once, and then removes itself. The names `app` in `deploy/` stay, because they are the same for every server and `deploy/README.md` explains them. In a scratch copy the gate passes after the rename and nothing holds the old name. Tests that used the template's name now follow the app's name. Tests added: 23 for the script, part of `npm test`. |
+| 2026-12-28 | 5 | P5-4b | Guides in `docs/`: how it works (moved out of `README.md`), add a feature, remove `todos`, replace secrets, versions and upgrades; a shorter `README.md` and a new `CLAUDE.md`. Tests that only used `todos` as an example no longer need it, so removing the feature does not break them. In a scratch copy, renamed with the script and stripped with the commands taken from the guide itself, the gate, the browser tests and the Nginx, MySQL, backup, PM2 and server checks pass, also on a new database. Fixed on the way: two checks that unpacked MySQL at the same time got in each other's way. Tests added: none; existing ones changed. |
+| 2026-12-28 | 5 | none | Asked for by the owner during the review of phase 5: the hook `useBoolean` in `client/src/hooks/`, used for the four true/false states of the page. Tests added: 5 client. |
+| 2026-12-28 | 5 | none | Asked for by the owner: `deploy/README.md` split into `prepare-server.md` (once per server), `deploy-app.md` (first deployment, releases, daily use), `backups.md` and `reference.md`; the README is an index. New: notes for a server that also runs other apps, and `simple-deploy.md`, a short way for a test server with the owner's own user and PM2. |
+| 2026-12-28 | 5 | none | Asked for by the owner: in development, `localhost` and `127.0.0.1` lead to the one that `APP_ORIGIN` names, because registering on the other one gave 403. The dev server does this (`client/dev-origin.ts`); production and the check of `Origin` are unchanged. Tests added: 8 client. |
 
 ## 14. Nginx example (P4-1)
 

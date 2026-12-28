@@ -3,8 +3,16 @@ import type { Todo } from './todo.js';
 
 export abstract class TodoStore {
   // Newest first, starting after the given position.
-  abstract list(limit: number, after?: TodoCursor): Promise<Todo[]>;
-  abstract create(title: string): Promise<Todo>;
-  abstract setDone(id: number, done: boolean): Promise<Todo | null>;
-  abstract remove(id: number): Promise<boolean>;
+  abstract list(
+    userId: number,
+    limit: number,
+    after?: TodoCursor,
+  ): Promise<Todo[]>;
+  abstract create(userId: number, title: string): Promise<Todo>;
+  abstract setDone(
+    userId: number,
+    id: number,
+    done: boolean,
+  ): Promise<Todo | null>;
+  abstract remove(userId: number, id: number): Promise<boolean>;
 }

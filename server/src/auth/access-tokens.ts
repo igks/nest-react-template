@@ -5,13 +5,22 @@ import { AppConfig } from '../config/app-config.js';
 const algorithm = 'HS256';
 const type = 'at+jwt';
 
+const mustChangePasswordClaim = 'must_change_password';
+
+export interface AccessTokenLogin {
+  userId: number;
+  mustChangePassword: boolean;
+}
+
 @Injectable()
 export class AccessTokens {
   constructor(private readonly config: AppConfig) {}
 
-  issue(userId: number): Promise<string> {
+  issue(userId: number, mustChangePassword = false): Promise<string> {
     const { appOrigin, accessTokenKeys } = this.config;
-    return new SignJWT()
+    return new SignJWT(
+      mustChangePassword ? { [mustChangePasswordClaim]: true } : {},
+    )
       .setProtectedHeader({ alg: algorithm, typ: type })
       .setSubject(String(userId))
       .setIssuer(appOrigin)
@@ -21,10 +30,10 @@ export class AccessTokens {
       .sign(accessTokenKeys[0]!);
   }
 
-  async verify(token: string): Promise<number | undefined> {
+  async verify(token: string): Promise<AccessTokenLogin | undefined> {
     for (const key of this.config.accessTokenKeys) {
       try {
-        return await this.userIdFrom(token, key);
+        return await this.loginFrom(token, key);
       } catch (error) {
         if (error instanceof errors.JWSSignatureVerificationFailed) {
           continue;
@@ -38,10 +47,10 @@ export class AccessTokens {
     return undefined;
   }
 
-  private async userIdFrom(
+  private async loginFrom(
     token: string,
     key: Uint8Array,
-  ): Promise<number | undefined> {
+  ): Promise<AccessTokenLogin | undefined> {
     const { appOrigin } = this.config;
     const { payload } = await jwtVerify(token, key, {
       algorithms: [algorithm],
@@ -51,6 +60,10 @@ export class AccessTokens {
       requiredClaims: ['exp', 'sub'],
     });
     const userId = Number(payload.sub);
-    return Number.isSafeInteger(userId) && userId > 0 ? userId : undefined;
+    if (!Number.isSafeInteger(userId) || userId <= 0) {
+      return undefined;
+    }
+    const mustChangePassword = payload[mustChangePasswordClaim] === true;
+    return { userId, mustChangePassword };
   }
 }

@@ -80,6 +80,10 @@ export class SessionsService {
     await this.sessions.delete({ userId });
   }
 
+  async endEverybodys(): Promise<void> {
+    await this.sessions.deleteAll();
+  }
+
   async endOthers(userId: number, token: string): Promise<void> {
     const tokenHash = hashToken(token);
     const current = await this.sessions.findOneBy({ userId, tokenHash });

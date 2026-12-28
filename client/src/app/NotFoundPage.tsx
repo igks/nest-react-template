@@ -1,10 +1,12 @@
 import { Link } from 'react-router';
+import { PageCard } from '@/components/PageCard';
 
 export function NotFoundPage() {
   return (
-    <main>
-      <h1>Page not found</h1>
-      <Link to="/">Go to the start page</Link>
-    </main>
+    <PageCard title="Page not found">
+      <Link to="/" className="underline underline-offset-4">
+        Go to the start page
+      </Link>
+    </PageCard>
   );
 }

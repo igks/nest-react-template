@@ -1,17 +1,25 @@
+import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request, { type Response } from 'supertest';
-import { DataSource } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
+import { loginHeaders } from './support/login-headers.js';
 import { startTestApp } from './support/test-app.js';
 import { TodoEntity } from '../src/todos/todo.entity.js';
 import { encodeCursor } from '../src/todos/todo-cursor.js';
 import type { Todo } from '../src/todos/todo.js';
+import { UserEntity } from '../src/users/user.entity.js';
+import { UsersService } from '../src/users/users.service.js';
 
 type TodoJson = Omit<Todo, 'createdAt'> & { createdAt: string };
 
 describe('/api/todos with MySQL', () => {
   let app: NestExpressApplication;
+  let userId: number;
+  let otherUserId: number;
+  let headers: Record<string, string>;
+  let otherHeaders: Record<string, string>;
   const createdIds: number[] = [];
 
   async function startApp(): Promise<void> {
@@ -24,6 +32,14 @@ describe('/api/todos with MySQL', () => {
   beforeAll(async () => {
     await startApp();
     await app.get(DataSource).runMigrations();
+    const newUser = () =>
+      app
+        .get(UsersService)
+        .create(`todos-${randomUUID()}@example.test`, 'no password');
+    userId = await newUser();
+    otherUserId = await newUser();
+    headers = await loginHeaders(app, userId);
+    otherHeaders = await loginHeaders(app, otherUserId);
   });
 
   afterEach(async () => {
@@ -34,10 +50,15 @@ describe('/api/todos with MySQL', () => {
   });
 
   afterAll(async () => {
+    await app
+      ?.get(DataSource)
+      .getRepository(UserEntity)
+      .delete({ id: In([userId, otherUserId]) });
     await app?.close();
   });
 
-  const api = () => request(app.getHttpServer());
+  const api = () => request.agent(app.getHttpServer()).set(headers);
+  const otherApi = () => request.agent(app.getHttpServer()).set(otherHeaders);
 
   async function post(body: object): Promise<Response> {
     const response = await api().post('/api/todos').send(body);
@@ -70,6 +91,70 @@ describe('/api/todos with MySQL', () => {
   async function find(id: number): Promise<TodoJson | undefined> {
     return (await list()).find((todo) => todo.id === id);
   }
+
+  it('needs a login for every request, and changes nothing without one', async () => {
+    const todo = await add('Buy milk');
+    const title = `from a visitor ${randomUUID()}`;
+    const visitor = () => request(app.getHttpServer());
+    const path = `/api/todos/${todo.id}`;
+
+    const responses = [
+      await visitor().get('/api/todos'),
+      await visitor().post('/api/todos').send({ title }),
+      await visitor().patch(path).send({ done: true }),
+      await visitor().delete(path),
+    ];
+
+    for (const { status, body } of responses) {
+      expect(status).toBe(401);
+      expect(body).toEqual({ statusCode: 401, message: 'Login required' });
+    }
+    expect(await list()).toContainEqual(todo);
+    expect((await list()).map((item) => item.title)).not.toContain(title);
+  });
+
+  it("keeps a user away from another user's todos", async () => {
+    const mine = await add('mine');
+    const { body: theirs } = await otherApi()
+      .post('/api/todos')
+      .send({ title: 'theirs' })
+      .expect(201);
+    const path = `/api/todos/${theirs.id}`;
+    const notFound = { statusCode: 404, message: 'Todo not found' };
+
+    expect((await list()).map(({ id }) => id)).not.toContain(theirs.id);
+    await api().patch(path).send({ done: true }).expect(404, notFound);
+    await api().delete(path).expect(404, notFound);
+
+    await otherApi()
+      .get('/api/todos')
+      .expect(200, { items: [theirs], nextCursor: null });
+    expect(await find(mine.id)).toEqual(mine);
+  });
+
+  it("shows only own todos with a cursor made from another user's todo", async () => {
+    const older = await add('older');
+    const { body: theirsBefore } = await otherApi()
+      .post('/api/todos')
+      .send({ title: 'theirs, older' })
+      .expect(201);
+    const { body: theirs } = await otherApi()
+      .post('/api/todos')
+      .send({ title: 'theirs' })
+      .expect(201);
+    const createdAt = new Date(theirs.createdAt);
+    const cursor = encodeCursor({ createdAt, id: theirs.id });
+
+    const { body } = await api()
+      .get('/api/todos')
+      .query({ cursor })
+      .expect(200);
+
+    const ids = body.items.map(({ id }: TodoJson) => id);
+    expect(ids).toContain(older.id);
+    expect(ids).not.toContain(theirsBefore.id);
+    expect(ids).not.toContain(theirs.id);
+  });
 
   it('creates a todo and lists it', async () => {
     const title = `${'é'.repeat(198)}🎉`;
@@ -160,10 +245,11 @@ describe('/api/todos with MySQL', () => {
     expect(await find(other.id)).toEqual(other);
   });
 
-  it.each<[string, (id: number) => Promise<unknown>]>([
+  it.each<[string, (id: number) => Promise<unknown>, boolean]>([
     [
       'the API',
       (id) => api().patch(`/api/todos/${id}`).send({ done: true }).expect(200),
+      true,
     ],
     [
       'save()',
@@ -172,25 +258,30 @@ describe('/api/todos with MySQL', () => {
         const todo = await todos.findOneByOrFail({ id });
         await todos.save(Object.assign(todo, { done: true }));
       },
+      false,
     ],
-  ])('records when a todo was changed through %s', async (_case, change) => {
-    const { id, createdAt } = await add('Buy milk');
-    const dataSource = app.get(DataSource);
-    await dataSource.query(
-      "UPDATE todos SET updated_at = '2001-01-01' WHERE id = ?",
-      [id],
-    );
+  ])(
+    'records when a todo was changed through %s',
+    async (_case, change, byUser) => {
+      const updatedBy = byUser ? userId : null;
+      const { id, createdAt } = await add('Buy milk');
+      const dataSource = app.get(DataSource);
+      await dataSource.query(
+        "UPDATE todos SET updated_at = '2001-01-01' WHERE id = ?",
+        [id],
+      );
 
-    await change(id);
+      await change(id);
 
-    const todo = await dataSource
-      .getRepository(TodoEntity)
-      .findOneByOrFail({ id });
-    const age = Date.now() - todo.updatedAt.getTime();
-    expect(Math.abs(age)).toBeLessThan(60_000);
-    expect(todo.createdAt.toISOString()).toBe(createdAt);
-    expect(todo).toMatchObject({ createdBy: null, updatedBy: null });
-  });
+      const todo = await dataSource
+        .getRepository(TodoEntity)
+        .findOneByOrFail({ id });
+      const age = Date.now() - todo.updatedAt.getTime();
+      expect(Math.abs(age)).toBeLessThan(60_000);
+      expect(todo.createdAt.toISOString()).toBe(createdAt);
+      expect(todo).toMatchObject({ userId, createdBy: userId, updatedBy });
+    },
+  );
 
   it('deletes only the given todo', async () => {
     const keep = await add('keep');

@@ -1,4 +1,5 @@
 import type { RouteObject } from 'react-router';
+import { ChangePasswordPage } from '../features/auth/ChangePasswordPage';
 import { LoginPage } from '../features/auth/LoginPage';
 import { RegisterPage } from '../features/auth/RegisterPage';
 import { Authenticated, Unauthenticated } from '../features/auth/SessionGate';
@@ -12,7 +13,10 @@ export const routes: RouteObject[] = [
     children: [
       {
         Component: Authenticated,
-        children: [{ path: '/', Component: TodosPage }],
+        children: [
+          { path: '/', Component: TodosPage },
+          { path: '/change-password', Component: ChangePasswordPage },
+        ],
       },
       {
         Component: Unauthenticated,

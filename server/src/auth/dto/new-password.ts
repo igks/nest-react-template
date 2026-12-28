@@ -2,6 +2,7 @@ import { applyDecorators } from '@nestjs/common';
 import { ApiProperty } from '@nestjs/swagger';
 import { IsString, Length } from 'class-validator';
 import { IsNotCommonPassword } from '../common-password.js';
+import { IsNotContextWords } from '../context-words.js';
 
 export function IsNewPassword(): PropertyDecorator {
   return applyDecorators(
@@ -9,5 +10,6 @@ export function IsNewPassword(): PropertyDecorator {
     IsString(),
     Length(12, 128),
     IsNotCommonPassword(),
+    IsNotContextWords(),
   );
 }

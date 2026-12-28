@@ -85,6 +85,25 @@ jobs:
           exit 1
       - run: npm run test:e2e
 
+  browser:
+    name: browser tests behind Nginx
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps --only-shell chromium
+      # The tests unpack Ubuntu's MySQL, and need an up-to-date package list.
+      - run: sudo apt-get update
+      - run: npm run test:browser
+
   audit:
     name: audit production packages
     runs-on: ubuntu-24.04

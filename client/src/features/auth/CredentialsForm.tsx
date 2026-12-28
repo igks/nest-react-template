@@ -1,86 +1,81 @@
-import { useId, useState, type SubmitEvent } from 'react';
-import { HttpError } from '../../lib/http';
-import './auth.css';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
+import type { z } from 'zod';
+import { FormField } from '@/components/FormField';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { FieldGroup } from '@/components/ui/field';
+import { showServerError } from '@/lib/form-errors';
+
+interface Credentials {
+  email: string;
+  password: string;
+}
 
 interface Props {
   button: string;
+  schema: z.ZodType<Credentials, Credentials>;
   isNew?: boolean;
-  onSubmit: (credentials: { email: string; password: string }) => Promise<void>;
+  onSubmit: (credentials: Credentials) => Promise<void>;
 }
 
-export function CredentialsForm({ button, isNew = false, onSubmit }: Props) {
-  const id = useId();
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+export function CredentialsForm({
+  button,
+  schema,
+  isNew = false,
+  onSubmit,
+}: Props) {
+  const {
+    register,
+    handleSubmit,
+    setError,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    resolver: zodResolver(schema),
+    defaultValues: { email: '', password: '' },
+  });
 
-  async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (submitting) {
-      return;
-    }
-    const form = new FormData(event.currentTarget);
-    setSubmitting(true);
-    setError(null);
+  const submit = handleSubmit(async (credentials) => {
     try {
-      await onSubmit({
-        email: String(form.get('email')),
-        password: String(form.get('password')),
-      });
-    } catch (cause) {
-      setError(describe(cause));
+      await onSubmit(credentials);
+    } catch (error) {
+      showServerError(error, ['email', 'password'], setError);
     }
-    setSubmitting(false);
-  }
+  });
 
   return (
-    <form className="auth-form" onSubmit={handleSubmit}>
-      <div className="field">
-        <label htmlFor={`${id}-email`}>Email</label>
-        <input
-          id={`${id}-email`}
-          name="email"
+    <form className="w-full" noValidate onSubmit={submit}>
+      <FieldGroup>
+        <FormField
+          label="Email"
           type="email"
           autoComplete="username"
           required
+          error={errors.email?.message}
+          {...register('email')}
         />
-      </div>
-      <div className="field">
-        <label htmlFor={`${id}-password`}>Password</label>
-        <input
-          id={`${id}-password`}
-          name="password"
+        <FormField
+          label="Password"
           type="password"
           autoComplete={isNew ? 'new-password' : 'current-password'}
-          minLength={isNew ? 12 : undefined}
-          aria-describedby={isNew ? `${id}-hint` : undefined}
           required
+          hint={
+            isNew
+              ? '12 to 128 characters. A few unrelated words work well.'
+              : undefined
+          }
+          error={errors.password?.message}
+          {...register('password')}
         />
-        {isNew && (
-          <small id={`${id}-hint`}>
-            12 to 128 characters. A few unrelated words work well.
-          </small>
+        {errors.root?.server?.message && (
+          <Alert variant="destructive">
+            <AlertDescription>{errors.root.server.message}</AlertDescription>
+          </Alert>
         )}
-      </div>
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
-      <button type="submit" disabled={submitting}>
-        {button}
-      </button>
+        <Button type="submit" disabled={isSubmitting}>
+          {button}
+        </Button>
+      </FieldGroup>
     </form>
   );
-}
-
-function describe(error: unknown): string {
-  if (!(error instanceof HttpError) || error.status >= 500) {
-    return 'The server cannot be reached. Try again later.';
-  }
-  if (error.details.length === 0) {
-    return error.message;
-  }
-  return error.details
-    .map((detail) => detail.replace(/^(email|password)\b/, 'The $1'))
-    .join('. ');
 }

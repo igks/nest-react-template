@@ -1,14 +1,41 @@
 # nest-react-template
 
-A small todo app for one person: add a todo, see the list, mark a todo done or not done, and delete it. The page is React (`client/`) and the API is NestJS (`server/`).
+A starting point for web apps on one server: a NestJS API, a React page and MySQL in one repository, with accounts, hardened settings, tests and scripts for deployment. A small todo app shows how a feature is built. Every user sees only their own todos.
 
-Todos are stored in one MySQL table, so they are still there after a restart.
+| Folder    | What is in it                                       |
+| --------- | --------------------------------------------------- |
+| `server/` | the API, with NestJS and TypeORM                    |
+| `client/` | the page, with React, Vite and Tailwind             |
+| `e2e/`    | browser tests of the built app behind Nginx         |
+| `deploy/` | everything for one Ubuntu server, and checks for it |
+| `docs/`   | the guides below                                    |
+
+| Guide                                            | When you need it                              |
+| ------------------------------------------------ | --------------------------------------------- |
+| [How it works](docs/how-it-works.md)             | login, sessions, forms, styling, the database |
+| [Add a feature](docs/add-a-feature.md)           | your first own table, route and page          |
+| [Remove the example](docs/remove-todos.md)       | when you no longer need `todos`               |
+| [Deployment](deploy/README.md)                   | a server, releases, backups                   |
+| [Replace secrets](docs/rotate-secrets.md)        | once a year, and after a leak                 |
+| [Versions and upgrades](docs/versions.md)        | Node.js and MySQL                             |
+| [Security decisions](docs/security/decisions.md) | the rules this template follows               |
+| [ASVS self-assessment](docs/security/asvs.md)    | what is covered, and what is not              |
+
+## Start a project
+
+Make a repository from this template on GitHub ("Use this template"), clone it, and give it its own name before anything else:
+
+```bash
+npm run project:setup -- --name my-shop --api-port 3020 --page-port 5020
+```
+
+This sets the name of the app, the database (`my_shop`) and its user (`my_shop_app`), and the two ports; without a port option the port stays the same. It checks the values first and changes nothing when one is wrong. It works once, and then removes itself and this section. The names in `deploy/` stay `app`; [`deploy/README.md`](deploy/README.md) says what to fill in on the server.
 
 ## Requirements
 
 - Node.js 22.22.2 or newer. Development uses Node 22 (`.nvmrc`); Node 26 works too.
 - npm
-- MySQL 8.0 on this machine (8.0.13 or newer)
+- MySQL 8.0 on this machine (8.0.13 or newer); 8.4 for production, see [versions and upgrades](docs/versions.md)
 
 ## First-time setup
 
@@ -38,6 +65,14 @@ Todos are stored in one MySQL table, so they are still there after a restart.
 
 `.env` is ignored by git. Never commit it.
 
+## Run it
+
+```bash
+npm run dev
+```
+
+This one command starts both the API (port 3010) and the page (port 5000). Open <http://127.0.0.1:5000>; the page reaches the API through `/api`. The page asks you to log in or create an account first. The API documentation is at <http://127.0.0.1:3010/api/docs>. `http://localhost:5000` sends you to that address, because the API accepts logins only from the one in `APP_ORIGIN`. Both listen on this machine only. Press Ctrl+C to stop both.
+
 ## Configuration
 
 Settings come from environment variables. `NODE_ENV` decides which file is read as well; real environment variables win over the file.
@@ -49,32 +84,6 @@ Settings come from environment variables. `NODE_ENV` decides which file is read 
 | `production`  | none        | you                                                              |
 
 In production, `HOST`, `PORT`, `APP_ORIGIN` (with `https`), `ACCESS_TOKEN_KEY`, `REGISTRATION_ENABLED` and the database settings are all required.
-
-**Registration.** Anyone can create an account unless `REGISTRATION_ENABLED` is `false`; `POST /api/auth/register` then answers 403. Passwords have 12 to 128 characters and may not be on the list of common passwords in `server/src/auth/common-passwords.txt`.
-
-**Login limits.** After 5 failed logins for one account, or 20 from one IP (an IPv6 /64 counts as one), every further failure adds a delay: 1 second, then 2, 4 and so on, up to 1 minute per account and 15 minutes per IP. During a delay, `POST /api/auth/login` answers 429 with the seconds to wait in `Retry-After`, also for the right password and for an unknown email. A login resets the count of the account; an hour without attempts resets both. An IP that logged in to the account in the last 30 days has its own count, so failures from elsewhere cannot keep its owner out. The counts are in memory: they work for one API process, and a restart clears them.
-
-**Sessions.** A login ends after 7 days without use, and after 30 days at most. The API deletes ended sessions from the database every hour. `POST /api/auth/logout` ends the session of the cookie; `POST /api/auth/logout-all` ends all sessions of the user. Both need an access token, so refresh first if it has expired. An access token that was already given out keeps working until it expires.
-
-**Login in the browser.** The page keeps the access token in memory only, never in `localStorage`, `sessionStorage` or a readable cookie. Each page load gets a new one through the session cookie, and so does a request that is answered with 401, which is then sent once more. Tabs take turns with a browser lock, so two of them never use the same session cookie. A refresh is sent with `keepalive`, so a reload in the middle of it does not lose the new cookie. Browsers offer that lock only over HTTPS and on this machine (`localhost`, `127.0.0.1`). API calls go through `send` in `client/src/lib/session.ts`, and pages that need a login go under `Authenticated` in `client/src/app/routes.ts`.
-
-**Changing the password.** `POST /api/auth/change-password` needs an access token, the current password and a new one. It ends all other sessions of the user and keeps the session of the cookie; without that cookie, it ends all of them. A wrong current password gives 403.
-
-**Login by default.** Every API route needs an access token unless it is marked with `@Public()` from `server/src/auth/public.ts`. The public routes are `register`, `login`, `refresh`, the health checks and, for now, the todos. `refresh` checks the session cookie instead.
-
-**Requests from other sites.** Every `POST` under `/api/auth` must come from the page itself: `Origin` has to equal `APP_ORIGIN`, and the header `X-CSRF: 1` is required. Otherwise it answers 403 and changes nothing. A new route that reads or sets the session cookie needs `@SameOrigin()` from `server/src/auth/same-origin.ts`. Other routes ignore the cookie and accept only the access token. "Try it out" in the API documentation works for these routes only when the documentation is opened through the page, at <http://127.0.0.1:5000/api/docs>.
-
-**Access tokens.** `register`, `login` and `refresh` return an access token that is valid for 10 minutes. Send it as `Authorization: Bearer <token>`; `GET /api/auth/me` answers with the logged-in user. `ACCESS_TOKEN_KEY` signs the tokens and is always required; make one with `openssl rand -base64 32`. To replace it, move the old key to `ACCESS_TOKEN_PREVIOUS_KEY`, set a new `ACCESS_TOKEN_KEY` and restart the API. Remove the old key after 10 minutes. If a key has leaked, do not keep it as the previous key: everyone then gets a new access token through their session.
-
-**Connecting to MySQL.** Use the Unix socket (`DB_SOCKET`) when MySQL is on the same machine, and TCP with TLS (`DB_HOST`, `DB_PORT`, `DB_SSL_CA`) when it is not. The certificate and its host name are always checked. Plain TCP is refused in production and unreliable elsewhere: MySQL 8 only accepts such a login while it remembers an earlier one, so it fails with `PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED` after a MySQL restart.
-
-## Run it
-
-```bash
-npm run dev
-```
-
-This one command starts both the API (port 3010) and the page (port 5000). Open <http://127.0.0.1:5000>; the page reaches the API through `/api`. The page asks you to log in or create an account first. Both listen on this machine only. Press Ctrl+C to stop both.
 
 ## Checks
 
@@ -97,22 +106,36 @@ npm run test:e2e
 
 It applies any pending migration and deletes only the todos and accounts it creates, plus any expired sessions.
 
-## API
+The browser tests use the built app the way a server runs it: behind Nginx with HTTPS and the strict security headers. They start a MySQL of their own, so they need no `.env.test`:
 
-`npm run dev` serves the API documentation at <http://127.0.0.1:3010/api/docs>. It does not exist in production.
+```bash
+npx playwright install chromium
+npm run build
+npm run test:browser
+```
 
-The client's types in `client/src/lib/api-schema.ts` are generated from the server's code. After changing an endpoint, run `npm run api:types` and commit the result; CI fails when it is out of date.
+Add `-- --headed` to watch them. A test also fails when the browser reports an error, such as a script that the Content-Security-Policy blocks. They run on Ubuntu, and use its Nginx and MySQL packages without installing them. Nginx allows 10 password requests a minute here too, so keep logins and registrations in new tests few.
 
-| Path                | Answer                                                             |
-| ------------------- | ------------------------------------------------------------------ |
-| `/api/health/live`  | 200 while the process runs                                         |
-| `/api/health/ready` | 200 when MySQL answers too, otherwise 503                          |
-| any error           | `{ "statusCode", "message" }`, plus `"details"` for invalid fields |
+## Security
 
-Every response has an `X-Request-Id` header; the log lines of that request carry the same ID.
+The template aims at Level 2 of the OWASP security standard ASVS 5.0.0. [docs/security/asvs.md](docs/security/asvs.md) lists every requirement of Levels 1 and 2 with its result, the file that proves it, and the exceptions with their reasons. It is a self-assessment, not a certification.
 
-## Database changes
+[docs/security/decisions.md](docs/security/decisions.md) holds the rules behind it: input, limits, login, sessions, access, keys, connections, data, logs and updates. Change it together with the code.
 
-The server finds entities and migrations by file name: `*.entity.ts` anywhere in `server/src/`, and every file in `server/src/database/migrations/`. An entity that extends `AuditableEntity` gets `id`, `created_at`, `created_by`, `updated_at` and `updated_by`; its migration must create those columns.
+To report a security problem, see [SECURITY.md](SECURITY.md). In a new project, turn on "Private vulnerability reporting" in the repository's settings on GitHub, or that link does not work.
 
-`npm run db:migrate` applies pending migrations; run it again after pulling changes. `npm run db:revert` undoes the latest one. Undoing the first migration drops the `todos` table and every todo in it.
+**Automated checks.** `.github/workflows/security.yml` runs for every pull request, for every push to `main` and every Monday. You can also start it by hand in the "Actions" tab.
+
+| Check                    | What it looks for                                                                  | Result                                                   |
+| ------------------------ | ---------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| CodeQL                   | unsafe code in the app and the workflows                                           | in the "Security" tab; free for public repositories only |
+| secret scan, by gitleaks | passwords and keys in all commits                                                  | the job fails                                            |
+| OWASP ZAP baseline scan  | missing headers and similar mistakes in the production build, running behind Nginx | the job fails, and the report is added to the run        |
+
+- **The secret scan found something?** If it is real, replace the secret first: it stays readable in the history. If it is not a secret, add an exception with a reason to `.gitleaks.toml`.
+- **ZAP warns about something you accept?** Add a line with the reason to `e2e/zap-rules.tsv`.
+- Dependabot does not update gitleaks and ZAP. Their versions and checksums are at the top of their jobs.
+
+## Deployment
+
+[`deploy/README.md`](deploy/README.md) is the start for running the app on one Ubuntu server, with Nginx, PM2 and MySQL. If the server is ready, [`deploy/deploy-app.md`](deploy/deploy-app.md) is all you need. After `npm run build`, each part can be tried on this machine, without a server and without changing anything on it: `node deploy/<part>/check.js`, for example `node deploy/nginx/check.js`. These scripts use the database of `.env.test` or a MySQL of their own.

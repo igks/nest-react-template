@@ -1,0 +1,5 @@
+10015	IGNORE	(Re-examine Cache-control Directives)	The page holds no user data; browsers ask for a new one each time
+10027	IGNORE	(Suspicious Comments)	Words such as "todo" in the built script
+10049	IGNORE	(Storable and Cacheable Content)	Only the page and its files; the API sends no-store
+10109	IGNORE	(Modern Web Application)	Only says that the page uses scripts
+90004	IGNORE	(Cross-Origin-Embedder-Policy)	The CSP already allows files from our own address only

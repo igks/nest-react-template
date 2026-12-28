@@ -9,4 +9,12 @@ export class UserEntity extends AuditableEntity {
 
   @Column({ name: 'password_hash', type: 'varchar', length: 255 })
   passwordHash!: string;
+
+  @Column({
+    name: 'temporary_password_expires_at',
+    type: 'datetime',
+    precision: 3,
+    nullable: true,
+  })
+  temporaryPasswordExpiresAt!: Date | null;
 }

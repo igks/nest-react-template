@@ -1,8 +1,11 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { APP_GUARD } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { InMemoryTodoStore } from '../../test/support/in-memory-todo-store.js';
 import { startTestApp } from '../../test/support/test-app.js';
+import { AccessTokens } from '../auth/access-tokens.js';
+import { LoginGuard } from '../auth/login.guard.js';
 import { TodoStore } from './todo-store.js';
 import { TodosController } from './todos.controller.js';
 import { TodosService } from './todos.service.js';
@@ -16,6 +19,16 @@ describe('/api/todos', () => {
       providers: [
         TodosService,
         { provide: TodoStore, useClass: InMemoryTodoStore },
+        { provide: APP_GUARD, useClass: LoginGuard },
+        {
+          provide: AccessTokens,
+          useValue: {
+            verify: async (token: string) => ({
+              userId: Number(token),
+              mustChangePassword: false,
+            }),
+          },
+        },
       ],
     }).compile();
     ({ app } = await startTestApp(moduleRef));
@@ -25,12 +38,24 @@ describe('/api/todos', () => {
     await app?.close();
   });
 
-  const api = () => request(app.getHttpServer());
+  const api = (userId = 1) =>
+    request.agent(app.getHttpServer()).set('Authorization', `Bearer ${userId}`);
 
   async function add(title: string): Promise<number> {
     const response = await api().post('/api/todos').send({ title }).expect(201);
     return response.body.id;
   }
+
+  it("gives 404 for another user's todo and leaves it alone", async () => {
+    const id = await add('Buy milk');
+    const before = await api().get('/api/todos').expect(200);
+
+    await api(2).get('/api/todos').expect(200, { items: [], nextCursor: null });
+    await api(2).patch(`/api/todos/${id}`).send({ done: true }).expect(404);
+    await api(2).delete(`/api/todos/${id}`).expect(404);
+
+    await api().get('/api/todos').expect(200, before.body);
+  });
 
   describe('GET', () => {
     it('returns an empty list at first', async () => {

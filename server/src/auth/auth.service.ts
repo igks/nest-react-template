@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   Logger,
@@ -13,6 +14,8 @@ import type { Account } from './dto/responses.js';
 import { type LoginAttempt, LoginLimits } from './login-limits.js';
 import { hashPassword, verifyPassword } from './password-hasher.js';
 
+export type Login = Session & { mustChangePassword: boolean };
+
 @Injectable()
 export class AuthService {
   private readonly securityLog = new Logger('Security');
@@ -25,7 +28,11 @@ export class AuthService {
     private readonly loginLimits: LoginLimits,
   ) {}
 
-  async register(email: string, password: string): Promise<Session> {
+  async register(
+    email: string,
+    password: string,
+    previousToken?: string,
+  ): Promise<Login> {
     if (!this.config.registrationEnabled) {
       throw new ForbiddenException('Registration is closed');
     }
@@ -35,11 +42,17 @@ export class AuthService {
       const session = await this.sessions.start(userId);
       return { userId, session };
     });
-    this.logLogin(userId);
-    return session;
+    this.securityLog.log({ event: 'registered', userId });
+    await this.endSession(previousToken);
+    return { ...session, mustChangePassword: false };
   }
 
-  async login(email: string, password: string, ip: string): Promise<Session> {
+  async login(
+    email: string,
+    password: string,
+    ip: string,
+    previousToken?: string,
+  ): Promise<Login> {
     const attempt = this.startLogin(email, ip);
     const user = await this.users.findByEmail(email);
     const correct = await verifyPassword(user?.passwordHash, password);
@@ -47,16 +60,38 @@ export class AuthService {
       this.securityLog.warn({ event: 'login failed', userId: user?.id });
       throw new UnauthorizedException('Wrong email or password');
     }
+    const { temporaryPasswordExpiresAt } = user;
+    if (
+      temporaryPasswordExpiresAt &&
+      temporaryPasswordExpiresAt <= new Date()
+    ) {
+      this.securityLog.warn({
+        event: 'temporary password expired',
+        userId: user.id,
+      });
+      throw new UnauthorizedException(
+        'This temporary password has expired. Ask for a new one.',
+      );
+    }
     attempt.succeeded();
     const session = await this.sessions.start(user.id);
-    this.logLogin(user.id);
-    return session;
+    this.securityLog.log({ event: 'login', userId: user.id });
+    await this.endSession(previousToken);
+    return {
+      ...session,
+      mustChangePassword: temporaryPasswordExpiresAt !== null,
+    };
   }
 
-  async refresh(token: string): Promise<Session> {
+  async refresh(token: string): Promise<Login> {
     const rotation = await this.sessions.rotate(token);
     if (rotation.status === 'rotated') {
-      return rotation.session;
+      const { session } = rotation;
+      const user = await this.userOrFail(session.userId);
+      return {
+        ...session,
+        mustChangePassword: user.temporaryPasswordExpiresAt !== null,
+      };
     }
     if (rotation.status === 'reused') {
       this.logReuse(rotation.userId);
@@ -64,15 +99,14 @@ export class AuthService {
     throw new UnauthorizedException('Login required');
   }
 
-  async logout(token: string): Promise<void> {
-    const ending = await this.sessions.end(token);
-    if (ending.status === 'reused') {
-      this.logReuse(ending.userId);
-    }
+  async logout(userId: number, token: string): Promise<void> {
+    await this.endSession(token);
+    this.securityLog.log({ event: 'logout', userId });
   }
 
   async logoutAll(userId: number): Promise<void> {
     await this.sessions.endAll(userId);
+    this.securityLog.log({ event: 'logout everywhere', userId });
   }
 
   async changePassword(
@@ -85,6 +119,11 @@ export class AuthService {
     if (!(await verifyPassword(passwordHash, currentPassword))) {
       this.securityLog.warn({ event: 'password change failed', userId });
       throw new ForbiddenException('The current password is wrong');
+    }
+    if (newPassword === currentPassword) {
+      throw new BadRequestException({
+        message: ['newPassword must differ from the current password'],
+      });
     }
     const newHash = await hashPassword(newPassword);
     await this.unitOfWork.run(async () => {
@@ -116,8 +155,11 @@ export class AuthService {
     return user;
   }
 
-  private logLogin(userId: number): void {
-    this.securityLog.log({ event: 'login', userId });
+  private async endSession(token = ''): Promise<void> {
+    const ending = await this.sessions.end(token);
+    if (ending.status === 'reused') {
+      this.logReuse(ending.userId);
+    }
   }
 
   private logReuse(userId: number): void {

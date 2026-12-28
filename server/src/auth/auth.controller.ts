@@ -20,9 +20,8 @@ import {
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { ErrorBody } from '../http/error-filter.js';
-import type { Session } from '../sessions/sessions.service.js';
 import { AccessTokens } from './access-tokens.js';
-import { AuthService } from './auth.service.js';
+import { AuthService, type Login } from './auth.service.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
@@ -32,6 +31,7 @@ import { Public } from './public.js';
 import { RefreshGuard, RefreshToken } from './refresh.guard.js';
 import { RefreshCookie } from './refresh-cookie.js';
 import { SameOrigin } from './same-origin.js';
+import { AllowTemporaryPassword } from './temporary-password.js';
 
 @ApiDefaultResponse({ type: ErrorBody })
 @Controller('auth')
@@ -49,9 +49,14 @@ export class AuthController {
   @ApiCreatedResponse({ type: AccessTokenBody })
   async register(
     @Body() { email, password }: RegisterDto,
+    @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<AccessTokenBody> {
-    const session = await this.auth.register(email, password);
+    const session = await this.auth.register(
+      email,
+      password,
+      this.cookie.read(request),
+    );
     return this.answer(response, session);
   }
 
@@ -64,9 +69,15 @@ export class AuthController {
   async login(
     @Body() { email, password }: LoginDto,
     @Ip() ip: string,
+    @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<AccessTokenBody> {
-    const session = await this.auth.login(email, password, ip);
+    const session = await this.auth.login(
+      email,
+      password,
+      ip,
+      this.cookie.read(request),
+    );
     return this.answer(response, session);
   }
 
@@ -86,20 +97,23 @@ export class AuthController {
   }
 
   @Post('logout')
+  @AllowTemporaryPassword()
   @SameOrigin()
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiBearerAuth()
   @ApiNoContentResponse()
   async logout(
+    @CurrentUserId() userId: number,
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<void> {
     const current = this.cookie.read(request) ?? '';
-    await this.auth.logout(current);
+    await this.auth.logout(userId, current);
     this.cookie.clear(response);
   }
 
   @Post('logout-all')
+  @AllowTemporaryPassword()
   @SameOrigin()
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiBearerAuth()
@@ -113,6 +127,7 @@ export class AuthController {
   }
 
   @Post('change-password')
+  @AllowTemporaryPassword()
   @SameOrigin()
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiBearerAuth()
@@ -136,10 +151,13 @@ export class AuthController {
 
   private async answer(
     response: Response,
-    { userId, token, expiresAt }: Session,
+    { userId, token, expiresAt, mustChangePassword }: Login,
   ): Promise<AccessTokenBody> {
-    const accessToken = await this.accessTokens.issue(userId);
+    const accessToken = await this.accessTokens.issue(
+      userId,
+      mustChangePassword,
+    );
     this.cookie.set(response, token, expiresAt);
-    return { accessToken };
+    return { accessToken, mustChangePassword };
   }
 }

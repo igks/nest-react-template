@@ -1,4 +1,8 @@
 import { useState, type SubmitEvent } from 'react';
+import { Button } from '@/components/ui/button';
+import { Field, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { useBoolean } from '@/hooks/useBoolean';
 
 interface Props {
   disabled: boolean;
@@ -7,36 +11,38 @@ interface Props {
 
 export function NewTodoForm({ disabled, onAdd }: Props) {
   const [title, setTitle] = useState('');
-  const [adding, setAdding] = useState(false);
+  const adding = useBoolean();
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = title.trim();
-    if (!trimmed || adding) {
+    if (!trimmed || adding.value) {
       return;
     }
-    setAdding(true);
+    adding.setTrue();
     if (await onAdd(trimmed)) {
       setTitle('');
     }
-    setAdding(false);
+    adding.setFalse();
   }
 
   return (
-    <form className="new-todo" onSubmit={handleSubmit}>
-      <label htmlFor="new-todo">New todo</label>
-      <div className="row">
-        <input
-          id="new-todo"
-          value={title}
-          maxLength={200}
-          autoComplete="off"
-          onChange={(event) => setTitle(event.target.value)}
-        />
-        <button type="submit" disabled={disabled || adding}>
-          Add
-        </button>
-      </div>
+    <form className="w-full" onSubmit={handleSubmit}>
+      <Field>
+        <FieldLabel htmlFor="new-todo">New todo</FieldLabel>
+        <div className="flex gap-2">
+          <Input
+            id="new-todo"
+            value={title}
+            maxLength={200}
+            autoComplete="off"
+            onChange={(event) => setTitle(event.target.value)}
+          />
+          <Button type="submit" disabled={disabled || adding.value}>
+            Add
+          </Button>
+        </div>
+      </Field>
     </form>
   );
 }
