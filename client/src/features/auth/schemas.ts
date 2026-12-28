@@ -3,6 +3,11 @@ import type { components } from '@/lib/api-schema';
 
 type Schemas = components['schemas'];
 
+const email = z.email({
+  pattern: z.regexes.unicodeEmail,
+  error: 'Enter a valid email address.',
+});
+
 const newPassword = z.string().refine((password) => {
   const length = [...password].length;
   return length >= 12 && length <= 128;
@@ -14,12 +19,13 @@ export const loginSchema = z.object({
 }) satisfies z.ZodType<Schemas['LoginDto']>;
 
 export const registerSchema = z.object({
-  email: z.email({
-    pattern: z.regexes.unicodeEmail,
-    error: 'Enter a valid email address.',
-  }),
+  email,
   password: newPassword,
 }) satisfies z.ZodType<Schemas['RegisterDto']>;
+
+export const forgotPasswordSchema = z.object({
+  email,
+}) satisfies z.ZodType<Schemas['ForgotPasswordDto']>;
 
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1, 'Enter your current password.'),

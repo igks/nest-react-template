@@ -62,6 +62,12 @@ export function changePassword(
   });
 }
 
+export async function requestResetLink(
+  request: Schemas['ForgotPasswordDto'],
+): Promise<void> {
+  await postAuth('forgot-password', request);
+}
+
 export async function send(
   path: string,
   method?: RequestOptions['method'],

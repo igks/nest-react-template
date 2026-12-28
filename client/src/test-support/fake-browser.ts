@@ -7,6 +7,8 @@ export class FakeBrowser {
   acceptAccessTokens = true;
   temporaryPassword = false;
   refreshAnswers: Promise<void> = Promise.resolve();
+  resetLinkRefusal: { status: number; message: string } | null = null;
+  readonly resetLinkEmails: string[] = [];
   readonly requests: string[] = [];
   private current: string | null = null;
   private count = 0;
@@ -83,6 +85,13 @@ export class FakeBrowser {
         }
         this.logIn();
         return this.newAccessToken();
+      case '/api/auth/forgot-password':
+        if (this.resetLinkRefusal) {
+          const { status, message } = this.resetLinkRefusal;
+          return answer(status, { message });
+        }
+        this.resetLinkEmails.push(JSON.parse(String(body)).email);
+        return new Response(null, { status: 202 });
       case '/api/auth/refresh':
         if (!sentCookie || sentCookie !== this.current) {
           this.reused ||= sentCookie !== null && this.current !== null;

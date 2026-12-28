@@ -38,6 +38,8 @@ With `MAIL_ENABLED=true`, `POST /api/auth/forgot-password` with an email always 
 
 When the mail service fails, the API tries again after 2, 4, 8 and 16 seconds and stops within a minute. The answer cannot say so, because that would show that the account exists; the log has `mail given up`. The limits are in `server/src/auth/reset-link-limits.ts`: 3 mails an hour per account and 80 a day for the whole app, both without telling the user, and 20 requests an hour per IP, then 429. They are in memory, like the login limits. The 80 fit the free plan of Resend, which sends 100 mails a day; raise the number together with your plan.
 
+The page is `/forgot-password`, linked from the login page. After a request it says the same for every email. "Send again" can be used after 60 seconds, when the API has stopped trying, and at most twice, because an account gets 3 mails an hour. With mail turned off the link is still there, and the page shows the message of the 403.
+
 `POST /api/auth/reset-password` takes the token and a new password. In one transaction it sets the password, uses up the link, ends the other links of the account and ends all its sessions. Then the user gets a mail that the password was changed, and has to log in. A used, expired or unknown link gives 400, always with the same message; a refused password does not use up the link.
 
 `server/src/mail/resend-api.ts` is the only file that knows Resend. To use another mail service, change that file, its test and `e2e/fake-mail-provider.js`.

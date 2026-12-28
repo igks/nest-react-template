@@ -80,12 +80,15 @@ describe('opening the app', () => {
     expect(browser.requests).toEqual([REFRESH]);
   });
 
-  it.each(['/login', '/register'])('skips %s when logged in', async (path) => {
-    browser.logIn();
-    const tab = await openTab(path);
-    expect(await tab.heading(START_PAGE.heading)).toBeInTheDocument();
-    expect(tab.path()).toBe('/');
-  });
+  it.each(['/login', '/register', '/forgot-password'])(
+    'skips %s when logged in',
+    async (path) => {
+      browser.logIn();
+      const tab = await openTab(path);
+      expect(await tab.heading(START_PAGE.heading)).toBeInTheDocument();
+      expect(tab.path()).toBe('/');
+    },
+  );
 
   it('can be tried again when the server cannot be reached', async () => {
     browser.logIn();
