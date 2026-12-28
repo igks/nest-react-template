@@ -343,13 +343,13 @@ Tasks run in the order listed: backups (P4-5a) come before releases (P4-4a), bec
   - Files: about 4; `deploy/backup/` (backup script, restore script, check script), `deploy/README.md`
   - Test: back up a test database with a few todos, then restore it. The todos are in a new database and the original is unchanged. Opening the backup file shows no readable text.
   - Verify: restore a dump into an empty test database and compare row counts; a wrong key and a damaged file fail with a clear message.
-- [~] **P4-4a — Release script with automatic switch-back**
+- [x] **P4-4a — Release script with automatic switch-back**
   - Do: each release goes in its own folder with a `current` symlink: install with `npm ci --omit=dev`, back up, migrate, switch, restart through PM2, check `/api/health/ready`, and switch back if it fails. `npm run db:migrate` calls `nest build`, a development package, so the release runs the migrations from the built files.
   - Do: document that migrations must work with the previous release, because rollback does not undo them.
   - Files: about 6; `deploy/release/` (release script, shared functions, check script), `deploy/pm2/ecosystem.config.cjs`, `deploy/README.md`, `README.md`
   - Test: run the check script, which releases into a scratch folder with its own PM2. After a good release, `current` points to it and the API answers. Then it releases a version that cannot start: `current` points to the first one again, which still answers.
   - Verify: after a release and an automatic switch-back, the running process uses the expected release folder, because PM2 can keep the old path behind the symlink.
-- [ ] **P4-4b — Rollback command and release clean-up**
+- [~] **P4-4b — Rollback command and release clean-up**
   - Do: a script that rolls back to an earlier release. Keep the last 5 releases.
   - Files: about 5; `deploy/release/` (rollback script, release script, shared functions, check script), `deploy/README.md`
   - Test: in a scratch folder, make 6 releases; the oldest folder is gone. Roll back; the API answers from the release before.
@@ -526,6 +526,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-28 | 4 | P4-3 | `deploy/mysql/` with the accounts, the MySQL settings and a check script, and the setup in `deploy/README.md`. The app user can only read and write rows; `app_migration` can also create, change and drop tables. MySQL makes both passwords itself, so none is in a file or in the shell history. The X Protocol, a second port that the app does not use, is off. The check script runs Ubuntu's MySQL package unpacked in a temporary folder, because AppArmor allows the installed MySQL only its own folders. How the release script uses the migration account follows in P4-4a. Checks added: 16 in `deploy/mysql/check.js`; Nginx 40 and PM2 7, unchanged. Totals unchanged: 263 unit, 154 e2e. |
 | 2026-12-28 | 4 | P4-5a | `backup.sh` sends `mysqldump` straight into GPG, so no readable copy is on the disk, and an unfinished backup never gets a name. `restore.sh` reads the whole backup before it makes a new database; it refuses a damaged or cut-off file, a wrong key and an existing database. It also takes a readable dump, for a restore on the server without the private key there. The steps for the keys and both kinds of restore are in `deploy/README.md`. Checks added: 17 in `deploy/backup/check.js`. |
 | 2026-12-28 | 4 | none | Decided by the owner: finish all of phase 4 without a review after each task, and commit nothing until the owner has reviewed all of it. |
+| 2026-12-28 | 4 | P4-4a | `package.sh` builds the archive on your computer; `release.sh` installs it in its own folder, makes a backup, migrates from the built files, switches `current` and restarts the API. It waits until the API answers from the new folder, and otherwise switches back; also when it is interrupted. Before the switch the running API is not touched. PM2 follows the symlink: the checks read the folder of the running process. Migrations run as a separate system user, so the API's user never sees their password. The PM2 file needed no change. Checks added: 14 in `deploy/release/check.js`. |
 
 ## 14. Nginx example (P4-1)
 

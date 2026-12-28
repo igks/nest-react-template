@@ -131,7 +131,7 @@ Every response has an `X-Request-Id` header; the log lines of that request carry
 
 ## Deployment
 
-[`deploy/README.md`](deploy/README.md) explains how to serve the app through Nginx with HTTPS. After `npm run build`, `node deploy/nginx/check.js` tries that on this machine.
+[`deploy/README.md`](deploy/README.md) explains how to run the app on one Ubuntu server, with Nginx, PM2 and MySQL. After `npm run build`, each part can be tried on this machine, without a server and without changing anything on it: `node deploy/<part>/check.js`, for example `node deploy/nginx/check.js`. These scripts use the database of `.env.test` or a MySQL of their own.
 
 ## Database changes
 

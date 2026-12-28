@@ -181,8 +181,6 @@ This runs the built API in a PM2 of its own with the database of `.env.test`, an
 
 ### Set it up
 
-These steps need a built release in `/srv/app/current` that the user `app` can read.
-
 1. Make the user, and install PM2. Always give the exact version, and change it here first when you upgrade:
 
    ```bash
@@ -211,33 +209,25 @@ These steps need a built release in `/srv/app/current` that the user `app` can r
    sudo systemctl daemon-reload
    ```
 
-4. Start the API once by hand and save that. Then stop this PM2, so that systemd starts it with the limits:
+4. Start PM2. It has nothing to run yet; the first release starts the API:
 
    ```bash
-   app_pm2() { (cd / && sudo -u app env HOME=/var/lib/app PM2_HOME=/var/lib/app/.pm2 PM2_DISABLE_VERSION_CHECK=true pm2 "$@"); }
-   app_pm2 start /etc/app/ecosystem.config.cjs
-   app_pm2 save
-   app_pm2 kill
-   sudo systemctl restart pm2-app
-   ```
-
-5. Check it, also after a reboot:
-
-   ```bash
-   systemctl status pm2-app
-   curl http://127.0.0.1:3010/api/health/ready
-   ps -o user,cmd -C node
+   sudo systemctl enable --now pm2-app
    ```
 
 ### Daily use
 
-These need the function `app_pm2` from step 4.
+These need this function, for example in your `~/.bashrc`. It runs PM2 as `app`:
 
-| Task                                   | Command                                                        |
-| -------------------------------------- | -------------------------------------------------------------- |
-| see the state or the log               | `app_pm2 status`, `app_pm2 logs app-api`                       |
-| restart, also after changing `api.env` | `app_pm2 restart app-api`                                      |
-| after changing `ecosystem.config.cjs`  | `app_pm2 delete app-api`, then `start` and `save` as in step 4 |
+```bash
+app_pm2() { (cd / && sudo -u app env HOME=/var/lib/app PM2_HOME=/var/lib/app/.pm2 PM2_DISABLE_VERSION_CHECK=true pm2 "$@"); }
+```
+
+| Task                                   | Command                                                                                 |
+| -------------------------------------- | --------------------------------------------------------------------------------------- |
+| see the state or the log               | `app_pm2 status`, `app_pm2 logs app-api`                                                |
+| restart, also after changing `api.env` | `app_pm2 restart app-api`                                                               |
+| after changing `ecosystem.config.cjs`  | `app_pm2 delete app-api`, `app_pm2 start /etc/app/ecosystem.config.cjs`, `app_pm2 save` |
 
 Run `app_pm2` only while the service runs. Otherwise it starts a PM2 of its own, without the limits.
 
@@ -321,3 +311,55 @@ shred -u app.sql
 ```
 
 The rights of `app` and `app_migration` belong to the name `app`, so they still work.
+
+## Releases
+
+Each release has its own folder in `/srv/app/releases`, and `/srv/app/current` points to the one in use. Root owns the folders, so the API cannot change its own code.
+
+| File                 | What it does                                            |
+| -------------------- | ------------------------------------------------------- |
+| `release/package.sh` | on your computer: builds the app into `app.tar.gz`      |
+| `release/release.sh` | on the server: installs that archive and switches to it |
+| `release/common.sh`  | what the scripts on the server share                    |
+
+### Try it without a server
+
+```bash
+npm run build
+node deploy/release/check.js
+```
+
+This makes real releases in a temporary folder, with a MySQL and PM2 of its own, and tries releases that cannot start, never answer or are interrupted. It takes about a minute. Ctrl+C stops everything; `--once` stops after the checks.
+
+### Prepare the server once
+
+Do the parts MySQL, PM2 and Backups first. Then make the folder, and the user that runs the migrations. It is not `app`, so the API can never see the password of `app_migration`:
+
+```bash
+sudo install -d -m 755 /srv/app
+sudo useradd --system --no-create-home --shell /usr/sbin/nologin app-migration
+```
+
+### Make a release
+
+On your computer. This builds the last commit in a temporary folder, so changes that are not committed are left out:
+
+```bash
+deploy/release/package.sh
+scp app.tar.gz your-server:
+```
+
+On the server. For the first release, unpack the scripts from the archive; later ones can use those of the release in use:
+
+```bash
+mkdir -p first && tar -xzf app.tar.gz -C first deploy
+sudo first/deploy/release/release.sh app.tar.gz
+```
+
+```bash
+sudo /srv/app/current/deploy/release/release.sh app.tar.gz
+```
+
+The script installs the packages, makes a backup, migrates, switches `current` and restarts the API. Then it waits until `/api/health/ready` answers from the new folder. If that takes longer than 60 seconds, it switches back to the release before and restarts that one. If anything fails before the switch, the running API is not touched. A failed release is removed.
+
+**Migrations are not undone** when a release is switched back. So write each migration so that the release before still works with it. Add a column first, and remove the old one a release later. If the data itself is damaged, restore the backup that the release made.
