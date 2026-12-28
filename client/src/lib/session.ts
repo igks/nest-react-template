@@ -7,8 +7,16 @@ type Schemas = components['schemas'];
 type Status = 'loading' | 'logged-in' | 'logged-out' | 'unreachable';
 
 let status: Status = 'loading';
+let logouts = 0;
 let refreshing: Promise<void> | undefined;
 const listeners = new Set<() => void>();
+const otherTabs = new BroadcastChannel('session');
+
+otherTabs.addEventListener('message', ({ data }) => {
+  if (data === 'logged-out') {
+    endSession();
+  }
+});
 
 export function useSessionStatus(): Status {
   return useSyncExternalStore(subscribe, () => status);
@@ -25,6 +33,21 @@ export function logIn(credentials: Schemas['LoginDto']): Promise<void> {
 
 export function register(account: Schemas['RegisterDto']): Promise<void> {
   return startSession('register', account);
+}
+
+export function logOut(): Promise<void> {
+  return oneTabAtATime(async () => {
+    try {
+      await postLogout();
+    } catch (error) {
+      if (!isLoginRequired(error)) {
+        throw error;
+      }
+      await logOutWithNewToken();
+    }
+    endSession();
+    otherTabs.postMessage('logged-out');
+  });
 }
 
 export async function send(
@@ -52,8 +75,7 @@ function sendWith(
   method: RequestOptions['method'],
   body: unknown,
 ): Promise<Response> {
-  const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
-  return request(path, { method, headers, body });
+  return request(path, { method, headers: authorization(token), body });
 }
 
 function refresh(): Promise<void> {
@@ -64,8 +86,13 @@ function refresh(): Promise<void> {
 }
 
 async function renewAccessToken(): Promise<void> {
+  const logoutsBefore = logouts;
   try {
-    await receiveToken(await postAuth('refresh'));
+    const accessToken = await readToken(await postAuth('refresh'));
+    if (logouts !== logoutsBefore) {
+      throw new HttpError(401, { message: 'Login required' });
+    }
+    update('logged-in', accessToken);
   } catch (error) {
     if (isLoginRequired(error)) {
       update('logged-out', null);
@@ -77,11 +104,37 @@ async function renewAccessToken(): Promise<void> {
 }
 
 function startSession(path: string, body: unknown): Promise<void> {
-  return oneTabAtATime(async () => receiveToken(await postAuth(path, body)));
+  return oneTabAtATime(async () =>
+    update('logged-in', await readToken(await postAuth(path, body))),
+  );
 }
 
-function postAuth(path: string, body?: unknown): Promise<Response> {
-  const headers = { 'X-CSRF': '1' };
+async function logOutWithNewToken(): Promise<void> {
+  try {
+    await renewAccessToken();
+    await postLogout();
+  } catch (error) {
+    if (!isLoginRequired(error)) {
+      throw error;
+    }
+  }
+}
+
+function endSession(): void {
+  logouts++;
+  update('logged-out', null);
+}
+
+function postLogout(): Promise<Response> {
+  return postAuth('logout', undefined, authorization(getAccessToken()));
+}
+
+function postAuth(
+  path: string,
+  body?: unknown,
+  extraHeaders?: Record<string, string>,
+): Promise<Response> {
+  const headers = { ...extraHeaders, 'X-CSRF': '1' };
   return request(`/auth/${path}`, {
     method: 'POST',
     headers,
@@ -90,9 +143,15 @@ function postAuth(path: string, body?: unknown): Promise<Response> {
   });
 }
 
-async function receiveToken(response: Response): Promise<void> {
+async function readToken(response: Response): Promise<string> {
   const { accessToken }: Schemas['AccessTokenBody'] = await response.json();
-  update('logged-in', accessToken);
+  return accessToken;
+}
+
+function authorization(
+  token: string | null,
+): Record<string, string> | undefined {
+  return token ? { Authorization: `Bearer ${token}` } : undefined;
 }
 
 function oneTabAtATime<T>(action: () => Promise<T>): Promise<T> {

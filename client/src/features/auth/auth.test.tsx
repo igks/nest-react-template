@@ -301,3 +301,99 @@ describe('several tabs', () => {
     expect(browser.countRequests(REFRESH)).toBe(6);
   });
 });
+
+describe('logging out', () => {
+  const LOGOUT = '/api/auth/logout';
+
+  const clickLogOut = (tab: Tab) =>
+    userEvent.click(tab.page.getByRole('button', { name: 'Log out' }));
+
+  async function expectLoggedOut(tab: Tab) {
+    expect(await tab.heading('Log in')).toBeInTheDocument();
+    expect(tab.path()).toBe('/login');
+    expect(tab.getAccessToken()).toBeNull();
+  }
+
+  it('shows the login page in every tab, also after a reload', async () => {
+    browser.logIn();
+    const tabs = [await openTab(), await openTab()] as const;
+    await Promise.all(tabs.map((tab) => tab.todosLoaded()));
+
+    await clickLogOut(tabs[0]);
+
+    await Promise.all(tabs.map(expectLoggedOut));
+    expect(browser.countRequests(LOGOUT)).toBe(1);
+    await expectLoggedOut(await openTab());
+  });
+
+  it.each(['with', 'without'])(
+    'wins from a refresh that is under way in another tab, %s browser locks',
+    async (locks) => {
+      if (locks === 'without') {
+        Reflect.deleteProperty(navigator, 'locks');
+      }
+      browser.logIn();
+      const first = await openTab();
+      await first.todosLoaded();
+      let answer = () => {};
+      browser.refreshAnswers = new Promise((resolve) => {
+        answer = resolve;
+      });
+      const second = await openTab();
+      await waitFor(() => expect(browser.countRequests(REFRESH)).toBe(2));
+
+      await clickLogOut(first);
+      if (locks === 'without') {
+        await expectLoggedOut(second);
+      }
+      answer();
+
+      await expectLoggedOut(first);
+      await expectLoggedOut(second);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      await expectLoggedOut(second);
+    },
+  );
+
+  it('refreshes first when the access token has expired', async () => {
+    browser.logIn();
+    const tab = await openTab();
+    await tab.todosLoaded();
+    browser.expireAccessTokens();
+    browser.requests.length = 0;
+
+    await clickLogOut(tab);
+
+    await expectLoggedOut(tab);
+    expect(browser.requests).toEqual([LOGOUT, REFRESH, LOGOUT]);
+    expect(browser.cookie).toBeNull();
+  });
+
+  it('also works when the session is already over', async () => {
+    browser.logIn();
+    const tabs = [await openTab(), await openTab()] as const;
+    await Promise.all(tabs.map((tab) => tab.todosLoaded()));
+    browser.endSession();
+
+    await clickLogOut(tabs[0]);
+
+    await Promise.all(tabs.map(expectLoggedOut));
+  });
+
+  it('says so and stays logged in when the server cannot be reached', async () => {
+    browser.logIn();
+    const tab = await openTab();
+    await tab.todosLoaded();
+    browser.online = false;
+
+    await clickLogOut(tab);
+
+    expect(await tab.page.findByRole('alert')).toHaveTextContent(
+      'Could not log out. Try again.',
+    );
+    expect(tab.path()).toBe('/');
+    browser.online = true;
+    await clickLogOut(tab);
+    await expectLoggedOut(tab);
+  });
+});

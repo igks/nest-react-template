@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { PageCard } from '@/components/PageCard';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { LogoutButton } from '../auth/LogoutButton';
 import { createTodo, deleteTodo, listTodos, setTodoDone } from './api';
 import type { Todo } from './api';
 import { NewTodoForm } from './NewTodoForm';
@@ -86,7 +87,7 @@ export function TodosPage() {
   }
 
   return (
-    <PageCard title="Todos">
+    <PageCard title="Todos" action={<LogoutButton onFailure={setError} />}>
       <NewTodoForm disabled={status !== 'ready'} onAdd={handleAdd} />
       {error && (
         <Alert variant="destructive">

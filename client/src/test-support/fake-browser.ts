@@ -5,6 +5,7 @@ export class FakeBrowser {
   online = true;
   reused = false;
   acceptAccessTokens = true;
+  refreshAnswers: Promise<void> = Promise.resolve();
   readonly requests: string[] = [];
   private current: string | null = null;
   private count = 0;
@@ -29,6 +30,7 @@ export class FakeBrowser {
 
   install(): void {
     vi.stubGlobal('fetch', this.fetch);
+    vi.stubGlobal('BroadcastChannel', fakeBroadcastChannel());
     Object.defineProperty(navigator, 'locks', {
       configurable: true,
       value: fakeLocks(),
@@ -51,6 +53,9 @@ export class FakeBrowser {
     }
     const response = this.respond(path, headers, sentCookie, init.body);
     await pause();
+    if (path === '/api/auth/refresh') {
+      await this.refreshAnswers;
+    }
     return response;
   };
 
@@ -89,6 +94,10 @@ export class FakeBrowser {
     if (!this.acceptAccessTokens || !token || !this.accessTokens.has(token)) {
       return answer(401, { message: 'Login required' });
     }
+    if (path === '/api/auth/logout') {
+      this.cookie = this.current = null;
+      return new Response(null, { status: 204 });
+    }
     return answer(200, { items: [], nextCursor: null });
   }
 
@@ -105,6 +114,28 @@ function pause(): Promise<void> {
 
 function answer(status: number, body: object): Response {
   return Response.json({ statusCode: status, ...body }, { status });
+}
+
+function fakeBroadcastChannel() {
+  const channels = new Set<FakeChannel>();
+
+  class FakeChannel extends EventTarget {
+    constructor(private readonly name: string) {
+      super();
+      channels.add(this);
+    }
+
+    postMessage(data: unknown): void {
+      for (const channel of channels) {
+        if (channel !== this && channel.name === this.name) {
+          setTimeout(() =>
+            channel.dispatchEvent(new MessageEvent('message', { data })),
+          );
+        }
+      }
+    }
+  }
+  return FakeChannel;
 }
 
 function fakeLocks() {
