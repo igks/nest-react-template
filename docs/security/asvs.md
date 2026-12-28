@@ -4,8 +4,8 @@ This compares the template with the OWASP Application Security Verification Stan
 
 | Result                     | Number  |
 | -------------------------- | ------- |
-| Met                        | 159     |
-| Not applicable             | 84      |
+| Met                        | 160     |
+| Not applicable             | 83      |
 | Exception, with the reason | 10      |
 | **Total**                  | **253** |
 
@@ -51,7 +51,7 @@ Decide for each project if you accept these:
 | V1.3.8  | 2     | JNDI injection                     | Not applicable | No Java                                                                                                                                  |
 | V1.3.9  | 2     | Memcache injection                 | Not applicable | No memcache                                                                                                                              |
 | V1.3.10 | 2     | Format strings                     | Met            | Input is never used as a format; log lines are JSON objects. `server/src/logging/logger.ts`                                              |
-| V1.3.11 | 2     | Mail injection                     | Not applicable | The app sends no mail                                                                                                                    |
+| V1.3.11 | 2     | Mail injection                     | Met            | The mail service gets JSON with one recipient. `server/src/mail/resend-api.spec.ts`                                                      |
 | V1.4.1  | 2     | Memory-safe strings                | Met            | JavaScript is memory-safe                                                                                                                |
 | V1.4.2  | 2     | Integer overflow                   | Met            | IDs and limits are checked as whole numbers in a range. `server/src/todos/dto/list-todos.query.ts`                                       |
 | V1.4.3  | 2     | Release memory                     | Met            | JavaScript frees memory by itself                                                                                                        |

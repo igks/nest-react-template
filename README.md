@@ -83,7 +83,9 @@ Settings come from environment variables. `NODE_ENV` decides which file is read 
 | `test`        | `.env.test` | the test runner                                                  |
 | `production`  | none        | you                                                              |
 
-In production, `HOST`, `PORT`, `APP_ORIGIN` (with `https`), `ACCESS_TOKEN_KEY`, `REGISTRATION_ENABLED` and the database settings are all required.
+In production, `HOST`, `PORT`, `APP_ORIGIN` (with `https`), `ACCESS_TOKEN_KEY`, `REGISTRATION_ENABLED`, `MAIL_ENABLED` and the database settings are all required.
+
+With `MAIL_ENABLED=true`, the API sends mail through [Resend](https://resend.com). `npm run mail:catch` takes the place of Resend on your own computer: it shows each mail in the terminal and sends nothing. With `-- --fail` it refuses every mail, to try what happens then. `.env.example` has the settings for both.
 
 ## Checks
 

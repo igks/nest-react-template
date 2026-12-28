@@ -28,6 +28,7 @@ startApi({
   PORT: String(api),
   APP_ORIGIN: `https://${domain}:${https}`,
   REGISTRATION_ENABLED: 'true',
+  MAIL_ENABLED: 'false',
   ACCESS_TOKEN_KEY: randomBytes(32).toString('base64'),
 });
 await startNginx({ http, https, api });

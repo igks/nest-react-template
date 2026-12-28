@@ -28,6 +28,13 @@ const production = {
   APP_ORIGIN: 'https://app.example',
   DB_SOCKET: '/run/some.sock',
   REGISTRATION_ENABLED: 'false',
+  MAIL_ENABLED: 'false',
+};
+const mail = {
+  MAIL_ENABLED: 'true',
+  MAIL_FROM: 'no-reply@app.example',
+  MAIL_API_URL: 'https://api.mail.example',
+  MAIL_API_TOKEN: 'not-a-real-token',
 };
 
 function read(env: NodeJS.ProcessEnv): AppConfig {
@@ -55,6 +62,7 @@ describe('configuration', () => {
       appOrigin: 'http://127.0.0.1:5000',
       accessTokenKeys: [accessTokenKey],
       registrationEnabled: true,
+      mail: null,
       database: {
         username: 'someone',
         password: 'not-a-real-password',
@@ -83,6 +91,7 @@ describe('configuration', () => {
       'APP_ORIGIN',
       'ACCESS_TOKEN_KEY',
       'REGISTRATION_ENABLED',
+      'MAIL_ENABLED',
       'DB_HOST',
       'DB_PORT',
       'DB_USER',
@@ -157,6 +166,56 @@ describe('configuration', () => {
   it('requires https for APP_ORIGIN in production', () => {
     const env = { ...production, APP_ORIGIN: 'http://app.example' };
     expect(errorFor(env)).toContain('APP_ORIGIN');
+  });
+
+  describe('mail', () => {
+    it.each([development, production])('is read when it is on', (env) => {
+      expect(read({ ...env, ...mail }).mail).toEqual({
+        from: 'no-reply@app.example',
+        apiUrl: 'https://api.mail.example',
+        apiToken: 'not-a-real-token',
+      });
+    });
+
+    it('needs no other setting when it is off', () => {
+      const env = { ...development, ...mail, MAIL_ENABLED: 'false' };
+      expect(read({ ...env, MAIL_FROM: 'wrong' }).mail).toBeNull();
+    });
+
+    it.each(['MAIL_FROM', 'MAIL_API_URL', 'MAIL_API_TOKEN'])(
+      'needs %s when it is on',
+      (name) => {
+        expect(errorFor({ ...development, ...mail, [name]: '' })).toBe(
+          `Invalid configuration: ${name} is missing`,
+        );
+      },
+    );
+
+    it.each([
+      'http://127.0.0.1:3025',
+      'http://localhost:3025',
+      'http://[::1]:3025',
+    ])('may use %s, which is this machine', (apiUrl) => {
+      const env = { ...development, ...mail, MAIL_API_URL: apiUrl };
+      expect(read(env).mail).toMatchObject({ apiUrl });
+    });
+
+    it.each([
+      ['MAIL_ENABLED', 'yes'],
+      ['MAIL_FROM', 'no-reply'],
+      ['MAIL_FROM', 'App <no-reply@app.example>'],
+      ['MAIL_FROM', 'a@app.example, b@app.example'],
+      ['MAIL_API_URL', 'http://api.mail.example'],
+      ['MAIL_API_URL', 'http://127.0.0.1.mail.example'],
+      ['MAIL_API_URL', 'https://api.mail.example/emails'],
+      ['MAIL_API_URL', 'api.mail.example'],
+      ['MAIL_API_TOKEN', 'two words'],
+      ['MAIL_API_TOKEN', 'line\nbreak'],
+    ])('refuses %s=%j without showing the value', (name, value) => {
+      const message = errorFor({ ...development, ...mail, [name]: value });
+      expect(message).toContain(name);
+      expect(message).not.toContain(value);
+    });
   });
 
   describe('database connection', () => {

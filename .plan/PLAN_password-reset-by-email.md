@@ -100,7 +100,7 @@ mail link: APP_ORIGIN/reset-password#token=...
 | # | Phase | Status | Depends on | Exit gate |
 |---|-------|--------|------------|-----------|
 | 1 | OWNER: preparation | DONE | none | Exit line of §4 |
-| 2 | Reset through the API | NOT STARTED | 1 | gate green; Exit line of §5 |
+| 2 | Reset through the API | IN PROGRESS | 1 | gate green; Exit line of §5 |
 | 3 | Reset in the browser | NOT STARTED | 2 | gate green; Exit line of §6 |
 | 4 | Mail on the server | NOT STARTED | 3 | gate and `deploy/nginx/check.js` green; Exit line of §7 |
 
@@ -136,7 +136,7 @@ Do not set `MAIL_ENABLED=true` on a server before phase 4 is done.
 
 ## 5. Phase 2 — Reset through the API
 
-- [ ] **P2-1 — Send a mail through Resend, with retries**
+- [x] **P2-1 — Send a mail through Resend, with retries**
   - Do:
     - Set "Password reset by email" in `.plan/TODO_list.md` to `In progress`.
     - Add the settings to `server/src/config/app-config.ts`. Production has no defaults; elsewhere mail is off. `MAIL_FROM` is one plain address. `MAIL_API_URL` is an origin such as `https://api.resend.com`, with `https`, or `http` to this machine only; P4-2 makes this stricter in production. An error names the setting, never its value.
@@ -318,3 +318,4 @@ Do not set `MAIL_ENABLED=true` on a server before phase 4 is done.
 | 2026-12-28 | none | none | Revised by the owner's wishes: mails go out at once with retries for up to 1 minute instead of through a queue, the page can send again, and the way to Sender is flexible in development and strict in production. All decisions are made. |
 | 2026-12-28 | none | none | Revised by the owner's wishes: Resend instead of Sender, because registering at Sender failed; a daily limit for all reset links (D-11); the test with real mail moved from phase 1 to P4-1, so it does not stop the coding. |
 | 2026-12-28 | 1 | P1-1 | Merged by the owner as d914814 (PR #15). CI passed. The ZAP scan did not start in time; its wait is now longer. |
+| 2026-12-28 | 2 | P2-1 | Approved: `MailSender` with retries, `ResendApi`, the mail settings, the fake mail provider and `npm run mail:catch`; 58 tests added. Unit 236 + 110, e2e 165, browser 5, and the checks of nginx, pm2, mysql and release pass. |

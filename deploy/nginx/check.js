@@ -424,5 +424,6 @@ function readApiEnv() {
     PORT: String(ports.api),
     APP_ORIGIN: `https://${domain}:${ports.https}`,
     REGISTRATION_ENABLED: 'true',
+    MAIL_ENABLED: 'false',
   };
 }
