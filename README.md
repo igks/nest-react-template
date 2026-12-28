@@ -165,6 +165,20 @@ The template aims at Level 2 of the OWASP security standard ASVS 5.0.0. [docs/se
 
 [docs/security/decisions.md](docs/security/decisions.md) holds the rules behind it: input, limits, login, sessions, access, keys, connections, data, logs and updates. Change it together with the code.
 
+To report a security problem, see [SECURITY.md](SECURITY.md). In a new project, turn on "Private vulnerability reporting" in the repository's settings on GitHub, or that link does not work.
+
+**Automated checks.** `.github/workflows/security.yml` runs for every pull request, for every push to `main` and every Monday. You can also start it by hand in the "Actions" tab.
+
+| Check                    | What it looks for                                                                  | Result                                                   |
+| ------------------------ | ---------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| CodeQL                   | unsafe code in the app and the workflows                                           | in the "Security" tab; free for public repositories only |
+| secret scan, by gitleaks | passwords and keys in all commits                                                  | the job fails                                            |
+| OWASP ZAP baseline scan  | missing headers and similar mistakes in the production build, running behind Nginx | the job fails, and the report is added to the run        |
+
+- **The secret scan found something?** If it is real, replace the secret first: it stays readable in the history. If it is not a secret, add an exception with a reason to `.gitleaks.toml`.
+- **ZAP warns about something you accept?** Add a line with the reason to `e2e/zap-rules.tsv`.
+- Dependabot does not update gitleaks and ZAP. Their versions and checksums are at the top of their jobs.
+
 ## Database changes
 
 The server finds entities and migrations by file name: `*.entity.ts` anywhere in `server/src/`, and every file in `server/src/database/migrations/`. An entity that extends `AuditableEntity` gets `id`, `created_at`, `created_by`, `updated_at` and `updated_by`; its migration must create those columns.

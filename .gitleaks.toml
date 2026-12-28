@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "A common password that tests try, because it must be refused"
+regexes = ['''(?i)^qwerty123456$''']

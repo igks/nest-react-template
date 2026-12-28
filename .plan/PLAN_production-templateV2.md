@@ -388,7 +388,7 @@ Tasks run in the order listed: backups (P4-5a) come before releases (P4-4a), bec
   - Files: about 18; `server/src/auth/`, `server/src/sessions/`, `server/src/users/`, `client/src/features/auth/`, their tests, `docs/security/`, `README.md`, and §11 of this plan
   - Test: for each fixed gap, follow the file named next to it in `asvs.md`. For each exception, decide if you accept the reason.
   - Verify: `asvs.md` has no open gap; every fix has a test.
-- [ ] **P5-3 — Automated security checks**
+- [x] **P5-3 — Automated security checks**
   - Do: add CodeQL, secret scanning and an OWASP ZAP baseline scan of the production build behind Nginx, started in CI with the script from P5-1 (D-13). Add `SECURITY.md`, which points to GitHub private vulnerability reporting (D-15).
   - Files: about 6; `.github/workflows/` (CodeQL, secret scan, ZAP), the ZAP rules file, `SECURITY.md`, `README.md`
   - Test: open the Actions tab; the CodeQL and secret scan ran on this PR. Start the ZAP scan by hand and read its report. `SECURITY.md` says how to report a problem.
@@ -542,6 +542,7 @@ Each new project still needs its own secrets, domain, monitoring alerts, off-ser
 | 2026-12-28 | 5 | P5-2b | P5-2b split: closing the 31 gaps takes more than the 20 files that the task allows. Split by ASVS chapter: documents, Nginx and systemd stay in P5-2b; login, sessions and their log are P5-2c. |
 | 2026-12-28 | 5 | P5-2b | 21 gaps closed. New `docs/security/decisions.md`: input, limits, access, keys, connections, data, logs and updates. Over plain HTTP, `/api` answers 403 instead of a redirect. The page and its files name their charset. systemd lets PM2 and the API reach this server only; only P6-1 can show that on a real server. Checks added: Nginx 7, and one more test in PM2's systemd check. 10 gaps are left for P5-2c. |
 | 2026-12-28 | 5 | P5-2c | The last 10 gaps closed; `asvs.md` now has 159 met, 84 not applicable, 10 exceptions, no gap. New passwords that are mostly the app's name or words like "password" are refused. A login or registration ends the session that the browser had before. Registration, logout and logout everywhere are logged. `npm run user:end-sessions` ends the sessions of one account or all. The page to change the password always has a logout button. Login and session rules are in `docs/security/decisions.md`. Tests added: 10 unit, 11 e2e, 1 client; one e2e test now also expects the logout line. |
+| 2026-12-28 | 5 | P5-3 | `security.yml` runs CodeQL, gitleaks and the ZAP baseline scan for every pull request, every push to `main`, every Monday and by hand. All three also ran on this machine: gitleaks finds nothing in the history except one common test password, now an exception, and reports a fake key in a throwaway clone that was never pushed; ZAP only has 5 notes that `e2e/zap-rules.tsv` accepts with a reason; CodeQL had one false alarm in the login guard, which was rewritten without changing what it does. `SECURITY.md` points to GitHub's private reporting, which the owner must turn on. The workflow itself runs for the first time after a push. Tests added: none; the scans are the tests. |
 
 ## 14. Nginx example (P4-1)
 

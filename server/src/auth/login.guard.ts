@@ -29,7 +29,7 @@ export class LoginGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<Request>();
     const [, token] =
       /^Bearer ([\w.-]+)$/i.exec(request.headers.authorization ?? '') ?? [];
-    const login = token && (await this.accessTokens.verify(token));
+    const login = await this.accessTokens.verify(token ?? '');
     if (!login) {
       throw new UnauthorizedException('Login required');
     }
