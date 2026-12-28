@@ -9,7 +9,7 @@ The files hold two placeholders. Replace them in the copies on the server:
 | `example.com` | your domain                                                           |
 | `/srv/app`    | the app's folder; the page is served from `current/client/dist` in it |
 
-The `app-` in the file names is the app's name. For a second app on the same server, use another name there, in the `include` lines and in `app_tls`, and another API port. Leave out its two `default_server` blocks: a server has one of each.
+The `app-` in the file names is the app's name. For a second app on the same server, use another name there, in the `include` lines, in `app_tls` and in the names in `app-00-limits.conf`, and another API port. Leave out its two `default_server` blocks: a server has one of each.
 
 ## Nginx
 
@@ -18,6 +18,7 @@ The `app-` in the file names is the app's name. For a second app on the same ser
 | `snippets/app-hardening.conf`        | time limits, size limits and TLS settings                      |
 | `snippets/app-security-headers.conf` | the security headers, including the Content-Security-Policy    |
 | `snippets/app-api-proxy.conf`        | passes requests on to the API                                  |
+| `conf.d/app-00-limits.conf`          | how requests are counted for the limits                        |
 | `conf.d/app-10-http.conf`            | port 80: certbot's check, and a redirect to HTTPS for the rest |
 | `conf.d/app-20-https.conf`           | port 443: the page, its files and `/api`                       |
 
@@ -48,7 +49,7 @@ Point the domain's DNS records at the server first, and open ports 80 and 443. W
    ```bash
    cd deploy/nginx
    fill() { sed -e 's/example\.com/your-domain.com/g' -e 's#/srv/app/#/srv/your-app/#g' "$1" | sudo tee "/etc/nginx/$1" > /dev/null; }
-   for file in snippets/*.conf conf.d/app-10-http.conf; do fill "$file"; done
+   for file in snippets/*.conf conf.d/app-00-limits.conf conf.d/app-10-http.conf; do fill "$file"; done
    sudo mkdir -p /var/www/certbot
    sudo nginx -t && sudo systemctl reload nginx
    ```
@@ -75,6 +76,21 @@ Point the domain's DNS records at the server first, and open ports 80 and 443. W
    ```
 
 Always run `nginx -t` before a reload.
+
+### Limits
+
+| Requests                                     | Per client            | At once  |
+| -------------------------------------------- | --------------------- | -------- |
+| `login`, `register` and `change-password`    | 10 a minute, together | 5 more   |
+| everything in `/api/`, including those       | 10 a second           | 20 more  |
+| the page and its files                       | 50 a second           | 100 more |
+| open connections; with HTTP/2, open requests | 50 at a time          | none     |
+
+A client is one IPv4 address or one IPv6 /64, so people behind one office or mobile address share these limits. Requests over a limit get 429, from `/api/` as JSON and with `Retry-After`. The rates are in `app-00-limits.conf`, the rest is in `app-20-https.conf`.
+
+Nginx cannot see which account is being attacked; the API's own login limits do that. Neither stops a large DDoS attack.
+
+`sudo grep limiting /var/log/nginx/error.log` shows who was limited.
 
 ### Good to know
 

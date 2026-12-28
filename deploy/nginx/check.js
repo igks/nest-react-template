@@ -58,8 +58,8 @@ async function main() {
       throw new Error(`${built} is missing. Run "npm run build" first.`);
     }
   }
-  const [http, https, api] = await freePorts(3);
-  ports = { http, https, api };
+  const [http, https, api, key] = await freePorts(4);
+  ports = { http, https, api, key };
   const apiEnv = readApiEnv();
   const nginx = findNginx();
   makeCertificate();
@@ -96,6 +96,7 @@ async function main() {
   await checkApi();
   await checkErrors();
   await checkTls();
+  await checkLimits();
   process.exitCode = failures ? 1 : 0;
   console.log(failures ? `\n${failures} failed` : '\nAll checks passed');
 
@@ -273,6 +274,100 @@ async function checkTls() {
   });
 }
 
+async function checkLimits() {
+  const login = '/api/auth/login';
+  const post = (client, url, headers) =>
+    send(() => secure({}, client), requestText(url, headers, 'POST'));
+  const isLimited = (response) => {
+    assert.equal(response.status, 429);
+    assert.deepEqual(JSON.parse(response.body), {
+      statusCode: 429,
+      message: 'Too many requests',
+    });
+    hasHeaders(response, {
+      'cache-control': 'no-store',
+      'content-type': 'application/json',
+      'retry-after': '10',
+    });
+  };
+
+  await check('the 7th login request in a row gives 429', async () => {
+    for (let count = 1; count <= 6; count++) {
+      assert.notEqual((await post('127.0.0.2', login)).status, 429);
+    }
+    isLimited(await post('127.0.0.2', login));
+  });
+  await check('limited requests are in the error log', () => {
+    const log = readFileSync(path.join(work, 'error.log'), 'utf8');
+    assert.match(log, /limiting requests.*client: 127\.0\.0\.2/);
+  });
+  for (const [name, url, headers] of [
+    ['another letter case', '/API/Auth/LOGIN'],
+    ['a slash at the end', `${login}/`],
+    ['an encoded letter', '/api/auth/%6Cogin'],
+    ['a query', `${login}?a=b`],
+    ['a fake IP', login, { 'X-Forwarded-For': '203.0.113.9' }],
+    ['register', '/api/auth/register'],
+    ['change-password', '/api/auth/change-password'],
+  ]) {
+    await check(`${name} does not avoid that limit`, async () => {
+      isLimited(await post('127.0.0.2', url, headers));
+    });
+  }
+  await check('that limit leaves other paths and clients alone', async () => {
+    const live = requestText('/api/health/live');
+    const response = await send(() => secure({}, '127.0.0.2'), live);
+    assert.equal(response.status, 200);
+    assert.notEqual((await post('127.0.0.3', login)).status, 429);
+  });
+
+  const burst = (client, url, count) =>
+    Promise.all(
+      Array.from({ length: count }, () =>
+        send(() => secure({}, client), requestText(url)),
+      ),
+    );
+  await check('too many API requests at once give 429', async () => {
+    const responses = await burst('127.0.0.4', '/api/health/live', 60);
+    const limited = responses.filter(({ status }) => status !== 200);
+    assert.ok(responses.length - limited.length >= 21, 'too strict');
+    assert.notEqual(limited.length, 0);
+    limited.forEach(isLimited);
+  });
+  await check('too many page requests at once give 429', async () => {
+    const responses = await burst('127.0.0.5', '/', 300);
+    const limited = responses.filter(({ status }) => status !== 200);
+    assert.notEqual(limited.length, 0);
+    for (const response of limited) {
+      assert.equal(response.status, 429);
+      hasHeaders(response);
+    }
+  });
+
+  const keyOf = async (address) => {
+    const headers = { 'X-Test-Address': address };
+    const open = () => connect(ports.key);
+    return (await send(open, requestText('/', headers))).body;
+  };
+  await check('an IPv6 /64 counts as one client', async () => {
+    const same = [
+      ['2001:db8:1:2:3:4:5:6', '2001:db8:1:2::1', '2001:db8:1:2:ffff::'],
+      ['2001:db8:1::1', '2001:db8:1:0:5:6:7:8'],
+      ['2001:db8::1', '2001:db8::5:6:7:8', '2001:db8:0:0:1::'],
+      ['203.0.113.1'],
+      ['203.0.113.2'],
+      ['::1'],
+    ];
+    const keys = [];
+    for (const addresses of same) {
+      const found = await Promise.all(addresses.map(keyOf));
+      assert.equal(new Set(found).size, 1, `${addresses}: ${found}`);
+      keys.push(found[0]);
+    }
+    assert.equal(new Set(keys).size, same.length, String(keys));
+  });
+}
+
 async function check(name, run) {
   try {
     await run();
@@ -340,9 +435,10 @@ async function connect(port) {
   return socket;
 }
 
-async function secure(options = {}) {
+async function secure(options = {}, localAddress = '127.0.0.1') {
   const socket = tls.connect({
     host: '127.0.0.1',
+    localAddress,
     port: ports.https,
     servername: domain,
     ca: readFileSync(path.join(work, 'fullchain.pem')),
@@ -477,6 +573,13 @@ http {
   access_log off;
   ${temporary.map((name) => `${name}_temp_path ${work}/${name};`).join('\n  ')}
   include ${work}/conf.d/*.conf;
+  server {
+    listen 127.0.0.1:${ports.key};
+    set_real_ip_from 127.0.0.1;
+    real_ip_header X-Test-Address;
+    default_type text/plain;
+    return 200 $limit_key;
+  }
 }
 `,
   );
