@@ -37,6 +37,16 @@ export function register(account: Schemas['RegisterDto']): Promise<void> {
   return startSession('register', account);
 }
 
+export function completeRegistration(
+  account: Required<Schemas['RegisterDto']>,
+): Promise<void> {
+  return oneTabAtATime(async () => {
+    const login = await readLogin(await postAuth('register', account));
+    endSessionInAllTabs();
+    startLogin(login);
+  });
+}
+
 export function logOut(): Promise<void> {
   return oneTabAtATime(async () => {
     try {
@@ -105,14 +115,16 @@ function sendWith(
 }
 
 function refresh(): Promise<void> {
-  refreshing ??= oneTabAtATime(renewAccessToken).finally(() => {
-    refreshing = undefined;
-  });
+  const logoutsBefore = logouts;
+  refreshing ??= oneTabAtATime(() => renewAccessToken(logoutsBefore)).finally(
+    () => {
+      refreshing = undefined;
+    },
+  );
   return refreshing;
 }
 
-async function renewAccessToken(): Promise<void> {
-  const logoutsBefore = logouts;
+async function renewAccessToken(logoutsBefore: number): Promise<void> {
   try {
     const login = await readLogin(await postAuth('refresh'));
     if (logouts !== logoutsBefore) {
@@ -144,7 +156,7 @@ async function postAsUser(path: string, body?: unknown): Promise<Response> {
       throw error;
     }
   }
-  await renewAccessToken();
+  await renewAccessToken(logouts);
   return post();
 }
 

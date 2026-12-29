@@ -23,6 +23,10 @@ export const registerSchema = z.object({
   password: newPassword,
 }) satisfies z.ZodType<Schemas['RegisterDto']>;
 
+export const completeRegistrationSchema = z.object({
+  password: newPassword,
+}) satisfies z.ZodType<Pick<Schemas['RegisterDto'], 'password'>>;
+
 export const forgotPasswordSchema = z.object({
   email,
 }) satisfies z.ZodType<Schemas['ForgotPasswordDto']>;

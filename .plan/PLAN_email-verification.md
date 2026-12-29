@@ -124,7 +124,7 @@ mail link: APP_ORIGIN/complete-registration#token=...&email=...
 | # | Phase | Status | Depends on | Exit gate |
 |---|-------|--------|------------|-----------|
 | 1 | The link through the API | DONE | none | gate green; Exit line of §4 |
-| 2 | Registration in the browser | NOT STARTED | 1 | gate green; Exit line of §5 |
+| 2 | Registration in the browser | IN PROGRESS | 1 | gate green; Exit line of §5 |
 | 3 | Guides and the real server | NOT STARTED | 2 | gate green; Exit line of §6 |
 
 Do not release before P2-3 is done: until then, `register` still accepts an email without a link.
@@ -195,7 +195,7 @@ A task may start when its open decisions have an answer. "Take the defaults" is 
 
 ## 5. Phase 2 — Registration in the browser
 
-- [ ] **P2-1 — The page to choose a password with the link**
+- [x] **P2-1 — The page to choose a password with the link**
   - Do:
     - `/complete-registration`, outside both `Authenticated` and `Unauthenticated`, like `/reset-password`.
     - Read the token and the email from the part after `#` once, keep them in memory, and remove them from the address and the history at once with `replace`. Move the part that does this out of `ResetPasswordPage.tsx` and use it for both pages.
@@ -309,3 +309,4 @@ A task may start when its open decisions have an answer. "Take the defaults" is 
 | 2026-12-29 | none | none | By the owner's wish, the deployment checks run only when a phase closes, not in every task. |
 | 2026-12-29 | 1 | P1-2 | Approved: `POST /api/auth/registration-link`, the table `registration_links` with its cleanup, and the two mails. The password reset and the registration share `link-requests.ts` and `link-limits.ts`; resets have 40 mails a day with the verification on and 80 without. 29 e2e tests added. Unit 262 + 137, e2e 247, browser 6. |
 | 2026-12-29 | 1 | P1-3 | Approved: `register` takes the token of a link, creates the account and uses up all links of the email. The links of the email are locked first, so two of them used at once cannot end in a deadlock. 15 e2e tests added. Unit 262 + 137, e2e 262, browser 6. Phase close: `npm run deploy:check` passed all 6 parts. |
+| 2026-12-29 | 2 | P2-1 | Approved: page `/complete-registration`, which shares the reading of the link with the reset page. Other tabs of somebody else are logged out, and a tab that waits to renew its login no longer sends its request as the new user. 19 page tests added. Unit 262 + 156, e2e 262, browser 6. |

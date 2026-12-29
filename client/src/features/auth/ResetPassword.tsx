@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { useBoolean } from '@/hooks/useBoolean';
-import { ResetLinkProblem } from './ResetLinkProblem';
+import { LinkProblem } from './LinkProblem';
 import { ResetPasswordForm } from './ResetPasswordForm';
 
 export function ResetPassword({ token }: { token: string }) {
@@ -10,7 +10,7 @@ export function ResetPassword({ token }: { token: string }) {
   const [linkProblem, setLinkProblem] = useState<string | null>(null);
 
   if (linkProblem) {
-    return <ResetLinkProblem message={linkProblem} />;
+    return <LinkProblem message={linkProblem} to="/forgot-password" />;
   }
   if (!saved.value) {
     return (

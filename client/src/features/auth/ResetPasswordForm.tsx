@@ -5,7 +5,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
 import { showServerError } from '@/lib/form-errors';
-import { HttpError } from '@/lib/http';
+import { isLinkRefused } from '@/lib/http';
 import { resetPassword } from '@/lib/session';
 import { resetPasswordSchema } from './schemas';
 
@@ -61,13 +61,5 @@ export function ResetPasswordForm({ token, onSaved, onLinkRefused }: Props) {
         </Button>
       </FieldGroup>
     </form>
-  );
-}
-
-function isLinkRefused(error: unknown): error is HttpError {
-  return (
-    error instanceof HttpError &&
-    error.status === 400 &&
-    error.details.length === 0
   );
 }

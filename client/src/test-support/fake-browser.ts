@@ -1,5 +1,11 @@
 import { vi } from 'vitest';
 
+interface Registration {
+  email: string;
+  password: string;
+  token?: string;
+}
+
 export class FakeBrowser {
   cookie: string | null = null;
   online = true;
@@ -7,9 +13,11 @@ export class FakeBrowser {
   acceptAccessTokens = true;
   temporaryPassword = false;
   refreshAnswers: Promise<void> = Promise.resolve();
+  registerAnswers: Promise<void> = Promise.resolve();
   resetLinkRefusal: { status: number; message: string } | null = null;
   readonly resetLinkEmails: string[] = [];
   readonly passwordResets: { token: string; newPassword: string }[] = [];
+  readonly registrations: Registration[] = [];
   readonly requests: string[] = [];
   private current: string | null = null;
   private count = 0;
@@ -61,6 +69,9 @@ export class FakeBrowser {
     if (path === '/api/auth/refresh') {
       await this.refreshAnswers;
     }
+    if (path === '/api/auth/register') {
+      await this.registerAnswers;
+    }
     return response;
   };
 
@@ -78,14 +89,7 @@ export class FakeBrowser {
         this.logIn();
         return this.newAccessToken();
       case '/api/auth/register':
-        if (String(body).includes('123456789012')) {
-          return answer(400, {
-            message: 'Validation failed',
-            details: ['password is too common'],
-          });
-        }
-        this.logIn();
-        return this.newAccessToken();
+        return this.register(JSON.parse(String(body)));
       case '/api/auth/forgot-password':
         if (this.resetLinkRefusal) {
           const { status, message } = this.resetLinkRefusal;
@@ -130,6 +134,26 @@ export class FakeBrowser {
       return answer(403, { message: 'Change your password first' });
     }
     return answer(200, { items: [], nextCursor: null });
+  }
+
+  private register(registration: Registration): Response {
+    if (registration.password === '123456789012') {
+      return answer(400, {
+        message: 'Validation failed',
+        details: ['password is too common'],
+      });
+    }
+    if (registration.token === 'used') {
+      return answer(400, {
+        message: 'This link no longer works. Ask for a new one.',
+      });
+    }
+    if (registration.email.startsWith('taken')) {
+      return answer(409, { message: 'This email already has an account' });
+    }
+    this.registrations.push(registration);
+    this.logIn();
+    return this.newAccessToken();
   }
 
   private resetPassword(reset: {
@@ -199,7 +223,7 @@ function fakeLocks() {
   return {
     request<T>(_name: string, action: () => Promise<T>): Promise<T> {
       const result = last.then(action);
-      last = result.catch(() => {});
+      last = result.catch(() => {}).then(pause);
       return result;
     },
   };

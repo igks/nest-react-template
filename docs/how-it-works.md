@@ -8,7 +8,11 @@ What the parts of this template do, and where to change them. The security rules
 
 Anyone can create an account unless `REGISTRATION_ENABLED` is `false`; `POST /api/auth/register` then answers 403. Passwords have 12 to 128 characters and may not be on the list of common passwords in `server/src/auth/common-passwords.txt`, or consist mostly of the words in `server/src/auth/context-words.ts`, such as the name of the app.
 
-With `EMAIL_VERIFICATION_ENABLED=true`, `POST /api/auth/registration-link` with an email sends a link to that address and always answers 202. The link works for 10 minutes, and the database has only the hash of its token. If the email has an account already, the mail says so and has no link to register. `POST /api/auth/register` then takes the `token` of the link next to the email and the password, creates the account and logs in. A link works once, and only for the email it was sent to; using it ends the other links of that email. A used, expired or unknown link, or one for another email, gives 400, always with the same message. A refused password does not use up the link. The setting needs `MAIL_ENABLED=true`; without it, the API does not start.
+With `EMAIL_VERIFICATION_ENABLED=true`, `POST /api/auth/registration-link` with an email sends a link to that address and always answers 202. The link works for 10 minutes, and the database has only the hash of its token. If the email has an account already, the mail says so and has no link to register. `POST /api/auth/register` then takes the `token` of the link next to the email and the password, creates the account and logs in. A link works once, and only for the email it was sent to; using it ends the other links of that email. A used, expired or unknown link, or one for another email, gives 400, always with the same message. A refused password does not use up the link.
+
+The link opens `/complete-registration`. Like the page of a [reset link](#a-reset-link-by-email), it takes the token and the email out of the address and the history at once, and sends nothing until the user submits. Afterwards the user is logged in. If somebody else was logged in in this browser, their other tabs show the login page, so no tab mixes two accounts.
+
+The setting needs `MAIL_ENABLED=true`; without it, the API does not start.
 
 ### Login limits
 
