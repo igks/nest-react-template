@@ -5,28 +5,29 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
 import { showServerError } from '@/lib/form-errors';
-import { requestResetLink } from '@/lib/session';
-import { forgotPasswordSchema } from './schemas';
+import { linkRequestSchema } from './schemas';
 
 interface Props {
   email: string;
+  hint: string;
+  onRequest: (request: { email: string }) => Promise<void>;
   onSent: (email: string) => void;
 }
 
-export function ForgotPasswordForm({ email, onSent }: Props) {
+export function LinkRequestForm({ email, hint, onRequest, onSent }: Props) {
   const {
     register,
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
   } = useForm({
-    resolver: zodResolver(forgotPasswordSchema),
+    resolver: zodResolver(linkRequestSchema),
     defaultValues: { email },
   });
 
   const submit = handleSubmit(async (request) => {
     try {
-      await requestResetLink(request);
+      await onRequest(request);
       onSent(request.email);
     } catch (error) {
       showServerError(error, ['email'], setError);
@@ -41,7 +42,7 @@ export function ForgotPasswordForm({ email, onSent }: Props) {
           type="email"
           autoComplete="username"
           required
-          hint="We send you a link to choose a new password."
+          hint={hint}
           error={errors.email?.message}
           {...register('email')}
         />

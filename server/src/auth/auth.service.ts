@@ -12,7 +12,7 @@ import { RegistrationLinksService } from '../registration-links/registration-lin
 import { type Session, SessionsService } from '../sessions/sessions.service.js';
 import type { UserEntity } from '../users/user.entity.js';
 import { UsersService } from '../users/users.service.js';
-import type { Account } from './dto/responses.js';
+import type { Account, Registration } from './dto/responses.js';
 import { type LoginAttempt, LoginLimits } from './login-limits.js';
 import { hashPassword, verifyPassword } from './password-hasher.js';
 
@@ -31,6 +31,15 @@ export class AuthService {
     private readonly unitOfWork: UnitOfWork,
     private readonly loginLimits: LoginLimits,
   ) {}
+
+  registration(): Registration {
+    if (!this.config.registrationEnabled) {
+      return { method: 'closed' };
+    }
+    return {
+      method: this.config.emailVerificationEnabled ? 'link' : 'password',
+    };
+  }
 
   async register(
     email: string,

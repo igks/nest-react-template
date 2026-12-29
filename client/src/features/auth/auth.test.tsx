@@ -45,7 +45,7 @@ type Tab = Awaited<ReturnType<typeof openTab>>;
 
 async function fillIn(tab: Tab, button: string, password = 'kvmwqzrtbnxy') {
   const user = userEvent.setup();
-  await user.type(tab.page.getByLabelText('Email'), 'ann@example.test');
+  await user.type(await tab.page.findByLabelText('Email'), 'ann@example.test');
   await user.type(tab.page.getByLabelText('Password'), password);
   await user.click(tab.page.getByRole('button', { name: button }));
 }
@@ -181,7 +181,7 @@ describe('login and registration', () => {
   it('checks a new account before sending it, starting at the first field', async () => {
     const tab = await openTab('/register');
     await tab.heading('Create an account');
-    const email = tab.page.getByLabelText('Email');
+    const email = await tab.page.findByLabelText('Email');
     const password = tab.page.getByLabelText('Password');
     const user = userEvent.setup();
     await user.type(email, 'ann');

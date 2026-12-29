@@ -100,6 +100,37 @@ describe('registration by email', () => {
     return { page: origin + pathname + search, token: token!, email };
   }
 
+  describe('registration', () => {
+    it.each<[string, string, () => Partial<AppConfig>]>([
+      ['link', 'the verification is on', () => ({})],
+      [
+        'password',
+        'only mail is on',
+        () => ({ emailVerificationEnabled: false }),
+      ],
+      [
+        'password',
+        'the verification and mail are off',
+        () => ({ emailVerificationEnabled: false, mail: null }),
+      ],
+      [
+        'closed',
+        'registration is closed',
+        () => ({ registrationEnabled: false }),
+      ],
+    ])('answers "%s" when %s', async (method, _case, changes) => {
+      await app.close();
+      ({ app, logs } = await start(changes()));
+      users = app.get(DataSource).getRepository(UserEntity);
+      links = app.get(DataSource).getRepository(RegistrationLinkEntity);
+      const { body, headers } = await request(app.getHttpServer())
+        .get('/api/auth/registration')
+        .expect(200);
+      expect(body).toEqual({ method });
+      expect(headers['cache-control']).toBe('no-store');
+    });
+  });
+
   describe('registration-link', () => {
     it('sends a link that works for 10 minutes and stores only its hash', async () => {
       const email = newEmail();

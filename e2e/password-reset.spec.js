@@ -1,6 +1,7 @@
 import {
   behindTheScenes,
   expect,
+  linkMailedTo,
   press,
   register,
   startPage,
@@ -11,7 +12,6 @@ import {
 test('get a link by email, choose a new password and log in', async ({
   page,
 }) => {
-  test.setTimeout(90_000);
   const { email, password } = await register(page);
   await page.getByRole('button', { name: 'Log out' }).click();
 
@@ -23,7 +23,7 @@ test('get a link by email, choose a new password and log in', async ({
   await press(page, 'Send the link');
   await expect(page.getByText('a link is on its way')).toBeVisible();
 
-  const link = await linkMailedTo(page, email);
+  const link = await linkMailedTo(page, email, '/reset-password');
   const token = link.split('#token=')[1];
   await page.goto(link);
   await expect(page).toHaveURL('/reset-password');
@@ -43,13 +43,3 @@ test('get a link by email, choose a new password and log in', async ({
   expect(logs).not.toContain(token);
   expect(logs).not.toContain(email);
 });
-
-async function linkMailedTo(page, email) {
-  let mail;
-  await expect(async () => {
-    const mails = await (await behindTheScenes(page, 'mails')).json();
-    mail = mails.find(({ to }) => to.includes(email));
-    expect(mail).toBeDefined();
-  }).toPass({ timeout: 10_000 });
-  return /^https:\S+#token=\S+$/m.exec(mail.text)[0];
-}

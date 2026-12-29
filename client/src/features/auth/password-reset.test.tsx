@@ -85,7 +85,7 @@ describe('asking for a reset link', () => {
     [403, 'Password reset by email is turned off'],
     [429, LIMITED],
   ])('shows why the server refused with %i', async (status, message) => {
-    browser.resetLinkRefusal = { status, message };
+    browser.linkRefusal = { status, message };
     const opened = await openForm();
     await askForLink(opened);
     expect(await opened.page.findByRole('alert')).toHaveTextContent(message);
@@ -166,11 +166,11 @@ describe('sending the link again', () => {
     const opened = await openSentPage();
     const { page, press } = opened;
     await wait(60);
-    browser.resetLinkRefusal = { status: 429, message: LIMITED };
+    browser.linkRefusal = { status: 429, message: LIMITED };
     await press('Send again');
     expect(await page.findByRole('alert')).toHaveTextContent(LIMITED);
 
-    browser.resetLinkRefusal = null;
+    browser.linkRefusal = null;
     browser.online = false;
     await press('Send again');
     expect(await page.findByText(UNREACHABLE)).toBeInTheDocument();

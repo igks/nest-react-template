@@ -10,6 +10,8 @@ Anyone can create an account unless `REGISTRATION_ENABLED` is `false`; `POST /ap
 
 With `EMAIL_VERIFICATION_ENABLED=true`, `POST /api/auth/registration-link` with an email sends a link to that address and always answers 202. The link works for 10 minutes, and the database has only the hash of its token. If the email has an account already, the mail says so and has no link to register. `POST /api/auth/register` then takes the `token` of the link next to the email and the password, creates the account and logs in. A link works once, and only for the email it was sent to; using it ends the other links of that email. A used, expired or unknown link, or one for another email, gives 400, always with the same message. A refused password does not use up the link.
 
+`/register` first asks `GET /api/auth/registration`, which answers `link`, `password` or `closed`. With `link` the page has only a field for the email, and then says the same for every email, with "Send again" as on the page of the password reset. With `password` it asks for the email and the password at once, and nobody checks the address.
+
 The link opens `/complete-registration`. Like the page of a [reset link](#a-reset-link-by-email), it takes the token and the email out of the address and the history at once, and sends nothing until the user submits. Afterwards the user is logged in. If somebody else was logged in in this browser, their other tabs show the login page, so no tab mixes two accounts.
 
 The setting needs `MAIL_ENABLED=true`; without it, the API does not start.
@@ -28,7 +30,7 @@ A login ends after 7 days without use, and after 30 days at most. The API delete
 
 ### Login by default
 
-Every API route needs an access token unless it is marked with `@Public()` from `server/src/auth/public.ts`. The public routes are `register`, `login`, `refresh`, `forgot-password`, `reset-password`, `registration-link` and the health checks; an e2e test fails when another route answers without a login. `refresh` checks the session cookie instead.
+Every API route needs an access token unless it is marked with `@Public()` from `server/src/auth/public.ts`. The public routes are `register`, `login`, `refresh`, `forgot-password`, `reset-password`, `registration`, `registration-link` and the health checks; an e2e test fails when another route answers without a login. `refresh` checks the session cookie instead.
 
 ### Requests from other sites
 

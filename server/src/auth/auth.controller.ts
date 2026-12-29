@@ -29,7 +29,7 @@ import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { RegistrationLinkDto } from './dto/registration-link.dto.js';
 import { ResetPasswordDto } from './dto/reset-password.dto.js';
-import { AccessTokenBody, Account } from './dto/responses.js';
+import { AccessTokenBody, Account, Registration } from './dto/responses.js';
 import { ForgotPasswordService } from './forgot-password.service.js';
 import { CurrentUserId } from './login.guard.js';
 import { Public } from './public.js';
@@ -51,6 +51,14 @@ export class AuthController {
     private readonly accessTokens: AccessTokens,
     private readonly cookie: RefreshCookie,
   ) {}
+
+  @Get('registration')
+  @Public()
+  @Header('Cache-Control', 'no-store')
+  @ApiOkResponse({ type: Registration })
+  registration(): Registration {
+    return this.auth.registration();
+  }
 
   @Post('registration-link')
   @Public()

@@ -27,9 +27,11 @@ export const completeRegistrationSchema = z.object({
   password: newPassword,
 }) satisfies z.ZodType<Pick<Schemas['RegisterDto'], 'password'>>;
 
-export const forgotPasswordSchema = z.object({
+export const linkRequestSchema = z.object({
   email,
-}) satisfies z.ZodType<Schemas['ForgotPasswordDto']>;
+}) satisfies z.ZodType<
+  Schemas['ForgotPasswordDto'] & Schemas['RegistrationLinkDto']
+>;
 
 export const resetPasswordSchema = z.object({
   newPassword,

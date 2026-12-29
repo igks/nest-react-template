@@ -30,6 +30,13 @@ describe('REGISTRATION_ENABLED=false', () => {
     await app?.close();
   });
 
+  it('says so before anybody fills in a form', async () => {
+    await request(app.getHttpServer())
+      .get('/api/auth/registration')
+      .expect('Cache-Control', 'no-store')
+      .expect(200, { method: 'closed' });
+  });
+
   it('refuses a good password and stores no account', async () => {
     await request(app.getHttpServer())
       .post('/api/auth/register')

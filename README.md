@@ -116,7 +116,7 @@ npm run build
 npm run test:browser
 ```
 
-Add `-- --headed` to watch them. A test also fails when the browser reports an error, such as a script that the Content-Security-Policy blocks. They run on Ubuntu, and use its Nginx and MySQL packages without installing them. Nginx allows 10 password requests a minute here too. `press` in `e2e/test.js` waits when they are used up, so keep logins and registrations in new tests few. The ports are 5443, and 5444 for the caught mails and the logs; `E2E_PORT` changes the first, and the second is always one higher.
+Add `-- --headed` to watch them. A test also fails when the browser reports an error, such as a script that the Content-Security-Policy blocks. They run on Ubuntu, and use its Nginx and MySQL packages without installing them. Nginx allows 10 password requests a minute here too. `press` in `e2e/test.js` waits when they are used up, so keep logins and registrations in new tests few; a registration needs two, one for the link and one for the account. The ports are 5443, and 5444 for the caught mails and the logs; `E2E_PORT` changes the first, and the second is always one higher.
 
 ## Security
 

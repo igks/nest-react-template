@@ -6,6 +6,8 @@ import { SessionStatus } from './session-status';
 
 type Schemas = components['schemas'];
 
+export type RegistrationMethod = Schemas['Registration']['method'];
+
 const loggedOutMessage = 'logged-out';
 
 let status: SessionStatus = SessionStatus.Loading;
@@ -31,6 +33,18 @@ export function restoreSession(): void {
 
 export function logIn(credentials: Schemas['LoginDto']): Promise<void> {
   return startSession('login', credentials);
+}
+
+export async function loadRegistrationMethod(): Promise<RegistrationMethod> {
+  const response = await send('/auth/registration');
+  const { method } = (await response.json()) as Schemas['Registration'];
+  return method;
+}
+
+export async function requestRegistrationLink(
+  request: Schemas['RegistrationLinkDto'],
+): Promise<void> {
+  await postAuth('registration-link', request);
 }
 
 export function register(account: Schemas['RegisterDto']): Promise<void> {

@@ -54,6 +54,7 @@ describe('login by default', () => {
       'forgot-password',
       'login',
       'register',
+      'registration',
       'registration-link',
       'refresh',
       'reset-password',
@@ -100,6 +101,7 @@ describe('login by default', () => {
       }
     }
     expect(open.sort()).toEqual([
+      'get /api/auth/registration',
       'get /api/health/live',
       'get /api/health/ready',
       'post /api/auth/forgot-password',

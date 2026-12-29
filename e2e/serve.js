@@ -40,7 +40,7 @@ startApi({
   APP_ORIGIN: `https://${domain}:${httpsPort}`,
   REGISTRATION_ENABLED: 'true',
   MAIL_ENABLED: 'true',
-  EMAIL_VERIFICATION_ENABLED: 'false',
+  EMAIL_VERIFICATION_ENABLED: 'true',
   MAIL_FROM: 'no-reply@example.test',
   MAIL_API_URL: `http://127.0.0.1:${mailPort}`,
   MAIL_API_TOKEN: 'not-a-real-token',

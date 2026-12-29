@@ -7,6 +7,7 @@ export default defineConfig({
   outputDir: '../test-results',
   forbidOnly: Boolean(process.env.CI),
   workers: 1,
+  timeout: 90_000,
   reporter: 'list',
   use: {
     ...devices['Desktop Chrome'],

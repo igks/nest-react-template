@@ -42,6 +42,139 @@ async function choose({ page, user, press }: Page, password = PASSWORD) {
 
 const startPage = ({ page }: Page) => page.findByText('No todos yet.');
 
+const SENT =
+  'If this email can be used, a mail is on its way. Its link works for 10 minutes. Check your spam folder too.';
+
+const wait = (seconds: number) =>
+  act(() => vi.advanceTimersByTimeAsync(seconds * 1000));
+
+async function openRegister() {
+  const opened = await openPage('/register');
+  await opened.heading('Create an account');
+  return opened;
+}
+
+async function askForLink({ page, user, press }: Page, email = EMAIL) {
+  await user.type(await page.findByLabelText('Email'), email);
+  await press('Send the link');
+}
+
+describe('the registration page', () => {
+  it('asks for email and password when emails are not verified', async () => {
+    const { page } = await openRegister();
+    expect(await page.findByLabelText('Password')).toBeInTheDocument();
+    expect(page.getByLabelText('Email')).toBeInTheDocument();
+  });
+
+  it('asks only for the email when emails are verified', async () => {
+    browser.registrationMethod = 'link';
+    const { page } = await openRegister();
+    expect(await page.findByLabelText('Email')).toBeInTheDocument();
+    expect(page.queryByLabelText('Password')).toBeNull();
+  });
+
+  it('shows no form when registration is closed', async () => {
+    browser.registrationMethod = 'closed';
+    const { page } = await openRegister();
+    expect(
+      await page.findByText('Registration is closed.'),
+    ).toBeInTheDocument();
+    expect(page.queryByRole('textbox')).toBeNull();
+    expect(page.queryByRole('button')).toBeNull();
+    expect(
+      page.getByRole('link', { name: 'Log in instead' }),
+    ).toBeInTheDocument();
+  });
+
+  it('can be tried again when the server cannot be reached', async () => {
+    const { page, user, press, heading } = await openPage('/login');
+    await heading('Log in');
+    browser.online = false;
+    await user.click(page.getByRole('link', { name: 'Create an account' }));
+    expect(await page.findByRole('alert')).toHaveTextContent(
+      'The server cannot be reached.',
+    );
+    expect(page.queryByRole('textbox')).toBeNull();
+    browser.online = true;
+    await press('Try again');
+    expect(await page.findByLabelText('Password')).toBeInTheDocument();
+    expect(page.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('asking for a registration link', () => {
+  beforeEach(() => {
+    browser.registrationMethod = 'link';
+  });
+
+  it('says the same for every email', async () => {
+    const opened = await openRegister();
+    await askForLink(opened, 'taken@example.test');
+    const message = await opened.page.findByText(SENT);
+    expect(message.closest('[role=status]')).not.toBeNull();
+    expect(opened.page.queryByLabelText('Email')).toBeNull();
+    expect(browser.registrationLinkEmails).toEqual(['taken@example.test']);
+    expect(browser.resetLinkEmails).toEqual([]);
+  });
+
+  it('refuses something that is no email address', async () => {
+    const opened = await openRegister();
+    await askForLink(opened, 'ann');
+    expect(
+      await opened.page.findByText('Enter a valid email address.'),
+    ).toBeInTheDocument();
+    expect(browser.countRequests('/api/auth/registration-link')).toBe(0);
+  });
+
+  it('shows when there were too many requests', async () => {
+    const message = 'Too many requests for a link. Try again in 60 min';
+    browser.linkRefusal = { status: 429, message };
+    const opened = await openRegister();
+    await askForLink(opened);
+    expect(await opened.page.findByRole('alert')).toHaveTextContent(message);
+    expect(opened.page.queryByText(SENT)).toBeNull();
+  });
+
+  it('sends it again after 60 seconds, and ends after three requests', async () => {
+    const opened = await openRegister();
+    const { page, press } = opened;
+    await askForLink(opened);
+    await page.findByText(SENT);
+    expect(page.getByText('60 s')).toBeInTheDocument();
+    await wait(55);
+    expect(page.getByRole('button', { name: 'Send again' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    await wait(5);
+    await press('Send again');
+    expect(
+      await page.findByText(
+        'If this email can be used, another mail is coming.',
+      ),
+    ).toBeInTheDocument();
+    await wait(60);
+    await press('Send again');
+    expect(
+      await page.findByText(/^No mail\? .* try again in an hour\.$/),
+    ).toBeInTheDocument();
+    expect(page.queryByRole('button', { name: 'Send again' })).toBeNull();
+    expect(browser.registrationLinkEmails).toEqual([EMAIL, EMAIL, EMAIL]);
+  });
+
+  it('can go to another email', async () => {
+    const opened = await openRegister();
+    const { page, press, user } = opened;
+    await askForLink(opened);
+    await page.findByText(SENT);
+    await press('Use another email');
+    await user.clear(page.getByLabelText('Email'));
+    await askForLink(opened, 'bob@example.test');
+    await page.findByText(SENT);
+    expect(browser.registrationLinkEmails).toEqual([EMAIL, 'bob@example.test']);
+  });
+});
+
 describe('completing a registration', () => {
   it('takes the token and the email out of the address and the history', async () => {
     const { router, location } = await openLink();
@@ -65,7 +198,7 @@ describe('completing a registration', () => {
 
   it('sends nothing until the user submits', async () => {
     await openLink();
-    await act(() => vi.advanceTimersByTimeAsync(5000));
+    await wait(5);
     expect(browser.countRequests(REGISTER)).toBe(0);
   });
 
