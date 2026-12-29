@@ -78,11 +78,16 @@ export async function register(page) {
   await page.goto('/register');
   await page.getByLabel('Email').fill(account.email);
   await press(page, 'Send the link');
-  await page.goto(
-    await linkMailedTo(page, account.email, '/complete-registration'),
+  const link = await linkMailedTo(
+    page,
+    account.email,
+    '/complete-registration',
   );
+  await page.goto(link);
+  await expect(page).toHaveURL('/complete-registration');
   await page.getByLabel('Password').fill(account.password);
   await press(page, 'Create account');
   await expect(startPage(page)).toBeVisible();
-  return account;
+  const secrets = new URLSearchParams(new URL(link).hash.slice(1));
+  return { ...account, token: secrets.get('token') };
 }

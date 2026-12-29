@@ -506,8 +506,10 @@ describe('registration by email', () => {
       ['a list', ['A']],
       ['a long text', 'A'.repeat(129)],
     ])('refuses %s as a token', async (_case, token) => {
-      const { body } = await register(newEmail(), token).expect(400);
+      const email = newEmail();
+      const { body } = await register(email, token).expect(400);
       expect(body.details.join()).toContain('token');
+      expect(await users.countBy({ email })).toBe(0);
     });
 
     it('stores nothing when the session cannot be started', async () => {
@@ -537,13 +539,40 @@ describe('registration by email', () => {
       expect(await users.countBy({ email })).toBe(0);
     });
 
-    it('ignores the token when the verification is off', async () => {
-      await app.close();
-      ({ app, logs } = await start({ emailVerificationEnabled: false }));
-      users = app.get(DataSource).getRepository(UserEntity);
-      links = app.get(DataSource).getRepository(RegistrationLinkEntity);
-      await register(newEmail(), 'unknown').expect(201);
+    it.each([
+      ['is missing', undefined],
+      ['is empty', ''],
+    ])('makes no account when the token %s', async (_case, token) => {
+      const email = newEmail();
+      const response = await register(email, token).expect(400, refused);
+      expect(response.get('Set-Cookie')).toBeUndefined();
+      expect(await users.countBy({ email })).toBe(0);
+      expect(events('registered')).toEqual([]);
+      expect(events('registration failed')).toHaveLength(1);
     });
+
+    it('does not say without a link that an email has an account', async () => {
+      const { email } = await newAccount();
+      await register(email, undefined).expect(400, refused);
+    });
+
+    it.each<[string, () => Partial<AppConfig>]>([
+      ['mail is on', () => ({})],
+      ['mail is off', () => ({ mail: null })],
+    ])(
+      'needs no token when the verification is off and %s',
+      async (_case, changes) => {
+        await app.close();
+        ({ app, logs } = await start({
+          emailVerificationEnabled: false,
+          ...changes(),
+        }));
+        users = app.get(DataSource).getRepository(UserEntity);
+        links = app.get(DataSource).getRepository(RegistrationLinkEntity);
+        await register(newEmail(), undefined).expect(201);
+        await register(newEmail(), 'unknown').expect(201);
+      },
+    );
 
     it('logs the registration and the failure, without secrets', async () => {
       const email = newEmail();

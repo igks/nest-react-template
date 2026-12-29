@@ -124,7 +124,7 @@ mail link: APP_ORIGIN/complete-registration#token=...&email=...
 | # | Phase | Status | Depends on | Exit gate |
 |---|-------|--------|------------|-----------|
 | 1 | The link through the API | DONE | none | gate green; Exit line of §4 |
-| 2 | Registration in the browser | IN PROGRESS | 1 | gate green; Exit line of §5 |
+| 2 | Registration in the browser | DONE | 1 | gate green; Exit line of §5 |
 | 3 | Guides and the real server | NOT STARTED | 2 | gate green; Exit line of §6 |
 
 Do not release before P2-3 is done: until then, `register` still accepts an email without a link.
@@ -220,7 +220,7 @@ A task may start when its open decisions have an answer. "Take the defaults" is 
   - Test: with mail and the verification on, register from the login page to the start page, with the mail from `npm run mail:catch`. Try it with an email that has an account: the page says the same, and the mail says that you have one. Set `EMAIL_VERIFICATION_ENABLED=false` in your own `.env`, leave mail on, and restart: the page has both fields again, and "Forgot your password?" still sends a mail. Set `REGISTRATION_ENABLED=false`: the page says that it is closed
   - Verify: tests in `registration.test.tsx` with fake timers for the three methods, an unreachable server, the message, the countdown, the end after three requests, another email, an invalid email and 429; e2e tests for the answers of the new route, with mail on and off when the verification is off; `npm run test:browser` passes twice in a row
 
-- [ ] **P2-3 — With the verification on, no account without a link**
+- [x] **P2-3 — With the verification on, no account without a link**
   - Do:
     - When the verification is on, `register` without a token answers 400 "This link no longer works. Ask for a new one.", before the password is hashed. When it is off, nothing changes.
     - A browser test for the whole way: ask for a link, open it, choose a password, log out and in. It also tries `register` without a token, and finds no token or email in the logs of Nginx and the API.
@@ -311,3 +311,4 @@ A task may start when its open decisions have an answer. "Take the defaults" is 
 | 2026-12-29 | 1 | P1-3 | Approved: `register` takes the token of a link, creates the account and uses up all links of the email. The links of the email are locked first, so two of them used at once cannot end in a deadlock. 15 e2e tests added. Unit 262 + 137, e2e 262, browser 6. Phase close: `npm run deploy:check` passed all 6 parts. |
 | 2026-12-29 | 2 | P2-1 | Approved: page `/complete-registration`, which shares the reading of the link with the reset page. Other tabs of somebody else are logged out, and a tab that waits to renew its login no longer sends its request as the new user. 19 page tests added. Unit 262 + 156, e2e 262, browser 6. |
 | 2026-12-29 | 2 | P2-2 | Approved: `GET /api/auth/registration`, and `/register` in the three forms link, password and closed. The page of the password reset and this one share `LinkRequest.tsx`. The browser tests register with a link now. 5 e2e and 9 page tests added. Unit 262 + 165, e2e 267, browser 6 (twice). |
+| 2026-12-29 | 2 | P2-3 | Approved: with the verification on, `register` without a link answers 400 and makes no account. Browser tests for the whole way and for the refusal. 4 e2e and 2 browser tests added. Unit 262 + 165, e2e 271, browser 8 (twice). Phase close: `npm run deploy:check` passed all 6 parts. |

@@ -41,19 +41,23 @@ The server checks all input; the browser only helps the user. A field that is no
 
 There are three ways to a session, and no others:
 
-| Way                  | Strength          | Controls                                                                                       |
-| -------------------- | ----------------- | ---------------------------------------------------------------------------------------------- |
-| registration         | a new password    | can be turned off; the rules for new passwords; request limits                                 |
-| login                | a password        | login limits per account and client; the same answer for a wrong password and an unknown email |
-| a temporary password | set on the server | works for 24 hours, and must be replaced before anything else; the same limits as a login      |
+| Way                  | Strength                                                    | Controls                                                                                       |
+| -------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| registration         | a new password, and with email verification a link by email | can be turned off; the rules for new passwords; request limits; the limits for links           |
+| login                | a password                                                  | login limits per account and client; the same answer for a wrong password and an unknown email |
+| a temporary password | set on the server                                           | works for 24 hours, and must be replaced before anything else; the same limits as a login      |
 
 The e2e test in `server/test/login-required.e2e-spec.ts` fails when another route answers without a login. There is no second factor; see the exceptions in [asvs.md](asvs.md).
 
 **Words that make a password easy to guess** are in `server/src/auth/context-words.ts`: the name of the app and words like "password" and "admin". A new password is refused when fewer than 8 letters and digits are left without them. Add your company and product names there.
 
-**A reset link** works for 10 minutes and gives no session. `forgot-password` answers the same for every email, before it looks for the account, and never says that a mail could not be sent. The link goes to the stored address and is built from `APP_ORIGIN`, never from the request. It works once, and using it ends the other links of the account. So does every other password change, and ending the sessions from the server. Several links work side by side until then, so nobody can break the link of somebody else by asking for a new one. After a reset the owner gets a mail about it. The token is after `#`, so it reaches no access log; the page takes it out of the address and the history at once and never stores it. Registration does say when an email already has an account.
+**A reset link** works for 10 minutes and gives no session. `forgot-password` answers the same for every email, before it looks for the account, and never says that a mail could not be sent. The link goes to the stored address and is built from `APP_ORIGIN`, never from the request. It works once, and using it ends the other links of the account. So does every other password change, and ending the sessions from the server. Several links work side by side until then, so nobody can break the link of somebody else by asking for a new one. After a reset the owner gets a mail about it. The token is after `#`, so it reaches no access log; the page takes it out of the address and the history at once and never stores it. Only with email verification off does registration say that an email already has an account.
 
 **A registration link** goes out when `EMAIL_VERIFICATION_ENABLED` is `true`. `registration-link` follows the same rules: one answer for every email, before it looks for an account, and nothing about a mail that could not be sent. Only the mailbox learns more: it gets a link, or a mail that says that there is an account already. The mails have no text from the request except the address. Registration has its own number of mails a day, because it writes to any address that somebody types: with one number for both, a stranger could use it up, and nobody could reset a password.
+
+With the setting on, there is no account without a link. The link comes before the password, so nobody can prepare an account with a password of their own for the address of somebody else. The server compares the email with the one the link was sent to, and the page names it, so nobody can pass on a link for their own mailbox unnoticed. With the setting off, nobody checks an address. Turning it on does not check the accounts that exist already; the owner of the mailbox can take one over with a reset link.
+
+What stays: anybody can make the app send a mail to any address, at most 3 an hour. Somebody with several addresses can use up the 40 registration mails of a day; new users then wait until the next UTC day, and password resets still work.
 
 **No lockout.** Failed logins only cause delays, of at most a minute per account, and an address that the owner used in the last 30 days has its own count. So nobody can lock somebody else out.
 

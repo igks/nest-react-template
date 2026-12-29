@@ -50,7 +50,9 @@ export class AuthService {
     if (!this.config.registrationEnabled) {
       throw new ForbiddenException('Registration is closed');
     }
-    const link = this.config.emailVerificationEnabled ? linkToken : undefined;
+    const link = this.config.emailVerificationEnabled
+      ? (linkToken ?? '')
+      : undefined;
     if (
       link !== undefined &&
       !(await this.registrationLinks.works(link, email))
