@@ -68,6 +68,7 @@ await check('PM2 saves no secret and passes none on', () => {
     const secrets = {
       DB_PASSWORD: settings.DB_PASSWORD,
       ACCESS_TOKEN_KEY: settings.ACCESS_TOKEN_KEY,
+      MAIL_API_TOKEN: settings.MAIL_API_TOKEN,
       'a secret of the shell': shellSecret,
     };
     for (const [name, value] of Object.entries(secrets)) {
@@ -186,6 +187,8 @@ function apiSettings() {
     PORT: String(port),
     APP_ORIGIN: 'https://app.localhost',
     REGISTRATION_ENABLED: 'true',
+    MAIL_ENABLED: 'false',
+    MAIL_API_TOKEN: randomBytes(16).toString('hex'),
     ACCESS_TOKEN_KEY: randomBytes(32).toString('base64'),
   };
   delete values.NODE_ENV;

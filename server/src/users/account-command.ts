@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { loadDatabaseConfig } from '../config/load-config.js';
 import { databaseOptions } from '../database/database-options.js';
 import { UnitOfWorkModule } from '../database/unit-of-work.module.js';
+import { PasswordResetsModule } from '../password-resets/password-resets.module.js';
 import { SessionsModule } from '../sessions/sessions.module.js';
 import type { UserEntity } from './user.entity.js';
 import { UsersModule } from './users.module.js';
@@ -19,6 +20,7 @@ import { UsersService } from './users.service.js';
     }),
     UnitOfWorkModule,
     UsersModule,
+    PasswordResetsModule,
     SessionsModule,
   ],
 })

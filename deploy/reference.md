@@ -12,6 +12,7 @@ What the files do, and why they are set this way. You do not need this to deploy
 | `conf.d/app-00-limits.conf`          | how requests are counted for the limits                                        |
 | `conf.d/app-10-http.conf`            | port 80: certbot's check, 403 for `/api`, and a redirect to HTTPS for the rest |
 | `conf.d/app-20-https.conf`           | port 443: the page, its files and `/api`                                       |
+| `conf.d/app-30-mail.conf`            | port 3011, for this server only: passes mails of the API on to Resend          |
 
 A `location` with its own `add_header` loses the headers of the server around it, so include `app-security-headers.conf` in every such `location`.
 
@@ -20,14 +21,22 @@ A `location` with its own `add_header` loses the headers of the server around it
 - **`APP_ORIGIN`** of the API must be exactly `https://your-domain.com`, or logging in is refused.
 - **Behind a CDN** every visitor seems to have the CDN's IP address. Set `set_real_ip_from` and `real_ip_header` first.
 
+### Mail
+
+[mail.md](mail.md) says how to turn mail on. systemd keeps the API away from the internet, so Nginx passes its mails on. `app-30-mail.conf` accepts only `POST /emails` from this server, sends it only to `https://api.resend.com`, and checks the certificate and its name.
+
+- **`MAIL_API_URL`** of the API is `http://127.0.0.1:3011`. In production the API does not start with an address outside the server.
+- **Finding Resend:** Nginx asks `127.0.0.53`, the resolver of Ubuntu, so it notices a new address without a restart. If `resolvectl status` does not work on your server, use an address from `/etc/resolv.conf` after `resolver`.
+- **Logs:** there is no access log for mails. `sudo grep api.resend.com /var/log/nginx/error.log` shows connections that failed; the API logs the rest.
+
 ### Limits
 
-| Requests                                     | Per client            | At once  |
-| -------------------------------------------- | --------------------- | -------- |
-| `login`, `register` and `change-password`    | 10 a minute, together | 5 more   |
-| everything in `/api/`, including those       | 10 a second           | 20 more  |
-| the page and its files                       | 50 a second           | 100 more |
-| open connections; with HTTP/2, open requests | 50 at a time          | none     |
+| Requests                                         | Per client            | At once  |
+| ------------------------------------------------ | --------------------- | -------- |
+| `login`, `register` and the routes for passwords | 10 a minute, together | 5 more   |
+| everything in `/api/`, including those           | 10 a second           | 20 more  |
+| the page and its files                           | 50 a second           | 100 more |
+| open connections; with HTTP/2, open requests     | 50 at a time          | none     |
 
 A client is one IPv4 address or one IPv6 /64, so people behind one office or mobile address share these limits. Requests over a limit get 429, from `/api/` as JSON and with `Retry-After`. The rates are in `app-00-limits.conf`, the rest is in `app-20-https.conf`.
 
@@ -63,7 +72,7 @@ PM2 starts the API, starts it again after a crash, and systemd starts PM2 when t
 - **Restarts.** After a crash PM2 waits 0.1 seconds, then longer each time, up to 15 seconds, and keeps trying. It also restarts the API when it uses more than 512 MB.
 - **Stopping.** The API gets 35 seconds to finish open requests, a little more than the 30 seconds that a request may take.
 - **No contact with pm2.io.** `PM2_DISABLE_VERSION_CHECK` stops PM2's daily update check, so look for new versions yourself. `pmx: false` keeps PM2's own code for measurements out of the API.
-- **The API reaches this server only.** systemd blocks every other address for PM2 and the API, so someone who takes over the API cannot send data out with it. When the API needs another server, such as a mail service or MySQL elsewhere, add `IPAddressAllow=<its address>` to `hardening.conf`. It takes addresses, not names; for a service whose addresses change, remove both `IPAddress` lines.
+- **The API reaches this server only.** systemd blocks every other address for PM2 and the API, so someone who takes over the API cannot send data out with it. When the API needs another server with a fixed address, such as MySQL elsewhere, add `IPAddressAllow=<its address>` to `hardening.conf`. It takes addresses, not names. For a service on the internet, whose addresses change, keep the block and let Nginx pass the requests on, as `app-30-mail.conf` does for [mail](#mail).
 - **Do not add `MemoryDenyWriteExecute`** to the systemd limits. Node cannot run with it.
 
 ## Backups
@@ -89,15 +98,18 @@ Each release has its own folder in `/srv/app/releases`, and `/srv/app/current` p
 
 ## A second app on one server
 
-The names `app` and the port 3010 can be used once per server. For another app made from this template, choose a name such as `shop` and another port, and replace them in your copy of `deploy/`:
+The names `app` and the ports 3010 and 3011 can be used once per server. For another app made from this template, choose a name such as `shop` and two other ports, and replace them in your copy of `deploy/`:
 
-- the port, in `snippets/app-api-proxy.conf`, `api.env.example` and `release/common.sh`
+- the port of the API, 3010, in `snippets/app-api-proxy.conf`, `api.env.example` and `release/common.sh`
+- the port for mails, 3011, in `conf.d/app-30-mail.conf` and `api.env.example`, and in `nginx/start.js` for the checks
 - in Nginx, the `app-` in the file names and `include` lines, `app_tls`, and the names in `app-00-limits.conf`; also leave out the two `default_server` blocks, because a server has one of each
 - the folders `/srv/app`, `/etc/app`, `/var/lib/app` and `/var/backups/app`, the users `app` and `app-migration`, the service `pm2-app`, the PM2 process `app-api`, and the database and its two accounts
 
 Then run the check scripts, which find most mistakes. Two servers, or two virtual machines, are less work.
 
 ## The check scripts
+
+**Run them all before every deployment**; the command is in [deploy-app.md](deploy-app.md#before-every-deployment).
 
 Run `npm run build` first. Ctrl+C stops everything that a script started; with `--once` it stops after the checks.
 

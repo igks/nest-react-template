@@ -1,6 +1,7 @@
 import { isIP } from 'node:net';
 import { type DatabaseConfig, readDatabaseConfig } from './database-config.js';
 import type { EnvReader } from './env-reader.js';
+import { type MailConfig, readMailConfig } from './mail-config.js';
 
 const nodeEnvs = ['development', 'test', 'production'] as const;
 export type NodeEnv = (typeof nodeEnvs)[number];
@@ -14,6 +15,7 @@ export class AppConfig {
   appOrigin!: string;
   accessTokenKeys!: Uint8Array[];
   registrationEnabled!: boolean;
+  mail!: MailConfig | null;
   database!: DatabaseConfig;
 }
 
@@ -52,6 +54,7 @@ export function readAppConfig(reader: EnvReader): AppConfig {
       'REGISTRATION_ENABLED',
       reader.production ? undefined : 'true',
     ),
+    mail: readMailConfig(reader),
     database: readDatabaseConfig(reader),
   };
 }

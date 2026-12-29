@@ -22,7 +22,7 @@ A login ends after 7 days without use, and after 30 days at most. The API delete
 
 ### Login by default
 
-Every API route needs an access token unless it is marked with `@Public()` from `server/src/auth/public.ts`. The public routes are `register`, `login`, `refresh` and the health checks; an e2e test fails when another route answers without a login. `refresh` checks the session cookie instead.
+Every API route needs an access token unless it is marked with `@Public()` from `server/src/auth/public.ts`. The public routes are `register`, `login`, `refresh`, `forgot-password`, `reset-password` and the health checks; an e2e test fails when another route answers without a login. `refresh` checks the session cookie instead.
 
 ### Requests from other sites
 
@@ -30,7 +30,21 @@ Every `POST` under `/api/auth` must come from the page itself: `Origin` has to e
 
 ### Changing the password
 
-The page is `/change-password`, linked from the todos. `POST /api/auth/change-password` needs an access token, the current password and a different new one. It ends all other sessions of the user and keeps the session of the cookie; without that cookie, it ends all of them. A wrong current password gives 403.
+The page is `/change-password`, linked from the todos. `POST /api/auth/change-password` needs an access token, the current password and a different new one. It ends all other sessions of the user and keeps the session of the cookie; without that cookie, it ends all of them. It also ends the open reset links of the user. A wrong current password gives 403.
+
+### A reset link by email
+
+With `MAIL_ENABLED=true`, `POST /api/auth/forgot-password` with an email always answers 202, before the API looks for an account. If there is one, it gets a mail with a link right away. The link works for 10 minutes. Its token comes after `#`, so the browser never sends it to a server as part of an address; the database has only its SHA-256 hash. With mail turned off, the answer is 403.
+
+When the mail service fails, the API tries again after 2, 4, 8 and 16 seconds and stops within a minute. The answer cannot say so, because that would show that the account exists; the log has `mail given up`. The limits are in `server/src/auth/reset-link-limits.ts`: 3 mails an hour per account and 80 a day for the whole app, both without telling the user, and 20 requests an hour per IP, then 429. They are in memory, like the login limits. The 80 fit the free plan of Resend, which sends 100 mails a day; raise the number together with your plan.
+
+The page is `/forgot-password`, linked from the login page. After a request it says the same for every email. "Send again" can be used after 60 seconds, when the API has stopped trying, and at most twice, because an account gets 3 mails an hour. With mail turned off the link is still there, and the page shows the message of the 403.
+
+`POST /api/auth/reset-password` takes the token and a new password. In one transaction it sets the password, uses up the link, ends the other links of the account and ends all its sessions. Then the user gets a mail that the password was changed, and has to log in. A used, expired or unknown link gives 400, always with the same message; a refused password does not use up the link.
+
+The link opens `/reset-password`. The page keeps the token in memory and takes it out of the address and the history at once. It sends nothing until the user saves, because mail scanners open links too. Afterwards every tab of this browser shows the login page. This page is under neither `Authenticated` nor `Unauthenticated`, so the link also works in a browser that is logged in.
+
+`server/src/mail/resend-api.ts` is the only file that knows Resend. On a server, the mails go there through Nginx. [`deploy/mail.md`](../deploy/mail.md) says how to turn mail on, what to look for in the logs, and how to use another mail service.
 
 ### A lost password
 
@@ -40,13 +54,13 @@ Someone with access to the server can set a temporary password for an account. R
 npm run user:set-password -- ann@example.com
 ```
 
-It asks for the temporary password twice without showing it, applies the same rules as registration, and ends all sessions of the account. It refuses a password given as an argument, because that would stay in the shell history. It uses the same database settings as the API. An access token that was already given out keeps working for up to 10 minutes.
+It asks for the temporary password twice without showing it, applies the same rules as registration, and ends all sessions and open reset links of the account. It refuses a password given as an argument, because that would stay in the shell history. It uses the same database settings as the API. An access token that was already given out keeps working for up to 10 minutes.
 
 The temporary password works for 24 hours, also for your own account. After logging in with it, the user must choose another password first: the page shows only that form, and the API answers 403 to everything except changing the password, logging out and `refresh`. `login` and `refresh` say so with `mustChangePassword`. A route that must also work with a temporary password needs `@AllowTemporaryPassword()` from `server/src/auth/temporary-password.ts`. After 24 hours the login is refused; run the command again.
 
 ### Ending sessions from the server
 
-This logs out one account, or everybody with `--all`:
+This logs out one account, or everybody with `--all`, and ends their open reset links:
 
 ```bash
 npm run user:end-sessions -- ann@example.com

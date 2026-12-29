@@ -10,6 +10,13 @@ export function LoginPage() {
     <PageCard title="Log in">
       <CredentialsForm button="Log in" schema={loginSchema} onSubmit={logIn} />
       <Link
+        to="/forgot-password"
+        state={state}
+        className="underline underline-offset-4"
+      >
+        Forgot your password?
+      </Link>
+      <Link
         to="/register"
         state={state}
         className="underline underline-offset-4"

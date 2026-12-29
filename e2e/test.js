@@ -1,14 +1,20 @@
 import { randomUUID } from 'node:crypto';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { expect, test as base } from '@playwright/test';
 
-const loginRequired = /^Failed to load resource: .* status of 401/;
+const expectedRefusal = /^Failed to load resource: .* status of (401|429)/;
+const passwordRoutes =
+  /\/api\/auth\/(login|register|forgot-password|reset-password)$/;
 
 export const test = base.extend({
   browserErrors: [
     async ({ context }, use) => {
       const errors = [];
       context.on('console', (message) => {
-        if (message.type() === 'error' && !loginRequired.test(message.text())) {
+        if (
+          message.type() === 'error' &&
+          !expectedRefusal.test(message.text())
+        ) {
           errors.push(message.text());
         }
       });
@@ -32,7 +38,25 @@ export function newAccount() {
 export async function submit(page, button, { email, password }) {
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
-  await page.getByRole('button', { name: button }).click();
+  await press(page, button);
+}
+
+export async function press(page, button) {
+  for (;;) {
+    const answer = page.waitForResponse((response) =>
+      passwordRoutes.test(response.url()),
+    );
+    await page.getByRole('button', { name: button }).click();
+    if ((await answer).status() !== 429) {
+      return;
+    }
+    await sleep(6000);
+  }
+}
+
+export function behindTheScenes(page, what) {
+  const port = Number(new URL(page.url()).port) + 1;
+  return page.request.get(`http://127.0.0.1:${port}/${what}`);
 }
 
 export async function register(page) {

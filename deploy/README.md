@@ -8,6 +8,7 @@ Run the app on one Ubuntu 24.04 server with Nginx, PM2 and MySQL. Nginx is the o
 | [prepare-server.md](prepare-server.md)     | once, for each server: Node.js, MySQL, Nginx and PM2                   |
 | **[deploy-app.md](deploy-app.md)**         | **to put the app on a prepared server, and for every new release**     |
 | [simple-deploy.md](simple-deploy.md)       | for a test or lab server: build, copy, PM2, Nginx                      |
+| [mail.md](mail.md)                         | when users should be able to reset their password by email             |
 | [backups.md](backups.md)                   | daily backups, and how to restore one                                  |
 | [reference.md](reference.md)               | when you want to know why something is set the way it is, or change it |
 
@@ -27,4 +28,4 @@ The steps fill in your domain. The other names can stay as they are, unless a se
 
 ## Try it without a server
 
-After `npm run build`, `node deploy/<part>/check.js` tries the files of one part on your own computer: `nginx`, `pm2`, `mysql`, `backup`, `release` or `server`. It installs nothing and changes nothing outside this folder. Run it after changing a file; [reference.md](reference.md#the-check-scripts) says what each one does.
+After `npm run build`, `node deploy/<part>/check.js` tries the files of one part on your own computer: `nginx`, `pm2`, `mysql`, `backup`, `release` or `server`. It installs nothing and changes nothing outside this folder. **Run all of them before every deployment**, as [deploy-app.md](deploy-app.md#before-every-deployment) shows; they are not part of `npm test` or CI. [reference.md](reference.md#the-check-scripts) says what each one does.

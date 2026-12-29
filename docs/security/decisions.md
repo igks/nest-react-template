@@ -17,21 +17,24 @@ The server checks all input; the browser only helps the user. A field that is no
 | `limit`           | a whole number from 1 to 100                                                                              |
 | `cursor`          | only what the API gave as `nextCursor`                                                                    |
 
-**Combined rules:** a new password must differ from the current one. No other fields depend on each other. When you add some, such as a start and an end date, write the rule here and check it on the server.
+**Combined rules:** when a user changes the password, the new one must differ from the current one. After a reset link this is not checked: the user does not know the current one, and the answer would tell a stranger something about it. No other fields depend on each other. When you add some, such as a start and an end date, write the rule here and check it on the server.
 
 ## Limits
 
-| What                           | Limit                                                | Where                                         |
-| ------------------------------ | ---------------------------------------------------- | --------------------------------------------- |
-| failed logins                  | 5 per account and 20 per client, then growing delays | `server/src/auth/login-limits.ts`             |
-| password requests              | 10 a minute per client                               | `deploy/nginx/conf.d/app-00-limits.conf`      |
-| API requests                   | 10 a second and 300 a minute per client              | the same file, `server/src/http/hardening.ts` |
-| size of a request              | 16 KB                                                | `server/src/http/hardening.ts`                |
-| time for a request             | 30 seconds                                           | `server/src/http/hardening.ts`                |
-| todos in one answer            | 100                                                  | `server/src/todos/dto/list-todos.query.ts`    |
-| todos per user, users in total | none; add one when a project needs it                |                                               |
+| What                           | Limit                                                | Where                                                                    |
+| ------------------------------ | ---------------------------------------------------- | ------------------------------------------------------------------------ |
+| failed logins                  | 5 per account and 20 per client, then growing delays | `server/src/auth/login-limits.ts`                                        |
+| password requests              | 10 a minute per client                               | `deploy/nginx/conf.d/app-00-limits.conf`                                 |
+| requests for a reset link      | 20 an hour per client                                | `server/src/auth/reset-link-limits.ts`                                   |
+| mails with a reset link        | 3 an hour per account, 80 a day in total             | the same file                                                            |
+| all mails                      | 100 a day on Resend's free plan                      | your account at Resend                                                   |
+| API requests                   | 10 a second and 300 a minute per client              | `deploy/nginx/conf.d/app-00-limits.conf`, `server/src/http/hardening.ts` |
+| size of a request              | 16 KB                                                | `server/src/http/hardening.ts`                                           |
+| time for a request             | 30 seconds                                           | `server/src/http/hardening.ts`                                           |
+| todos in one answer            | 100                                                  | `server/src/todos/dto/list-todos.query.ts`                               |
+| todos per user, users in total | none; add one when a project needs it                |                                                                          |
 
-**Expensive work.** Hashing a password takes about 20 MB of memory and much more processor time than any other request. It happens at registration, login and a password change, which is why those have the strictest limits. Everything else is a short query with an index. Work that takes longer than a few seconds, such as an export, should not run inside a request.
+**Expensive work.** Hashing a password takes about 20 MB of memory and much more processor time than any other request. It happens at registration, login, a password change and a reset with a link that works, which is why those have the strictest limits. Everything else is a short query with an index. Work that takes longer than a few seconds, such as an export, should not run inside a request.
 
 ## Login
 
@@ -47,20 +50,23 @@ The e2e test in `server/test/login-required.e2e-spec.ts` fails when another rout
 
 **Words that make a password easy to guess** are in `server/src/auth/context-words.ts`: the name of the app and words like "password" and "admin". A new password is refused when fewer than 8 letters and digits are left without them. Add your company and product names there.
 
+**A reset link** works for 10 minutes and gives no session. `forgot-password` answers the same for every email, before it looks for the account, and never says that a mail could not be sent. The link goes to the stored address and is built from `APP_ORIGIN`, never from the request. It works once, and using it ends the other links of the account. So does every other password change, and ending the sessions from the server. Several links work side by side until then, so nobody can break the link of somebody else by asking for a new one. After a reset the owner gets a mail about it. The token is after `#`, so it reaches no access log; the page takes it out of the address and the history at once and never stores it. Registration does say when an email already has an account.
+
 **No lockout.** Failed logins only cause delays, of at most a minute per account, and an address that the owner used in the last 30 days has its own count. So nobody can lock somebody else out.
 
 ## Sessions
 
-| Rule                         | Value                                                                    |
-| ---------------------------- | ------------------------------------------------------------------------ |
-| without use                  | ends after 7 days                                                        |
-| at most                      | 30 days, however often it is used                                        |
-| access token                 | 10 minutes; also the time that one keeps working after the session ended |
-| sessions per account         | no limit, so that a login never ends one on another device               |
-| one browser                  | one session: a new login ends the one before                             |
-| a changed password           | ends all other sessions                                                  |
-| a password set on the server | ends all sessions                                                        |
-| an old refresh token         | ends its session, because it may be stolen                               |
+| Rule                             | Value                                                                    |
+| -------------------------------- | ------------------------------------------------------------------------ |
+| without use                      | ends after 7 days                                                        |
+| at most                          | 30 days, however often it is used                                        |
+| access token                     | 10 minutes; also the time that one keeps working after the session ended |
+| sessions per account             | no limit, so that a login never ends one on another device               |
+| one browser                      | one session: a new login ends the one before                             |
+| a changed password               | ends all other sessions and the open reset links                         |
+| a password set with a reset link | ends all sessions, also in this browser                                  |
+| a password set on the server     | ends all sessions and the open reset links                               |
+| an old refresh token             | ends its session, because it may be stolen                               |
 
 **Why so long?** NIST SP 800-63B advises a new login after at most 30 days for a login with one factor, which is what the template has. An app with sensitive data should use shorter times, such as 1 hour without use and 24 hours at most, together with a second factor. Both times are in `server/src/sessions/session-expiry.ts`.
 
@@ -68,24 +74,27 @@ The e2e test in `server/test/login-required.e2e-spec.ts` fails when another rout
 
 There are no roles. Everybody who is logged in has the same rights, over their own data only.
 
-| What                         | Who                                                                           |
-| ---------------------------- | ----------------------------------------------------------------------------- |
-| health checks                | everybody                                                                     |
-| register, log in, refresh    | everybody; `refresh` needs the session cookie                                 |
-| log out, change the password | the logged-in user, also with a temporary password                            |
-| own account (`me`)           | the logged-in user                                                            |
-| todos                        | the user they belong to; those of others answer 404, as if they did not exist |
-| set a password, end sessions | somebody with access to the server                                            |
+| What                          | Who                                                                           |
+| ----------------------------- | ----------------------------------------------------------------------------- |
+| health checks                 | everybody                                                                     |
+| register, log in, refresh     | everybody; `refresh` needs the session cookie                                 |
+| choose a password with a link | whoever has a link that works                                                 |
+| ask for a reset link          | everybody; it goes to the address of the account                              |
+| log out, change the password  | the logged-in user, also with a temporary password                            |
+| own account (`me`)            | the logged-in user                                                            |
+| todos                         | the user they belong to; those of others answer 404, as if they did not exist |
+| set a password, end sessions  | somebody with access to the server                                            |
+| read the mails that were sent | whoever can log in to your account at Resend; so use a second factor there    |
 
-| Field                               | Read     | Write                           |
-| ----------------------------------- | -------- | ------------------------------- |
-| todo: `title`                       | its user | its user, when adding it        |
-| todo: `done`                        | its user | its user                        |
-| todo: `id`, `createdAt`             | its user | nobody; the server sets them    |
-| todo: the user it belongs to        | nobody   | nobody; it comes from the login |
-| account: `id`, `email`, `createdAt` | its user | nobody after the registration   |
-| account: password hash              | nobody   | through a password change only  |
-| `created_by`, `updated_by`          | nobody   | nobody; the server sets them    |
+| Field                               | Read     | Write                                          |
+| ----------------------------------- | -------- | ---------------------------------------------- |
+| todo: `title`                       | its user | its user, when adding it                       |
+| todo: `done`                        | its user | its user                                       |
+| todo: `id`, `createdAt`             | its user | nobody; the server sets them                   |
+| todo: the user it belongs to        | nobody   | nobody; it comes from the login                |
+| account: `id`, `email`, `createdAt` | its user | nobody after the registration                  |
+| account: password hash              | nobody   | through a password change or a reset link only |
+| `created_by`, `updated_by`          | nobody   | nobody; the server sets them                   |
 
 ## Keys
 
@@ -95,7 +104,9 @@ Only `jose`, `@node-rs/argon2`, Node.js, OpenSSL and GPG do cryptography. Nobody
 | ---------------------------------------- | ---------------------------------- | ---------------------------------------------- | -------------------------------- | -------------------------------------------------------------------------- |
 | `ACCESS_TOKEN_KEY`                       | HMAC-SHA-256, 256 bits             | signing access tokens; nothing else            | the API                          | every year and after a leak; see [rotate-secrets.md](../rotate-secrets.md) |
 | session tokens                           | 256 random bits, stored as SHA-256 | recognizing a session                          | the user's browser               | by themselves, at every refresh                                            |
+| tokens in reset links                    | 256 random bits, stored as SHA-256 | choosing a new password                        | the user's mailbox               | by themselves, after 10 minutes                                            |
 | password hashes                          | Argon2id, 19 MiB, 2 rounds         | checking passwords; they cannot be turned back | the database                     | with the password                                                          |
+| `MAIL_API_TOKEN`, the key of Resend      | made by Resend                     | sending mails; it may do nothing else          | the API and Resend               | every year and after a leak; see [rotate-secrets.md](../rotate-secrets.md) |
 | TLS certificate and its key              | chosen by certbot                  | HTTPS                                          | Nginx                            | by certbot, before the certificate ends                                    |
 | backup key pair                          | GPG's default, with AES            | reading backups                                | public: the server; private: you | after a leak; keep the old one as long as its backups                      |
 | password of `app` and of `app_migration` | made by MySQL                      | the API's queries, and the migrations          | the API; root                    | every year and after a leak; see [rotate-secrets.md](../rotate-secrets.md) |
@@ -108,13 +119,15 @@ Make a key where it is used, never send one by mail or chat, and never use one k
 | ------------ | ------------------------------------ | ------------------------------------------------------ |
 | the internet | Nginx                                | HTTPS; port 80 only redirects pages and serves certbot |
 | Nginx        | the API                              | HTTP inside the server, `127.0.0.1:3010`               |
+| the API      | Nginx, for mails                     | HTTP inside the server, `127.0.0.1:3011`               |
+| Nginx        | `api.resend.com`, for mails          | HTTPS with a checked certificate and name              |
 | the API      | MySQL                                | the local socket, or TLS with a checked certificate    |
 | certbot      | Let's Encrypt                        | HTTPS                                                  |
 | the server   | Ubuntu, NodeSource and npm           | HTTPS, or signed packages; for updates and releases    |
 | the backup   | your storage service, if you set one | HTTPS, through `rclone`                                |
 | you          | the server                           | SSH with a key                                         |
 
-The API itself connects to nothing outside the server, and systemd blocks it. Users cannot give an address that the server then opens.
+The API itself connects to nothing outside the server, and systemd blocks it. Its mails go through Nginx, which passes on one path to one host and nothing else; in production the API refuses to start with a mail address outside the server. Someone who takes over the API can therefore still send mails, also with data in them, but cannot reach another site. Users cannot give an address that the server then opens.
 
 ## Data
 
@@ -127,7 +140,9 @@ The API itself connects to nothing outside the server, and systemd blocks it. Us
 
 An access token is signed, not encrypted: everybody who has one can read the user ID in it. So put nothing else in it.
 
-**Retention.** Accounts and todos stay until they are deleted, ended sessions for at most an hour, backups for 14 days. Deleting a user deletes their todos and sessions; the backups forget them 14 days later. There is no button for it yet. The database files are not encrypted on the disk; choose a server with an encrypted disk if your data needs it, and check which privacy laws apply to your project.
+**Resend stores every mail,** with the address and the reset link, in the United States for 30 days. The region of the domain there only changes where mails are sent from. The link is dead after 10 minutes, but the address is personal data. So a project under the GDPR has to check Resend's data processing agreement and name Resend in its privacy notice, or choose a provider in the EU; [`deploy/mail.md`](../../deploy/mail.md#use-another-mail-service) says what to change. Nothing else goes there: a mail has no name, no password and no todos.
+
+**Retention.** Accounts and todos stay until they are deleted, ended sessions and expired reset links for at most an hour, backups for 14 days. Deleting a user deletes their todos and sessions; the backups forget them 14 days later, and Resend 30 days after the last mail. There is no button for it yet. The database files are not encrypted on the disk; choose a server with an encrypted disk if your data needs it, and check which privacy laws apply to your project.
 
 ## Logs
 
@@ -139,9 +154,9 @@ An access token is signed, not encrypted: everybody who has one can read the use
 | MySQL: `/var/log/mysql/error.log` | starts, errors                                                         | text   | root, `mysql` and `adm`           | Ubuntu's setting |
 | systemd: `journalctl`             | backups, SSH logins, fail2ban, updates                                 | text   | root, `adm` and `systemd-journal` | Ubuntu's setting |
 
-The app writes to no other place. An API line has the time in UTC, the request ID, the method, path, client address and status; a security event has the user ID instead of the email. It never has a header, body, query string, password or token.
+The app writes to no other place. Nginx has no line for a mail that it passes on, only for a connection that failed; the API logs `mail given up` with the kind of mail and the reason, never the address, the text or the link. An API line has the time in UTC, the request ID, the method, path, client address and status; a security event has the user ID instead of the email. It never has a header, body, query string, password or token.
 
-Use the logs to look into a problem: `X-Request-Id` in an answer leads to its lines. Many `login failed` or `login limited` events mean that somebody is guessing passwords, and `refresh token reused` can mean a stolen cookie.
+Use the logs to look into a problem: `X-Request-Id` in an answer leads to its lines. Many `login failed` or `login limited` events mean that somebody is guessing passwords, and `refresh token reused` can mean a stolen cookie. Many `password reset limited` events mean that somebody asks for links again and again, and `mail given up` that users get none.
 
 ## Updates
 

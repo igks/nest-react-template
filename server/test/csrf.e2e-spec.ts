@@ -51,11 +51,13 @@ describe('CSRF protection with MySQL', () => {
 
   const routes = [
     'change-password',
+    'forgot-password',
     'login',
     'logout',
     'logout-all',
     'refresh',
     'register',
+    'reset-password',
   ];
 
   it('is tested on every route that changes something', () => {
@@ -79,6 +81,8 @@ describe('CSRF protection with MySQL', () => {
       const newcomer = newEmail();
       const bodies: Record<string, object> = {
         login: { email, password },
+        'forgot-password': { email },
+        'reset-password': { token: 'unknown', newPassword: randomUUID() },
         register: { email: newcomer, password },
         'change-password': {
           currentPassword: password,

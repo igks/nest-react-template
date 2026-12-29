@@ -88,7 +88,7 @@ sudo ufw status verbose
 sudo ss -ltnp
 ```
 
-Only 22, 80 and 443 are allowed. In the second list, MySQL (3306) and the API (3010) may only have the address `127.0.0.1`. If your provider has a firewall of its own, open the same three ports there.
+Only 22, 80 and 443 are allowed. In the second list, MySQL (3306), the API (3010) and Nginx's port for mails (3011) may only have the address `127.0.0.1`. If your provider has a firewall of its own, open the same three ports there.
 
 **Way back:** `sudo ufw disable`
 

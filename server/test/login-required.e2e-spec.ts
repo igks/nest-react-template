@@ -48,7 +48,15 @@ describe('login by default', () => {
       ...pageHeaders(app),
       Authorization: `Bearer ${accessToken}`,
     };
-    const publicRoutes = ['live', 'ready', 'login', 'register', 'refresh'];
+    const publicRoutes = [
+      'live',
+      'ready',
+      'forgot-password',
+      'login',
+      'register',
+      'refresh',
+      'reset-password',
+    ];
     const open: string[] = [];
     const { paths } = createApiDocument(app);
     for (const [path, operations] of Object.entries(paths)) {
@@ -93,8 +101,10 @@ describe('login by default', () => {
     expect(open.sort()).toEqual([
       'get /api/health/live',
       'get /api/health/ready',
+      'post /api/auth/forgot-password',
       'post /api/auth/login',
       'post /api/auth/register',
+      'post /api/auth/reset-password',
     ]);
   });
 });

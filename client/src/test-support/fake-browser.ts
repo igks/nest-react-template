@@ -7,6 +7,9 @@ export class FakeBrowser {
   acceptAccessTokens = true;
   temporaryPassword = false;
   refreshAnswers: Promise<void> = Promise.resolve();
+  resetLinkRefusal: { status: number; message: string } | null = null;
+  readonly resetLinkEmails: string[] = [];
+  readonly passwordResets: { token: string; newPassword: string }[] = [];
   readonly requests: string[] = [];
   private current: string | null = null;
   private count = 0;
@@ -83,6 +86,15 @@ export class FakeBrowser {
         }
         this.logIn();
         return this.newAccessToken();
+      case '/api/auth/forgot-password':
+        if (this.resetLinkRefusal) {
+          const { status, message } = this.resetLinkRefusal;
+          return answer(status, { message });
+        }
+        this.resetLinkEmails.push(JSON.parse(String(body)).email);
+        return new Response(null, { status: 202 });
+      case '/api/auth/reset-password':
+        return this.resetPassword(JSON.parse(String(body)));
       case '/api/auth/refresh':
         if (!sentCookie || sentCookie !== this.current) {
           this.reused ||= sentCookie !== null && this.current !== null;
@@ -118,6 +130,27 @@ export class FakeBrowser {
       return answer(403, { message: 'Change your password first' });
     }
     return answer(200, { items: [], nextCursor: null });
+  }
+
+  private resetPassword(reset: {
+    token: string;
+    newPassword: string;
+  }): Response {
+    if (reset.token === 'used') {
+      return answer(400, {
+        message: 'This link no longer works. Ask for a new one.',
+      });
+    }
+    if (reset.newPassword === '123456789012') {
+      return answer(400, {
+        message: 'Validation failed',
+        details: ['newPassword is too common'],
+      });
+    }
+    this.passwordResets.push(reset);
+    this.endSession();
+    this.cookie = null;
+    return new Response(null, { status: 204 });
   }
 
   private newAccessToken(): Response {

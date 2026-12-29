@@ -1,15 +1,21 @@
 import type { FieldValues, Path, UseFormSetError } from 'react-hook-form';
 import { HttpError } from './http';
 
+export function serverErrorMessage(error: unknown): string {
+  return isRefusal(error)
+    ? error.message
+    : 'The server cannot be reached. Try again later.';
+}
+
 export function showServerError<T extends FieldValues>(
   error: unknown,
   fields: Path<T>[],
   setError: UseFormSetError<T>,
 ): void {
-  if (!(error instanceof HttpError) || error.status >= 500) {
+  if (!isRefusal(error)) {
     setError('root.server', {
       type: 'server',
-      message: 'The server cannot be reached. Try again later.',
+      message: serverErrorMessage(error),
     });
     return;
   }
@@ -35,6 +41,10 @@ export function showServerError<T extends FieldValues>(
       message: others.join('. ') || error.message,
     });
   }
+}
+
+function isRefusal(error: unknown): error is HttpError {
+  return error instanceof HttpError && error.status < 500;
 }
 
 function inWords(field: string): string {

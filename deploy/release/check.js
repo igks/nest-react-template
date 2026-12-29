@@ -269,6 +269,7 @@ function prepareServer() {
     PORT: port,
     APP_ORIGIN: 'https://app.localhost',
     REGISTRATION_ENABLED: 'true',
+    MAIL_ENABLED: 'false',
     ACCESS_TOKEN_KEY: randomBytes(32).toString('base64'),
   });
   writeEnv('migration.env', databaseSettings('app_migration'));
