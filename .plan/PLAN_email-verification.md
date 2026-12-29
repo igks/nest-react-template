@@ -243,7 +243,7 @@ A task may start when its open decisions have an answer. "Take the defaults" is 
   - Test: read `deploy/docs/mail.md` as if you had never set up mail
   - Verify: `npm run format:check` passes; every link and anchor in the changed guides exists; `npm run project:setup` still works in a copy of the repo
 
-- [ ] **P3-2 — OWNER: register with real mail on a server**
+- [x] **P3-2 — OWNER: register with real mail on a server**
   - Do: run `npm run deploy:check` and continue only when it passes. Then deploy as `deploy/docs/deploy-app.md` says, copy `app-20-https.conf` as in P3-1, reload Nginx, set `EMAIL_VERIFICATION_ENABLED=true` and restart the API
   - Files: none in the repo, except corrections to the guides
   - Test: register with an address at two different mail services: the mail arrives within a minute, outside spam. Register again with the same address: the mail says that you have an account. Reset the password of one of them: that still works
@@ -313,3 +313,4 @@ A task may start when its open decisions have an answer. "Take the defaults" is 
 | 2026-12-29 | 2 | P2-2 | Approved: `GET /api/auth/registration`, and `/register` in the three forms link, password and closed. The page of the password reset and this one share `LinkRequest.tsx`. The browser tests register with a link now. 5 e2e and 9 page tests added. Unit 262 + 165, e2e 267, browser 6 (twice). |
 | 2026-12-29 | 2 | P2-3 | Approved: with the verification on, `register` without a link answers 400 and makes no account. Browser tests for the whole way and for the refusal. 4 e2e and 2 browser tests added. Unit 262 + 165, e2e 271, browser 8 (twice). Phase close: `npm run deploy:check` passed all 6 parts. |
 | 2026-12-29 | 3 | P3-1 | Approved: the guides for the server say how to update, turn the verification on and off, and what the log shows. The command that adds the route to Nginx was tried on the current file and on the one before this plan. No broken link in 88; `project:setup` works in a copy. |
+| 2026-12-29 | 3 | P3-2 | Approved: `npm run deploy:check` passed all 6 parts; the owner confirmed the steps with real mail on the server. |
