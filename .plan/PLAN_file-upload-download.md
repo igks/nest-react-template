@@ -109,7 +109,7 @@ every hour                    -> deletes files on the disk that have no row
 | 1 | Files through the API | DONE | none | gate green; Exit line of §4 |
 | 2 | The page "Files" | DONE | 1 | gate green; Exit line of §5 |
 | 3 | Backups with files | DONE | 1 | gate green; Exit line of §6 |
-| 4 | Guides and the real server | IN PROGRESS | 2, 3 | gate green; Exit line of §7 |
+| 4 | Guides and the real server | DONE | 2, 3 | gate green; Exit line of §7 |
 
 Do not release before phase 3 is done: until then, the files are in no backup.
 
@@ -261,13 +261,13 @@ Do not release before phase 3 is done: until then, the files are in no backup.
   - Test: read the part for existing servers as if you had to do it now
   - Verify: `npm run format:check` passes; every link and anchor in the changed guides exists; the commands that change Nginx files work on the version of commit 33024cd; `npm run project:setup` still works in a copy of the repo
 
-- [ ] **P4-3 — OWNER: files on a server** (needs P4-2)
+- [x] **P4-3 — OWNER: files on a server** (needs P4-2)
   - Do: run `npm run deploy:check` and continue only when it passes. Then update the server as the guide says
   - Files: none in the repo, except corrections to the guides
   - Test: upload a photo from a phone and a PDF from a computer, download both and open them. Run the daily backup by hand, and restore its files on your own computer. Install a second release: the files are still there
   - Verify: `sudo -u www-data ls /var/lib/app/uploads` is refused; the log has no file name; accounts and todos from before are unchanged
 
-- [~] **P4-4 — Update the TODO list**
+- [x] **P4-4 — Update the TODO list**
   - Do: in `.plan/TODO_list.md`, set "File upload and download" to `Done` with the date. Look through the other rows for text that is no longer true, such as "Delete my account" and "Download my data", which now have to include files. The owner chose "Previews" and "Object storage" as new rows with `Pending`
   - Files: 1; `.plan/TODO_list.md`
   - Test: read the list
@@ -319,3 +319,5 @@ Do not release before phase 3 is done: until then, the files are in no backup.
 | 2026-12-29 | 4 | P4-2 | Guides. All links and anchors exist, and the Nginx command works on the version of 33024cd. |
 | 2026-12-29 | 4 | P4-4 | Two new rows and two changed ones. The status stays `In progress` until the owner has done P4-3. |
 | 2026-12-29 | none | none | Gate: lint, format, types, unit (server 302, page 210, scripts 35), build, api:check, e2e 325, browser 9, `deploy:check`. All pass. Nothing is committed; the owner reviews everything at once. |
+| 2026-12-29 | 4 | P4-3 | Done by the owner, who confirmed that it passed. |
+| 2026-12-29 | 4 | P4-4 | "File upload and download" is `Done` in the TODO list. All phases are done. |

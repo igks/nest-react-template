@@ -25,7 +25,7 @@ Rows stay in the list when they are done or rejected.
 | "Delete my account"                 | Pending                                                  | privacy laws such as the GDPR may apply; must delete the uploaded files on the disk too, and say how long backups keep them                                             |
 | Alerts and logs outside the server  | Pending                                                  | the app is important; now you have to look at the logs yourself                                                                                                         |
 | More than one server or API process | Pending                                                  | you expect heavy traffic; no load test was done                                                                                                                         |
-| File upload and download            | In progress: [plan](PLAN_file-upload-download.md)        | users add pictures or documents, and get them back; needs checks of size, type and access, for downloads too, and a place outside the app folder that is in the backups |
+| File upload and download            | Done 2026-12-29: [plan](PLAN_file-upload-download.md)    | users add pictures or documents, and get them back; needs checks of size, type and access, for downloads too, and a place outside the app folder that is in the backups |
 
 ## More ideas
 
