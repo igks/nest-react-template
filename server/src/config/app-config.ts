@@ -16,6 +16,7 @@ export class AppConfig {
   accessTokenKeys!: Uint8Array[];
   registrationEnabled!: boolean;
   mail!: MailConfig | null;
+  emailVerificationEnabled!: boolean;
   database!: DatabaseConfig;
 }
 
@@ -44,6 +45,8 @@ export function readAppConfig(reader: EnvReader): AppConfig {
     );
   }
 
+  const mail = readMailConfig(reader);
+
   return {
     nodeEnv,
     host,
@@ -54,9 +57,22 @@ export function readAppConfig(reader: EnvReader): AppConfig {
       'REGISTRATION_ENABLED',
       reader.production ? undefined : 'true',
     ),
-    mail: readMailConfig(reader),
+    mail,
+    emailVerificationEnabled: readEmailVerification(reader, mail !== null),
     database: readDatabaseConfig(reader),
   };
+}
+
+function readEmailVerification(
+  reader: EnvReader,
+  mailEnabled: boolean,
+): boolean {
+  const name = 'EMAIL_VERIFICATION_ENABLED';
+  const enabled = reader.boolean(name, reader.production ? undefined : 'false');
+  if (enabled && !mailEnabled) {
+    reader.fail(name, 'can only be true when MAIL_ENABLED is true');
+  }
+  return enabled;
 }
 
 function readAccessTokenKeys(reader: EnvReader): Uint8Array[] {

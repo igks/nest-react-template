@@ -611,5 +611,6 @@ function readApiEnv() {
     APP_ORIGIN: `https://${domain}:${ports.https}`,
     REGISTRATION_ENABLED: 'true',
     MAIL_ENABLED: 'false',
+    EMAIL_VERIFICATION_ENABLED: 'false',
   };
 }
