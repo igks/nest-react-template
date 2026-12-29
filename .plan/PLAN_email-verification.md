@@ -125,7 +125,7 @@ mail link: APP_ORIGIN/complete-registration#token=...&email=...
 |---|-------|--------|------------|-----------|
 | 1 | The link through the API | DONE | none | gate green; Exit line of §4 |
 | 2 | Registration in the browser | DONE | 1 | gate green; Exit line of §5 |
-| 3 | Guides and the real server | IN PROGRESS | 2 | gate green; Exit line of §6 |
+| 3 | Guides and the real server | DONE | 2 | gate green; Exit line of §6 |
 
 Do not release before P2-3 is done: until then, `register` still accepts an email without a link.
 
@@ -250,7 +250,7 @@ A task may start when its open decisions have an answer. "Take the defaults" is 
     Then set the verification to `false` and restart: the page has both fields again, and the reset still works. Turn it on again
   - Verify: the log has `registration link requested` and `registered` without an email address; an account from before the release can still log in
 
-- [ ] **P3-3 — Update the TODO list**
+- [x] **P3-3 — Update the TODO list**
   - Do: in `.plan/TODO_list.md`, set "Email verification" to `Done` with the date. Look through the other rows for text that is no longer true, such as "Change the email address", which can now use the same kind of link. Ask the owner which backlog items of §9 become rows with `Pending`
   - Files: 1; `.plan/TODO_list.md`
   - Test: read the list
@@ -314,3 +314,4 @@ A task may start when its open decisions have an answer. "Take the defaults" is 
 | 2026-12-29 | 2 | P2-3 | Approved: with the verification on, `register` without a link answers 400 and makes no account. Browser tests for the whole way and for the refusal. 4 e2e and 2 browser tests added. Unit 262 + 165, e2e 271, browser 8 (twice). Phase close: `npm run deploy:check` passed all 6 parts. |
 | 2026-12-29 | 3 | P3-1 | Approved: the guides for the server say how to update, turn the verification on and off, and what the log shows. The command that adds the route to Nginx was tried on the current file and on the one before this plan. No broken link in 88; `project:setup` works in a copy. |
 | 2026-12-29 | 3 | P3-2 | Approved: `npm run deploy:check` passed all 6 parts; the owner confirmed the steps with real mail on the server. |
+| 2026-12-29 | 3 | P3-3 | TODO list updated. The owner chose three backlog items as new rows: CAPTCHA, only certain mail domains, invitations. Not chosen: checking accounts that exist already. Reviewed in the pull request. |

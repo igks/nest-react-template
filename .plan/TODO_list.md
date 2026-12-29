@@ -16,15 +16,15 @@ Rows stay in the list when they are done or rejected.
 
 ## Missing
 
-| Missing                             | Status                                                   | Matters when                                                                                                                       |
-| ----------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Password reset by email             | Done 2026-12-29: [plan](PLAN_password-reset-by-email.md) | you have more than a few users; without mail, somebody with server access must do it                                               |
-| Email verification                  | In progress: [plan](PLAN_email-verification.md)          | anyone may register; someone can use another person's address. It can use the mail code and the kind of link of the password reset |
-| Second login factor                 | Pending                                                  | you hold sensitive data, such as health or payment data                                                                            |
-| Roles and admin pages               | Pending                                                  | you need administrators                                                                                                            |
-| "Delete my account"                 | Pending                                                  | privacy laws such as the GDPR may apply                                                                                            |
-| Alerts and logs outside the server  | Pending                                                  | the app is important; now you have to look at the logs yourself                                                                    |
-| More than one server or API process | Pending                                                  | you expect heavy traffic; no load test was done                                                                                    |
+| Missing                             | Status                                                   | Matters when                                                                         |
+| ----------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Password reset by email             | Done 2026-12-29: [plan](PLAN_password-reset-by-email.md) | you have more than a few users; without mail, somebody with server access must do it |
+| Email verification                  | Done 2026-12-29: [plan](PLAN_email-verification.md)      | anyone may register; without it, someone can use another person's address            |
+| Second login factor                 | Pending                                                  | you hold sensitive data, such as health or payment data                              |
+| Roles and admin pages               | Pending                                                  | you need administrators                                                              |
+| "Delete my account"                 | Pending                                                  | privacy laws such as the GDPR may apply                                              |
+| Alerts and logs outside the server  | Pending                                                  | the app is important; now you have to look at the logs yourself                      |
+| More than one server or API process | Pending                                                  | you expect heavy traffic; no load test was done                                      |
 
 ## More ideas
 
@@ -33,11 +33,14 @@ Suggested by Claude, not decided yet.
 | Idea                          | Status  | Matters when                                                                                                                                                                 |
 | ----------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Queue for mails that can wait | Pending | the app sends mails that are not urgent, such as news or reports; urgent ones, such as the reset link, already go out at once                                                |
-| Change the email address      | Pending | users keep their account for years; do it after email verification                                                                                                           |
+| Change the email address      | Pending | users keep their account for years; it can use the same kind of link as email verification                                                                                   |
 | Email about security events   | Pending | an account is worth stealing; tells the user about a new login or a password changed on the page. The mail after a reset link exists already, and this can use the same code |
 | Bounces and spam complaints   | Pending | many mails do not arrive; needs a public webhook. Until then they are only in the logs of Resend, for 30 days                                                                |
 | Second mail provider          | Pending | users cannot wait when Resend fails; needs two accounts and more code. Now the user can ask again                                                                            |
 | HTML mails                    | Pending | mails should have a design; plain text is safer and enough for a link                                                                                                        |
+| CAPTCHA for the registration  | Pending | somebody misuses the registration page to send mails; most services need another site in the Content-Security-Policy                                                         |
+| Only certain mail domains     | Pending | the app is for one company; only addresses at its domain may register                                                                                                        |
+| Invite users by mail          | Pending | registration is closed; can use the links and the page of email verification, and needs somebody with the right to invite                                                    |
 | List of active sessions       | Pending | users log in on several devices; now they can only log out everywhere                                                                                                        |
 | "Download my data"            | Pending | privacy laws such as the GDPR may apply                                                                                                                                      |
 | Audit log in the database     | Pending | there are administrators; shows who changed what, and when                                                                                                                   |
