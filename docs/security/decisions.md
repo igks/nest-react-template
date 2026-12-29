@@ -21,18 +21,19 @@ The server checks all input; the browser only helps the user. A field that is no
 
 ## Limits
 
-| What                           | Limit                                                | Where                                                                    |
-| ------------------------------ | ---------------------------------------------------- | ------------------------------------------------------------------------ |
-| failed logins                  | 5 per account and 20 per client, then growing delays | `server/src/auth/login-limits.ts`                                        |
-| password requests              | 10 a minute per client                               | `deploy/nginx/conf.d/app-00-limits.conf`                                 |
-| requests for a reset link      | 20 an hour per client                                | `server/src/auth/reset-link-limits.ts`                                   |
-| mails with a reset link        | 3 an hour per account, 80 a day in total             | the same file                                                            |
-| all mails                      | 100 a day on Resend's free plan                      | your account at Resend                                                   |
-| API requests                   | 10 a second and 300 a minute per client              | `deploy/nginx/conf.d/app-00-limits.conf`, `server/src/http/hardening.ts` |
-| size of a request              | 16 KB                                                | `server/src/http/hardening.ts`                                           |
-| time for a request             | 30 seconds                                           | `server/src/http/hardening.ts`                                           |
-| todos in one answer            | 100                                                  | `server/src/todos/dto/list-todos.query.ts`                               |
-| todos per user, users in total | none; add one when a project needs it                |                                                                          |
+| What                           | Limit                                                                   | Where                                                                    |
+| ------------------------------ | ----------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| failed logins                  | 5 per account and 20 per client, then growing delays                    | `server/src/auth/login-limits.ts`                                        |
+| password requests              | 10 a minute per client                                                  | `deploy/nginx/conf.d/app-00-limits.conf`                                 |
+| requests for a link by email   | 20 an hour per client; apart for a new password and for registration    | `server/src/auth/link-limits.ts`                                         |
+| mails with a reset link        | 3 an hour per account; 80 a day in total, or 40 with email verification | the same file                                                            |
+| mails for a registration       | 3 an hour per email, 40 a day in total                                  | the same file                                                            |
+| all mails                      | 100 a day on Resend's free plan                                         | your account at Resend                                                   |
+| API requests                   | 10 a second and 300 a minute per client                                 | `deploy/nginx/conf.d/app-00-limits.conf`, `server/src/http/hardening.ts` |
+| size of a request              | 16 KB                                                                   | `server/src/http/hardening.ts`                                           |
+| time for a request             | 30 seconds                                                              | `server/src/http/hardening.ts`                                           |
+| todos in one answer            | 100                                                                     | `server/src/todos/dto/list-todos.query.ts`                               |
+| todos per user, users in total | none; add one when a project needs it                                   |                                                                          |
 
 **Expensive work.** Hashing a password takes about 20 MB of memory and much more processor time than any other request. It happens at registration, login, a password change and a reset with a link that works, which is why those have the strictest limits. Everything else is a short query with an index. Work that takes longer than a few seconds, such as an export, should not run inside a request.
 
@@ -51,6 +52,8 @@ The e2e test in `server/test/login-required.e2e-spec.ts` fails when another rout
 **Words that make a password easy to guess** are in `server/src/auth/context-words.ts`: the name of the app and words like "password" and "admin". A new password is refused when fewer than 8 letters and digits are left without them. Add your company and product names there.
 
 **A reset link** works for 10 minutes and gives no session. `forgot-password` answers the same for every email, before it looks for the account, and never says that a mail could not be sent. The link goes to the stored address and is built from `APP_ORIGIN`, never from the request. It works once, and using it ends the other links of the account. So does every other password change, and ending the sessions from the server. Several links work side by side until then, so nobody can break the link of somebody else by asking for a new one. After a reset the owner gets a mail about it. The token is after `#`, so it reaches no access log; the page takes it out of the address and the history at once and never stores it. Registration does say when an email already has an account.
+
+**A registration link** goes out when `EMAIL_VERIFICATION_ENABLED` is `true`. `registration-link` follows the same rules: one answer for every email, before it looks for an account, and nothing about a mail that could not be sent. Only the mailbox learns more: it gets a link, or a mail that says that there is an account already. The mails have no text from the request except the address. Registration has its own number of mails a day, because it writes to any address that somebody types: with one number for both, a stranger could use it up, and nobody could reset a password.
 
 **No lockout.** Failed logins only cause delays, of at most a minute per account, and an address that the owner used in the last 30 days has its own count. So nobody can lock somebody else out.
 
@@ -80,6 +83,7 @@ There are no roles. Everybody who is logged in has the same rights, over their o
 | register, log in, refresh     | everybody; `refresh` needs the session cookie                                 |
 | choose a password with a link | whoever has a link that works                                                 |
 | ask for a reset link          | everybody; it goes to the address of the account                              |
+| ask for a registration link   | everybody, while registration is open; it goes to the address that was typed  |
 | log out, change the password  | the logged-in user, also with a temporary password                            |
 | own account (`me`)            | the logged-in user                                                            |
 | todos                         | the user they belong to; those of others answer 404, as if they did not exist |
@@ -107,6 +111,7 @@ Only `jose`, `@node-rs/argon2`, Node.js, OpenSSL and GPG do cryptography. Nobody
 | tokens in reset links                    | 256 random bits, stored as SHA-256 | choosing a new password                        | the user's mailbox               | by themselves, after 10 minutes                                            |
 | password hashes                          | Argon2id, 19 MiB, 2 rounds         | checking passwords; they cannot be turned back | the database                     | with the password                                                          |
 | `MAIL_API_TOKEN`, the key of Resend      | made by Resend                     | sending mails; it may do nothing else          | the API and Resend               | every year and after a leak; see [rotate-secrets.md](../rotate-secrets.md) |
+| tokens in registration links             | 256 random bits, stored as SHA-256 | creating an account for one email              | the mailbox of that email        | by themselves, after 10 minutes                                            |
 | TLS certificate and its key              | chosen by certbot                  | HTTPS                                          | Nginx                            | by certbot, before the certificate ends                                    |
 | backup key pair                          | GPG's default, with AES            | reading backups                                | public: the server; private: you | after a leak; keep the old one as long as its backups                      |
 | password of `app` and of `app_migration` | made by MySQL                      | the API's queries, and the migrations          | the API; root                    | every year and after a leak; see [rotate-secrets.md](../rotate-secrets.md) |
@@ -140,7 +145,9 @@ The API itself connects to nothing outside the server, and systemd blocks it. It
 
 An access token is signed, not encrypted: everybody who has one can read the user ID in it. So put nothing else in it.
 
-**Resend stores every mail,** with the address and the reset link, in the United States for 30 days. The region of the domain there only changes where mails are sent from. The link is dead after 10 minutes, but the address is personal data. So a project under the GDPR has to check Resend's data processing agreement and name Resend in its privacy notice, or choose a provider in the EU; [`deploy/docs/mail.md`](../../deploy/docs/mail.md#use-another-mail-service) says what to change. Nothing else goes there: a mail has no name, no password and no todos.
+**Resend stores every mail,** with the address and the link, in the United States for 30 days. The region of the domain there only changes where mails are sent from. The link is dead after 10 minutes, but the address is personal data. So a project under the GDPR has to check Resend's data processing agreement and name Resend in its privacy notice, or choose a provider in the EU; [`deploy/docs/mail.md`](../../deploy/docs/mail.md#use-another-mail-service) says what to change. Nothing else goes there: a mail has no name, no password and no todos.
+
+**Emails without an account.** Asking for a registration link stores the email before there is an account. It is deleted with the expired link, after 10 minutes and at most an hour. A backup from that time has it for 14 days.
 
 **Retention.** Accounts and todos stay until they are deleted, ended sessions and expired reset links for at most an hour, backups for 14 days. Deleting a user deletes their todos and sessions; the backups forget them 14 days later, and Resend 30 days after the last mail. There is no button for it yet. The database files are not encrypted on the disk; choose a server with an encrypted disk if your data needs it, and check which privacy laws apply to your project.
 
@@ -156,7 +163,7 @@ An access token is signed, not encrypted: everybody who has one can read the use
 
 The app writes to no other place. Nginx has no line for a mail that it passes on, only for a connection that failed; the API logs `mail given up` with the kind of mail and the reason, never the address, the text or the link. An API line has the time in UTC, the request ID, the method, path, client address and status; a security event has the user ID instead of the email. It never has a header, body, query string, password or token.
 
-Use the logs to look into a problem: `X-Request-Id` in an answer leads to its lines. Many `login failed` or `login limited` events mean that somebody is guessing passwords, and `refresh token reused` can mean a stolen cookie. Many `password reset limited` events mean that somebody asks for links again and again, and `mail given up` that users get none.
+Use the logs to look into a problem: `X-Request-Id` in an answer leads to its lines. Many `login failed` or `login limited` events mean that somebody is guessing passwords, and `refresh token reused` can mean a stolen cookie. Many `password reset limited` or `registration link limited` events mean that somebody asks for links again and again, and `mail given up` that users get none.
 
 ## Updates
 

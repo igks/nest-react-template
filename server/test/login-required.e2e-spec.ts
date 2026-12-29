@@ -54,6 +54,7 @@ describe('login by default', () => {
       'forgot-password',
       'login',
       'register',
+      'registration-link',
       'refresh',
       'reset-password',
     ];
@@ -104,6 +105,7 @@ describe('login by default', () => {
       'post /api/auth/forgot-password',
       'post /api/auth/login',
       'post /api/auth/register',
+      'post /api/auth/registration-link',
       'post /api/auth/reset-password',
     ]);
   });

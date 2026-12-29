@@ -149,13 +149,14 @@ After a change in the settings, restart the API, and ask for a new link. A mail 
 
 ## Limits
 
-| What                        | Limit                       | Where                                  |
-| --------------------------- | --------------------------- | -------------------------------------- |
-| links for one account       | 3 an hour                   | `server/src/auth/reset-link-limits.ts` |
-| links for all accounts      | 80 a day                    | the same file                          |
-| mails on Resend's free plan | 100 a day and 3,000 a month | your account at Resend                 |
+| What                         | Limit                                | Where                            |
+| ---------------------------- | ------------------------------------ | -------------------------------- |
+| mails to one address         | 3 an hour                            | `server/src/auth/link-limits.ts` |
+| reset links for all accounts | 80 a day; 40 with email verification | the same file                    |
+| mails for registration       | 40 a day                             | the same file                    |
+| mails on Resend's free plan  | 100 a day and 3,000 a month          | your account at Resend           |
 
-The days are UTC days. The 80 leave room for the mails that say "Your password was changed". When they are used up, nobody gets a link until the next day; the log then has an error with `daily limit of all accounts`. You can still [set a password from the server](../../docs/how-it-works.md#a-lost-password). With a paid plan, raise `maxMailsPerDay` in that file. The API counts in memory, so a restart starts the count again.
+The days are UTC days. These numbers leave room for the mails that say "Your password was changed". When one is used up, nobody gets that kind of link until the next day; the log then has an error with `daily limit of all accounts`. You can still [set a password from the server](../../docs/how-it-works.md#a-lost-password). With a paid plan, raise the numbers in that file. The API counts in memory, so a restart starts the count again.
 
 ## Turn it off
 

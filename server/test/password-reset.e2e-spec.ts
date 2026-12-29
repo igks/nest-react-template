@@ -29,10 +29,13 @@ describe('password reset by email', () => {
   let users: Repository<UserEntity>;
   let resets: Repository<PasswordResetEntity>;
 
-  async function start(mail: AppConfig['mail']) {
+  async function start(
+    mail: AppConfig['mail'],
+    emailVerificationEnabled = false,
+  ) {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(AppConfig)
-      .useValue({ ...loadAppConfig(), mail })
+      .useValue({ ...loadAppConfig(), mail, emailVerificationEnabled })
       .compile();
     return startTestApp(moduleRef);
   }
@@ -212,9 +215,15 @@ describe('password reset by email', () => {
       expect(events('mail given up')).toEqual([]);
     });
 
-    it('sends at most 80 links a day, and says nothing', async () => {
+    it.each([
+      ['80 links a day', 80, false],
+      ['40 links a day when registration needs mails too', 40, true],
+    ])('sends at most %s, and says nothing', async (_case, limit, on) => {
+      await app.close();
+      ({ app, logs } = await start(mailServer.config, on));
+      users = app.get(DataSource).getRepository(UserEntity);
       const accounts = await users.save(
-        Array.from({ length: 81 }, () => ({
+        Array.from({ length: limit + 1 }, () => ({
           email: newEmail(),
           passwordHash: 'not a hash',
         })),
@@ -222,13 +231,13 @@ describe('password reset by email', () => {
       for (const { email } of accounts) {
         await askForLink(email).expect(202, '');
       }
-      await allHandled(81);
-      await until(() => mailServer.mails.length === 80);
+      await allHandled(limit + 1);
+      await until(() => mailServer.mails.length === limit);
       await until(() => events('password reset limited').length === 1);
       expect(events('password reset limited')).toEqual([
         expect.objectContaining({ reason: 'daily limit of all accounts' }),
       ]);
-      expect(mailServer.mails).toHaveLength(80);
+      expect(mailServer.mails).toHaveLength(limit);
     });
 
     it('answers 429 to a client after 20 requests, and to no other', async () => {

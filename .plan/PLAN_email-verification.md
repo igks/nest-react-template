@@ -162,7 +162,7 @@ A task may start when its open decisions have an answer. "Take the defaults" is 
   - Test: set `EMAIL_VERIFICATION_ENABLED=true` and `MAIL_ENABLED=false` in your own `.env` and run `npm run dev`: the API stops and names the setting. With both `true` and the mail settings filled in, it starts
   - Verify: `config.spec.ts` covers all four rows of the table in development and production, a missing value in both, an invalid and an empty one, and a wrong mail setting next to it. `node deploy/<part>/check.js --once` passes for the four changed parts
 
-- [ ] **P1-2 — Ask for a link with `POST /api/auth/registration-link`** (needs D-4, D-6, D-7, D-8, D-9)
+- [x] **P1-2 — Ask for a link with `POST /api/auth/registration-link`** (needs D-4, D-6, D-7, D-8, D-9)
   - Do:
     - New migration for `registration_links`: the audit columns, `email` (`varchar(254)`, `utf8mb4_bin` as in `users`, index), `token_hash` `binary(32)` unique, `expires_at` with an index. No foreign key: there is no user yet.
     - New `server/src/registration-links/` with entity, service, module and an hourly cleanup, in the shape of `server/src/password-resets/`. Token and hash come from `server/src/secret-token.ts`.
@@ -307,3 +307,4 @@ A task may start when its open decisions have an answer. "Take the defaults" is 
 | 2026-12-29 | none | none | The owner took the defaults of D-4 to D-9 and D-11. |
 | 2026-12-29 | 1 | P1-1 | Approved: the setting `EMAIL_VERIFICATION_ENABLED`, required in production and `false` elsewhere, and refused at the start without mail. 16 config tests added. Unit 262 + 137, e2e 218, browser 6, and the checks of nginx, pm2, mysql and release pass. |
 | 2026-12-29 | none | none | By the owner's wish, the deployment checks run only when a phase closes, not in every task. |
+| 2026-12-29 | 1 | P1-2 | Approved: `POST /api/auth/registration-link`, the table `registration_links` with its cleanup, and the two mails. The password reset and the registration share `link-requests.ts` and `link-limits.ts`; resets have 40 mails a day with the verification on and 80 without. 29 e2e tests added. Unit 262 + 137, e2e 247, browser 6. |
