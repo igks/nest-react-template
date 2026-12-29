@@ -113,7 +113,7 @@ export class UploadFolder {
     if (!ownName.test(storageName)) {
       throw new Error('Not the name of a stored file');
     }
-    return path.join(this.folder, storageName);
+    return path.join(this.folder, path.basename(storageName));
   }
 }
 

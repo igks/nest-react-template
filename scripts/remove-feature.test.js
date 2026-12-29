@@ -35,7 +35,7 @@ const traces = {
   todos: /\btodos?(?!re|")|Todos?[A-Z]/,
 };
 const ignored = {
-  files: /common-passwords|^scripts\/|asvs\.md|package-lock/,
+  files: /common-passwords|gitleaksignore|^scripts\/|asvs\.md|package-lock/,
   todos:
     /common-passwords|zap-rules|^scripts\/|asvs\.md|add-a-feature\.md|add-audit-columns/,
 };

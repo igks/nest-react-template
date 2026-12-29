@@ -2,12 +2,15 @@ import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { check, until } from '../check-support.js';
 
+const account = JSON.stringify({
+  email: 'nginx-files@example.test',
+  password: 'seven blue kettles by the sea',
+});
+
 export async function checkFiles(nginx) {
   const { origin, get, hasHeaders, isLimited, requestText, secure, send } =
     nginx;
   const megabyte = 1024 * 1024;
-  const account =
-    '{"email":"nginx-check@example.test","password":"dY7-kestrel-orbit"}';
   const enter = (action) =>
     send(
       secure,

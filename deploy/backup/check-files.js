@@ -41,8 +41,8 @@ export async function checkFiles(options) {
     assert.match(name, /^app-files-\d{8}T\d{6}Z\.tar\.gpg$/);
     backup = path.join(backups, name);
     assert.match(output, new RegExp(backup));
-    assert.equal(statSync(backup).mode & 0o777, 0o600);
     assert.ok(!readFileSync(backup).includes(Object.keys(before)[0]));
+    assert.equal(statSync(backup).mode & 0o777, 0o600);
   });
 
   await check('a restore makes a new folder with the same files', () => {
@@ -184,8 +184,8 @@ function contents(folder) {
   return Object.fromEntries(
     readdirSync(folder).map((name) => {
       const file = path.join(folder, name);
-      const { mode } = statSync(file);
-      return [name, [mode & 0o777, readFileSync(file, 'base64')]];
+      const content = readFileSync(file, 'base64');
+      return [name, [statSync(file).mode & 0o777, content]];
     }),
   );
 }
