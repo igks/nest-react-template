@@ -23,10 +23,12 @@ export function readMailConfig(reader: EnvReader): MailConfig | null {
     reader.fail('MAIL_FROM', 'must be one email address, without a name');
   }
   const apiUrl = reader.required('MAIL_API_URL');
-  if (apiUrl && !isMailServer(apiUrl)) {
+  if (apiUrl && !isMailServer(apiUrl, reader.production)) {
     reader.fail(
       'MAIL_API_URL',
-      'must be an origin such as https://api.resend.com, without a path; http is only possible on this machine',
+      reader.production
+        ? 'must be an address on this machine, such as http://127.0.0.1:3011, where Nginx passes mails on'
+        : 'must be an origin such as https://api.resend.com, without a path; http is only possible on this machine',
     );
   }
   const apiToken = reader.required('MAIL_API_TOKEN');
@@ -36,11 +38,12 @@ export function readMailConfig(reader: EnvReader): MailConfig | null {
   return { from, apiUrl, apiToken };
 }
 
-function isMailServer(value: string): boolean {
+function isMailServer(value: string, thisMachineOnly: boolean): boolean {
   const url = URL.canParse(value) ? new URL(value) : undefined;
-  return (
-    url?.origin === value &&
-    (url.protocol === 'https:' ||
-      (url.protocol === 'http:' && thisMachine.includes(url.hostname)))
-  );
+  if (url?.origin !== value) {
+    return false;
+  }
+  return thisMachine.includes(url.hostname)
+    ? ['http:', 'https:'].includes(url.protocol)
+    : url.protocol === 'https:' && !thisMachineOnly;
 }

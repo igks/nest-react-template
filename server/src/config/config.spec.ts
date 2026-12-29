@@ -169,12 +169,30 @@ describe('configuration', () => {
   });
 
   describe('mail', () => {
-    it.each([development, production])('is read when it is on', (env) => {
-      expect(read({ ...env, ...mail }).mail).toEqual({
+    it.each([
+      { env: development, apiUrl: 'https://api.mail.example' },
+      { env: development, apiUrl: 'http://127.0.0.1:3011' },
+      { env: production, apiUrl: 'http://127.0.0.1:3011' },
+    ])('is read in $env.NODE_ENV with $apiUrl', ({ env, apiUrl }) => {
+      expect(read({ ...env, ...mail, MAIL_API_URL: apiUrl }).mail).toEqual({
         from: 'no-reply@app.example',
-        apiUrl: 'https://api.mail.example',
+        apiUrl,
         apiToken: 'not-a-real-token',
       });
+    });
+
+    it.each([
+      'https://api.mail.example',
+      'http://api.mail.example',
+      'https://127.0.0.1.mail.example',
+    ])('refuses %s in production, without showing it', (apiUrl) => {
+      const message = errorFor({
+        ...production,
+        ...mail,
+        MAIL_API_URL: apiUrl,
+      });
+      expect(message).toContain('MAIL_API_URL must be an address on this');
+      expect(message).not.toContain(apiUrl);
     });
 
     it('needs no other setting when it is off', () => {
@@ -196,8 +214,10 @@ describe('configuration', () => {
       'http://localhost:3025',
       'http://[::1]:3025',
     ])('may use %s, which is this machine', (apiUrl) => {
-      const env = { ...development, ...mail, MAIL_API_URL: apiUrl };
-      expect(read(env).mail).toMatchObject({ apiUrl });
+      for (const env of [development, production]) {
+        const config = read({ ...env, ...mail, MAIL_API_URL: apiUrl });
+        expect(config.mail).toMatchObject({ apiUrl });
+      }
     });
 
     it.each([

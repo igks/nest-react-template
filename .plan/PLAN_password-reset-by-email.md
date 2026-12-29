@@ -102,7 +102,7 @@ mail link: APP_ORIGIN/reset-password#token=...
 | 1 | OWNER: preparation | DONE | none | Exit line of §4 |
 | 2 | Reset through the API | DONE | 1 | gate green; Exit line of §5 |
 | 3 | Reset in the browser | DONE | 2 | gate green; Exit line of §6 |
-| 4 | Mail on the server | NOT STARTED | 3 | gate green; Exit line of §7 |
+| 4 | Mail on the server | IN PROGRESS | 3 | gate green; Exit line of §7 |
 
 Do not set `MAIL_ENABLED=true` on a server before phase 4 is done.
 
@@ -225,7 +225,7 @@ Do not set `MAIL_ENABLED=true` on a server before phase 4 is done.
 
 ## 7. Phase 4 — Mail on the server
 
-- [ ] **P4-1 — OWNER: try Resend with real mail**
+- [x] **P4-1 — OWNER: try Resend with real mail**
   - Do: this can be done at any time before, also next to phases 2 and 3.
     1. Make an account and an API key with "Sending access" only, limited to your domain. Never paste it into a chat, a file in the repo or this plan.
     2. Add your domain, set the DNS records that Resend shows, and add a DMARC record. A domain keeps only one SPF record per name. Leave open and click tracking off.
@@ -237,7 +237,7 @@ Do not set `MAIL_ENABLED=true` on a server before phase 4 is done.
   - Verify: the link is unchanged, including the part after `#`, and works; the mail has no HTML part and no tracking picture; SPF, DKIM and DMARC passed
   - If the link was changed although tracking is off, stop: D-2 is OPEN again
 
-- [ ] **P4-2 — Nginx passes mails on to Resend**
+- [x] **P4-2 — Nginx passes mails on to Resend**
   - Do: from now on, production accepts only a `MAIL_API_URL` on this machine, so the check in `app-config.ts` refuses `https://api.resend.com` there; development stays as it is. New `deploy/nginx/conf.d/app-30-mail.conf` with a `server` on `127.0.0.1:3011` only. It passes on `POST /emails` to `https://api.resend.com` and refuses everything else. Check the certificate and its name (`proxy_ssl_verify`, `proxy_ssl_name`, `proxy_ssl_server_name`) against Ubuntu's list of CAs. Use the resolver of the server, so a changed address is noticed without a restart. Do not log headers or bodies. `MAIL_API_URL` in `api.env.example` points to it.
   - Files: about 9; `server/src/config/` (2), `deploy/nginx/` (`app-30-mail.conf`, `start.js`, `check.js`), `deploy/pm2/api.env.example`, `deploy/reference.md`, `docs/security/` (2)
   - Ref: `deploy/nginx/snippets/app-api-proxy.conf`
@@ -326,3 +326,5 @@ Do not set `MAIL_ENABLED=true` on a server before phase 4 is done.
 | 2026-12-28 | 3 | P3-1 | Approved: the page `/forgot-password`, linked from the login page, with "Send again" after 60 seconds and at most twice. 13 tests added. Unit 242 + 123, e2e 218, browser 5. After the review, the last message also names the spam folder. Also looked at in Chromium with a faked API. |
 | 2026-12-28 | 3 | P3-2 | Approved: the page `/reset-password`, which takes the token out of the address and the history, sends nothing before the user saves, and ends the session in all tabs. 14 tests added. Unit 242 + 137, e2e 218, browser 5. Also checked in Chromium that a server gets the token only in the body of `reset-password`. |
 | 2026-12-28 | 3 | P3-3 | Approved: a browser test of the whole way, from the login page through the mail to the new password, behind Nginx and with mail turned on. It also finds no token or email in the logs of Nginx and the API; the Nginx of the tests now writes an access log. The tests wait when the 10 password requests a minute are used up. 1 browser test added. Unit 242 + 137, e2e 218, browser 6, twice in a row. |
+| 2026-12-29 | 4 | P4-1 | Done by the owner, who confirmed that it passed. |
+| 2026-12-29 | 4 | P4-2 | Approved: `app-30-mail.conf` passes `POST /emails` from this server on to Resend with a checked certificate, and production accepts only a `MAIL_API_URL` on this machine. 4 config tests and 13 Nginx checks added. Unit 246 + 137, e2e 218, browser 6, and the check of nginx passes. |

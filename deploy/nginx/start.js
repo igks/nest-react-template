@@ -23,9 +23,14 @@ export const domain = 'app.localhost';
 const configs = path.join(repoRoot, 'deploy/nginx');
 const page = path.join(repoRoot, 'client/dist');
 
+export const certificate = {
+  key: path.join(work, 'privkey.pem'),
+  cert: path.join(work, 'fullchain.pem'),
+};
+
 export async function startNginx(ports) {
   const { binary, mimeTypes } = findNginx();
-  makeCertificate();
+  makeCertificate(domain);
   writeConfig(ports, mimeTypes);
   const args = ['-p', work, '-c', path.join(work, 'nginx.conf')];
   execFileSync(binary, ['-t', '-q', ...args], { stdio: 'inherit' });
@@ -48,7 +53,7 @@ function findNginx() {
   };
 }
 
-function makeCertificate() {
+export function makeCertificate(name, files = certificate, issuer) {
   execFileSync(
     'openssl',
     [
@@ -60,10 +65,10 @@ function makeCertificate() {
         '-pkeyopt',
         'ec_paramgen_curve:P-256',
       ],
-      ...['-nodes', '-days', '7', '-subj', `/CN=${domain}`],
-      ...['-addext', `subjectAltName=DNS:${domain}`],
-      ...['-keyout', path.join(work, 'privkey.pem')],
-      ...['-out', path.join(work, 'fullchain.pem')],
+      ...['-nodes', '-days', '7', '-subj', `/CN=${name}`],
+      ...['-addext', `subjectAltName=DNS:${name}`],
+      ...['-keyout', files.key, '-out', files.cert],
+      ...(issuer ? ['-CA', issuer.cert, '-CAkey', issuer.key] : []),
     ],
     { stdio: 'pipe' },
   );
@@ -76,6 +81,10 @@ function writeConfig(ports, mimeTypes) {
     ['/srv/app/current/client/dist', page],
     ['https://example.com', `https://example.com:${ports.https}`],
     ['127.0.0.1:3010', `127.0.0.1:${ports.api}`],
+    ['127.0.0.1:3011', `127.0.0.1:${ports.mail}`],
+    ['resolver 127.0.0.53', `resolver 127.0.0.1:${ports.dns}`],
+    ['https://$mail_provider', `https://$mail_provider:${ports.provider}`],
+    ['/etc/ssl/certs/ca-certificates.crt', certificate.cert],
     ['listen 80', `listen 127.0.0.1:${ports.http}`],
     ['listen [::]:80', `listen [::1]:${ports.http}`],
     ['listen 443', `listen 127.0.0.1:${ports.https}`],

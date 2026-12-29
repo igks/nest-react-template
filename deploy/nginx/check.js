@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import dgram from 'node:dgram';
 import { once } from 'node:events';
 import { readdirSync, readFileSync } from 'node:fs';
+import https from 'node:https';
 import net from 'node:net';
 import path from 'node:path';
 import { text } from 'node:stream/consumers';
@@ -17,7 +20,7 @@ import {
   until,
   work,
 } from '../check-support.js';
-import { domain, startNginx } from './start.js';
+import { certificate, domain, makeCertificate, startNginx } from './start.js';
 
 const page = path.join(repoRoot, 'client/dist');
 
@@ -39,13 +42,15 @@ await main();
 
 async function main() {
   needBuild('client/dist', 'server/dist');
-  const [http, https, api, key] = await freePorts(4);
-  ports = { http, https, api, key };
+  const names = ['http', 'https', 'api', 'key', 'mail', 'dns', 'provider'];
+  const found = await freePorts(names.length);
+  ports = Object.fromEntries(names.map((name, index) => [name, found[index]]));
   const apiEnv = readApiEnv();
   await startNginx(ports);
   console.log('✓ nginx -t');
 
   await checkWithoutApi();
+  await checkMail();
 
   migrate({ ...apiEnv, NODE_ENV: 'test' });
   startApi(apiEnv);
@@ -72,6 +77,185 @@ async function checkWithoutApi() {
     });
     hasHeaders(response, { 'cache-control': 'no-store' });
   });
+}
+
+async function checkMail() {
+  const provider = 'api.resend.com';
+  const secret = 'Bearer not-a-real-token';
+  const body = '{"to":["someone@example.test"],"text":"#token=not-a-token"}';
+  const headers = {
+    Host: `127.0.0.1:${ports.mail}`,
+    Authorization: secret,
+    'Content-Type': 'application/json',
+    'Content-Length': body.length,
+    'Idempotency-Key': 'some-key',
+  };
+  const post = (url = '/emails', method = 'POST') =>
+    send(() => connect(ports.mail), requestText(url, headers, method, body));
+
+  const trusted = makeProviderCertificate('trusted', provider, certificate);
+  const otherName = makeProviderCertificate(
+    'other-name',
+    'other.example',
+    certificate,
+  );
+  const unknownCa = makeProviderCertificate('unknown-ca', provider);
+  const received = [];
+  const first = await startProvider('127.0.0.1', trusted, received);
+  await startProvider('127.0.0.2', trusted, received);
+  const names = await startDns('127.0.0.1');
+
+  await check('a mail is passed on to the provider', async () => {
+    const response = await post();
+    assert.equal(response.status, 200);
+    assert.equal(response.body, '{"id":"stand-in"}');
+    const [mail, ...others] = received.splice(0);
+    assert.deepEqual(others, []);
+    assert.equal(`${mail.method} ${mail.url}`, 'POST /emails');
+    assert.equal(mail.servername, provider);
+    assert.equal(mail.body, body);
+    assert.equal(mail.headers.host, provider);
+    assert.equal(mail.headers.authorization, secret);
+    assert.equal(mail.headers['idempotency-key'], 'some-key');
+    assert.deepEqual([...new Set(names.asked)], [provider]);
+  });
+  await check('an error of the provider reaches the API', async () => {
+    first.answer = [429, { 'Retry-After': '7' }, '{"name":"some_error"}'];
+    const response = await post();
+    first.answer = undefined;
+    received.length = 0;
+    assert.equal(response.status, 429);
+    assert.deepEqual(response.header('retry-after'), ['7']);
+    assert.equal(response.body, '{"name":"some_error"}');
+  });
+  for (const [name, url, method, status] of [
+    ['another path', '/domains', 'POST', 404],
+    ['a path below it', '/emails/batch', 'POST', 404],
+    ['the path with a slash', '/emails/', 'POST', 404],
+    ['GET', '/emails', 'GET', 403],
+    ['DELETE', '/emails', 'DELETE', 403],
+  ]) {
+    await check(`${name} is not passed on to the provider`, async () => {
+      assert.equal((await post(url, method)).status, status);
+      assert.deepEqual(received, []);
+    });
+  }
+  await check('a query is not passed on to the provider', async () => {
+    assert.equal((await post('/emails?a=b')).status, 200);
+    assert.deepEqual(
+      received.splice(0).map(({ url }) => url),
+      ['/emails'],
+    );
+  });
+  for (const [name, files, reason] of [
+    ['for another name', otherName, /does not match "api\.resend\.com"/],
+    ['from an unknown CA', unknownCa, /certificate verify error/],
+  ]) {
+    await check(`a certificate ${name} is refused`, async () => {
+      first.server.setSecureContext(readCertificate(files));
+      const response = await post();
+      first.server.setSecureContext(readCertificate(trusted));
+      assert.equal(response.status, 502);
+      assert.deepEqual(received, []);
+      assert.match(readFileSync(path.join(work, 'error.log'), 'utf8'), reason);
+    });
+  }
+  await check('a new address of the provider needs no restart', async () => {
+    names.address = '127.0.0.2';
+    await until(async () => {
+      received.length = 0;
+      assert.equal((await post()).status, 200);
+      assert.equal(received[0].address, '127.0.0.2');
+    });
+  });
+  await check('the mail port answers on this machine only', () => {
+    const lines = execFileSync(
+      'ss',
+      ['-Hltn', 'sport', '=', `:${ports.mail}`],
+      { encoding: 'utf8' },
+    );
+    const addresses = lines
+      .trim()
+      .split('\n')
+      .map((line) => line.split(/\s+/)[3]);
+    assert.deepEqual(addresses, [`127.0.0.1:${ports.mail}`]);
+  });
+  await check('no log has the key or the text of a mail', () => {
+    for (const name of ['access.log', 'error.log', 'nginx.log']) {
+      const log = readFileSync(path.join(work, name), 'utf8');
+      assert.doesNotMatch(log, /not-a-real-token|someone@|not-a-token/, name);
+    }
+  });
+}
+
+function makeProviderCertificate(file, name, issuer) {
+  const files = {
+    key: path.join(work, `${file}-key.pem`),
+    cert: path.join(work, `${file}.pem`),
+  };
+  makeCertificate(name, files, issuer);
+  return files;
+}
+
+function readCertificate({ key, cert }) {
+  return { key: readFileSync(key), cert: readFileSync(cert) };
+}
+
+async function startProvider(address, files, received) {
+  const provider = { answer: undefined };
+  provider.server = https.createServer(
+    readCertificate(files),
+    async (request, response) => {
+      received.push({
+        address,
+        method: request.method,
+        url: request.url,
+        servername: request.socket.servername,
+        headers: request.headers,
+        body: await text(request),
+      });
+      const [status, headers, body] = provider.answer ?? [
+        200,
+        {},
+        '{"id":"stand-in"}',
+      ];
+      response
+        .writeHead(status, { ...headers, 'Content-Length': body.length })
+        .end(body);
+    },
+  );
+  provider.server.listen(ports.provider, address);
+  await once(provider.server, 'listening');
+  return provider;
+}
+
+async function startDns(address) {
+  const names = { address, asked: [] };
+  const socket = dgram.createSocket('udp4');
+  socket.on('message', (query, { address: client, port }) => {
+    const labels = [];
+    let end = 12;
+    while (query[end]) {
+      labels.push(query.toString('latin1', end + 1, end + 1 + query[end]));
+      end += query[end] + 1;
+    }
+    names.asked.push(labels.join('.'));
+    const isIpv4 = query.readUInt16BE(end + 1) === 1;
+    const header = Buffer.from(query.subarray(0, 12));
+    header.writeUInt16BE(0x8180, 2);
+    header.writeUInt16BE(isIpv4 ? 1 : 0, 6);
+    header.writeUInt32BE(0, 8);
+    const answer = Buffer.from([
+      ...[0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 1, 0, 4],
+      ...names.address.split('.').map(Number),
+    ]);
+    const question = query.subarray(12, end + 5);
+    const parts = [header, question, ...(isIpv4 ? [answer] : [])];
+    socket.send(Buffer.concat(parts), port, client);
+  });
+  socket.bind(ports.dns, '127.0.0.1');
+  await once(socket, 'listening');
+  return names;
 }
 
 async function checkHttp() {

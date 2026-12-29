@@ -17,7 +17,8 @@ import { domain, startNginx } from '../deploy/nginx/start.js';
 import { startFakeMailProvider } from './fake-mail-provider.js';
 
 needBuild('client/dist', 'server/dist');
-const [httpPort, api, database, mailPort] = await freePorts(4);
+const [httpPort, api, database, mailPort, mail, dns, provider] =
+  await freePorts(7);
 const httpsPort = Number(process.env.E2E_PORT || 5443);
 const mails = [];
 await startFakeMailProvider({
@@ -44,7 +45,14 @@ startApi({
   MAIL_API_TOKEN: 'not-a-real-token',
   ACCESS_TOKEN_KEY: randomBytes(32).toString('base64'),
 });
-await startNginx({ http: httpPort, https: httpsPort, api });
+await startNginx({
+  http: httpPort,
+  https: httpsPort,
+  api,
+  mail,
+  dns,
+  provider,
+});
 showMailsAndLogs(httpsPort + 1);
 console.log(`The production build runs on https://${domain}:${httpsPort}`);
 

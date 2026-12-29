@@ -12,6 +12,7 @@ What the files do, and why they are set this way. You do not need this to deploy
 | `conf.d/app-00-limits.conf`          | how requests are counted for the limits                                        |
 | `conf.d/app-10-http.conf`            | port 80: certbot's check, 403 for `/api`, and a redirect to HTTPS for the rest |
 | `conf.d/app-20-https.conf`           | port 443: the page, its files and `/api`                                       |
+| `conf.d/app-30-mail.conf`            | port 3011, for this server only: passes mails of the API on to Resend          |
 
 A `location` with its own `add_header` loses the headers of the server around it, so include `app-security-headers.conf` in every such `location`.
 
@@ -19,6 +20,14 @@ A `location` with its own `add_header` loses the headers of the server around it
 - **The Content-Security-Policy** allows only files from the same address. Inline scripts, `data:` files and other sites are blocked.
 - **`APP_ORIGIN`** of the API must be exactly `https://your-domain.com`, or logging in is refused.
 - **Behind a CDN** every visitor seems to have the CDN's IP address. Set `set_real_ip_from` and `real_ip_header` first.
+
+### Mail
+
+systemd keeps the API away from the internet, so Nginx passes its mails on. `app-30-mail.conf` accepts only `POST /emails` from this server, sends it only to `https://api.resend.com`, and checks the certificate and its name.
+
+- **`MAIL_API_URL`** of the API is `http://127.0.0.1:3011`. In production the API does not start with an address outside the server.
+- **Finding Resend:** Nginx asks `127.0.0.53`, the resolver of Ubuntu, so it notices a new address without a restart. If `resolvectl status` does not work on your server, use an address from `/etc/resolv.conf` after `resolver`.
+- **Logs:** there is no access log for mails. `sudo grep api.resend.com /var/log/nginx/error.log` shows connections that failed; the API logs the rest.
 
 ### Limits
 

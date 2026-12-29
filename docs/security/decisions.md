@@ -116,13 +116,15 @@ Make a key where it is used, never send one by mail or chat, and never use one k
 | ------------ | ------------------------------------ | ------------------------------------------------------ |
 | the internet | Nginx                                | HTTPS; port 80 only redirects pages and serves certbot |
 | Nginx        | the API                              | HTTP inside the server, `127.0.0.1:3010`               |
+| the API      | Nginx, for mails                     | HTTP inside the server, `127.0.0.1:3011`               |
+| Nginx        | `api.resend.com`, for mails          | HTTPS with a checked certificate and name              |
 | the API      | MySQL                                | the local socket, or TLS with a checked certificate    |
 | certbot      | Let's Encrypt                        | HTTPS                                                  |
 | the server   | Ubuntu, NodeSource and npm           | HTTPS, or signed packages; for updates and releases    |
 | the backup   | your storage service, if you set one | HTTPS, through `rclone`                                |
 | you          | the server                           | SSH with a key                                         |
 
-The API itself connects to nothing outside the server, and systemd blocks it. Users cannot give an address that the server then opens.
+The API itself connects to nothing outside the server, and systemd blocks it. Its mails go through Nginx, which passes on one path to one host and nothing else; in production the API refuses to start with a mail address outside the server. Someone who takes over the API can therefore still send mails, also with data in them, but cannot reach another site. Users cannot give an address that the server then opens.
 
 ## Data
 
