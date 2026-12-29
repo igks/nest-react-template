@@ -2,6 +2,7 @@ import { isIP } from 'node:net';
 import { type DatabaseConfig, readDatabaseConfig } from './database-config.js';
 import type { EnvReader } from './env-reader.js';
 import { type MailConfig, readMailConfig } from './mail-config.js';
+import { readUploadDir } from './upload-config.js';
 
 const nodeEnvs = ['development', 'test', 'production'] as const;
 export type NodeEnv = (typeof nodeEnvs)[number];
@@ -17,6 +18,7 @@ export class AppConfig {
   registrationEnabled!: boolean;
   mail!: MailConfig | null;
   emailVerificationEnabled!: boolean;
+  uploadDir!: string;
   database!: DatabaseConfig;
 }
 
@@ -59,6 +61,7 @@ export function readAppConfig(reader: EnvReader): AppConfig {
     ),
     mail,
     emailVerificationEnabled: readEmailVerification(reader, mail !== null),
+    uploadDir: readUploadDir(reader, nodeEnv),
     database: readDatabaseConfig(reader),
   };
 }

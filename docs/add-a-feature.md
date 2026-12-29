@@ -1,6 +1,6 @@
 # Add a feature
 
-`todos` is the model: copy the shape of its files, and remove it later with [remove-todos.md](remove-todos.md). The steps below use `notes` as the example. Write the tests first; each step names the test to copy.
+`todos` is the model: copy the shape of its files, and [remove it later](remove-a-feature.md). The steps below use `notes` as the example. Write the tests first; each step names the test to copy.
 
 ## 1. The table
 
@@ -42,8 +42,24 @@ Tests: `todos.http.spec.ts` for the rules of the input, without a database, and 
 
 Tests: `TodosPage.test.tsx` for the page, and `e2e/todos.spec.js` for the way through the real app.
 
+### A feature with files
+
+`server/src/files/` is the model. Let your feature use it instead of building a second one: a note with a picture can keep the ID of a row in `files`. The rules are in [security/decisions.md](security/decisions.md#files). If other users may see a file, first decide:
+
+- Who may read it? Today every route looks for the file **and** its user.
+- What scans it? There is no virus scan.
+- What is in a picture? It can say where it was taken.
+
 ## 4. Before you commit
 
 1. Add the input, the access rules and the kind of data to [security/decisions.md](security/decisions.md).
-2. Does the feature bring something new, such as uploads, mail or calls to another service? Read the rows marked "Not applicable" in [security/asvs.md](security/asvs.md) again. The server blocks outgoing connections of the API; see "The API under PM2" in [`deploy/docs/reference.md`](../deploy/docs/reference.md#the-api-under-pm2).
+2. Does the feature bring something new, such as mail or calls to another service? Read the rows marked "Not applicable" in [security/asvs.md](security/asvs.md) again. The server blocks outgoing connections of the API; see "The API under PM2" in [`deploy/docs/reference.md`](../deploy/docs/reference.md#the-api-under-pm2).
 3. Run the checks in [`README.md`](../README.md#checks).
+
+## 5. Make it removable
+
+Only for a feature of the template that some projects will not need. In a single project, deleting it by hand is simpler. [`npm run feature:remove`](remove-a-feature.md) knows only the features in the list `features` in `scripts/remove-feature.js`. To add yours:
+
+1. Add an entry with its folders, files, migrations and table, and an edit for every shared file that names it, such as `app.module.ts`, `routes.ts`, `api-schema.ts` and the guides.
+2. Add a row to the table in [remove-a-feature.md](remove-a-feature.md), and an edit that takes the row out again.
+3. In the template, add a test to `scripts/remove-feature.test.js` like the one for the files: nothing may still name the feature, and the types must be right. Then remove it in a copy of the repository, and run all checks there.

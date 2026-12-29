@@ -6,4 +6,6 @@ dist/
 coverage/
 *.log
 /app.tar.gz
+/uploads/
+/uploads-test/
 test-results/

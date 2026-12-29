@@ -6,6 +6,7 @@ import { AppConfig } from './config/app-config.js';
 import { ConfigModule } from './config/config.module.js';
 import { databaseOptions } from './database/database-options.js';
 import { UnitOfWorkModule } from './database/unit-of-work.module.js';
+import { FilesModule } from './files/files.module.js';
 import { HealthController } from './health/health.controller.js';
 import { TodosModule } from './todos/todos.module.js';
 
@@ -19,6 +20,7 @@ import { TodosModule } from './todos/todos.module.js';
     }),
     UnitOfWorkModule,
     AuthModule,
+    FilesModule,
     TodosModule,
   ],
   controllers: [HealthController],

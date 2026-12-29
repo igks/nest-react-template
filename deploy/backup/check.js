@@ -27,6 +27,7 @@ import {
   until,
   work,
 } from '../check-support.js';
+import { checkFiles } from './check-files.js';
 
 const scripts = path.join(repoRoot, 'deploy/backup');
 const backups = path.join(work, 'backups');
@@ -211,18 +212,20 @@ await check('a failed copy is reported, and the backup is kept', async () => {
   assert.equal(readdirSync(backups).length, existing.length + 1);
 });
 
+await checkFiles({ run, backups, keys, otherKeys, remote, withRclone });
+
 await check('systemd accepts the service, and the timer runs daily', () => {
   const units = path.join(work, 'units');
   cpSync(path.join(scripts, 'systemd'), units, { recursive: true });
   const service = path.join(units, 'app-backup.service');
   const timer = path.join(units, 'app-backup.timer');
-  const content = readFileSync(service, 'utf8');
-  const script = '/srv/app/current/deploy/backup/backup.sh';
-  assert.ok(content.includes(script));
-  writeFileSync(
-    service,
-    content.replace(script, path.join(scripts, 'backup.sh')),
-  );
+  const installed = '/srv/app/current/deploy/backup';
+  const services = readdirSync(units).filter((name) => /service$/.test(name));
+  for (const name of services) {
+    const content = readFileSync(path.join(units, name), 'utf8');
+    assert.ok(content.includes(installed));
+    writeFileSync(path.join(units, name), content.replace(installed, scripts));
+  }
   const { stdout, stderr } = spawnSync(
     'systemd-analyze',
     ['verify', '--man=no', service, timer],

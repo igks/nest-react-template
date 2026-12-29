@@ -12,6 +12,7 @@ import {
   check,
   finish,
   freePorts,
+  makeUploadFolder,
   migrate,
   needBuild,
   readTestEnv,
@@ -20,6 +21,7 @@ import {
   until,
   work,
 } from '../check-support.js';
+import { checkFiles } from './check-files.js';
 import { certificate, domain, makeCertificate, startNginx } from './start.js';
 
 const page = path.join(repoRoot, 'client/dist');
@@ -62,6 +64,10 @@ async function main() {
   await checkPage();
   await checkApi();
   await checkErrors();
+  await checkFiles({
+    origin: `https://${domain}:${ports.https}`,
+    ...{ get, hasHeaders, isLimited, requestText, secure, send },
+  });
   await checkTls();
   await checkLimits();
   finish(`Open https://${domain}:${ports.https}`);
@@ -440,19 +446,6 @@ async function checkLimits() {
   const login = '/api/auth/login';
   const post = (client, url, headers) =>
     send(() => secure({}, client), requestText(url, headers, 'POST'));
-  const isLimited = (response) => {
-    assert.equal(response.status, 429);
-    assert.deepEqual(JSON.parse(response.body), {
-      statusCode: 429,
-      message: 'Too many requests',
-    });
-    hasHeaders(response, {
-      'cache-control': 'no-store',
-      'content-type': 'application/json',
-      'retry-after': '10',
-    });
-  };
-
   await check('the 7th login request in a row gives 429', async () => {
     for (let count = 1; count <= 6; count++) {
       assert.notEqual((await post('127.0.0.2', login)).status, 429);
@@ -533,12 +526,29 @@ async function checkLimits() {
   });
 }
 
+function isLimited(response) {
+  assert.equal(response.status, 429);
+  assert.deepEqual(JSON.parse(response.body), {
+    statusCode: 429,
+    message: 'Too many requests',
+  });
+  hasHeaders(response, {
+    'cache-control': 'no-store',
+    'content-type': 'application/json',
+    'retry-after': '10',
+  });
+}
+
 function hasHeaders(response, others = {}) {
   for (const [name, value] of Object.entries({
     ...securityHeaders,
     ...others,
   })) {
-    assert.deepEqual(response.header(name), [value], name);
+    if (value instanceof RegExp) {
+      assert.match(response.header(name).join(), value, name);
+    } else {
+      assert.deepEqual(response.header(name), [value], name);
+    }
   }
   assert.deepEqual(response.header('server'), ['nginx']);
 }
@@ -613,5 +623,6 @@ function readApiEnv() {
     REGISTRATION_ENABLED: 'true',
     MAIL_ENABLED: 'false',
     EMAIL_VERIFICATION_ENABLED: 'false',
+    UPLOAD_DIR: makeUploadFolder(),
   };
 }

@@ -93,6 +93,9 @@ export function TodosPage() {
       title="Todos"
       action={
         <div className="flex items-center gap-3">
+          <Link to="/files" className="underline underline-offset-4">
+            Files
+          </Link>
           <Link to="/change-password" className="underline underline-offset-4">
             Change password
           </Link>

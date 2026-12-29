@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { expect, test as base } from '@playwright/test';
 
-const expectedRefusal = /^Failed to load resource: .* status of (401|429)/;
+const expectedRefusal = /^Failed to load resource: .* status of (401|415|429)/;
 const passwordRoutes =
   /\/api\/auth\/(login|register|registration-link|forgot-password|reset-password)$/;
 

@@ -37,6 +37,19 @@ describe('request', () => {
     });
   });
 
+  it('leaves the type of a form to the browser', async () => {
+    fetchMock.mockResolvedValue(new Response('{}'));
+    const body = new FormData();
+
+    await request('/example', { method: 'POST', body });
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/example', {
+      method: 'POST',
+      headers: {},
+      body,
+    });
+  });
+
   it('fails when the API answers with an error', async () => {
     const body = { statusCode: 400, message: 'Refused', details: ['why'] };
     fetchMock.mockResolvedValue(Response.json(body, { status: 400 }));

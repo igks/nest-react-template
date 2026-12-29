@@ -10,6 +10,11 @@ const old = {
   apiPort: '3010',
   pagePort: '5000',
 };
+const ownFiles = [
+  'remove-feature.test.js',
+  'set-up-project.js',
+  'set-up-project.test.js',
+];
 const reservedNames = ['server', 'client', 'mysql', 'sys', 'test'];
 
 try {
@@ -18,7 +23,9 @@ try {
   for (const [file, content] of changes) {
     writeFileSync(file, content);
   }
-  rmSync('scripts', { recursive: true });
+  for (const name of ownFiles) {
+    rmSync(`scripts/${name}`, { force: true });
+  }
   console.log(`This project is now called ${next.name}, with the database ${next.database}.
 The API uses port ${next.apiPort} and the page port ${next.pagePort}.
 Look at the changes with "git diff", then follow "First-time setup" in README.md.`);

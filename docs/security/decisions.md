@@ -16,26 +16,32 @@ The server checks all input; the browser only helps the user. A field that is no
 | ID in an address  | a whole number                                                                                            |
 | `limit`           | a whole number from 1 to 100                                                                              |
 | `cursor`          | only what the API gave as `nextCursor`                                                                    |
+| file              | JPEG, PNG, WebP or PDF, at most 10 MB; see [Files](#files)                                                |
+| name of a file    | 1 to 255 characters; a path, control characters and those that turn the direction of the text are removed |
 
 **Combined rules:** when a user changes the password, the new one must differ from the current one. After a reset link this is not checked: the user does not know the current one, and the answer would tell a stranger something about it. No other fields depend on each other. When you add some, such as a start and an end date, write the rule here and check it on the server.
 
 ## Limits
 
-| What                           | Limit                                                                   | Where                                                                    |
-| ------------------------------ | ----------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| failed logins                  | 5 per account and 20 per client, then growing delays                    | `server/src/auth/login-limits.ts`                                        |
-| password requests              | 10 a minute per client                                                  | `deploy/nginx/conf.d/app-00-limits.conf`                                 |
-| requests for a link by email   | 20 an hour per client; apart for a new password and for registration    | `server/src/auth/link-limits.ts`                                         |
-| mails with a reset link        | 3 an hour per account; 80 a day in total, or 40 with email verification | the same file                                                            |
-| mails for a registration       | 3 an hour per email, 40 a day in total                                  | the same file                                                            |
-| all mails                      | 100 a day on Resend's free plan                                         | your account at Resend                                                   |
-| API requests                   | 10 a second and 300 a minute per client                                 | `deploy/nginx/conf.d/app-00-limits.conf`, `server/src/http/hardening.ts` |
-| size of a request              | 16 KB                                                                   | `server/src/http/hardening.ts`                                           |
-| time for a request             | 30 seconds                                                              | `server/src/http/hardening.ts`                                           |
-| todos in one answer            | 100                                                                     | `server/src/todos/dto/list-todos.query.ts`                               |
-| todos per user, users in total | none; add one when a project needs it                                   |                                                                          |
+| What                           | Limit                                                                   | Where                                                                           |
+| ------------------------------ | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| failed logins                  | 5 per account and 20 per client, then growing delays                    | `server/src/auth/login-limits.ts`                                               |
+| password requests              | 10 a minute per client                                                  | `deploy/nginx/conf.d/app-00-limits.conf`                                        |
+| requests for a link by email   | 20 an hour per client; apart for a new password and for registration    | `server/src/auth/link-limits.ts`                                                |
+| mails with a reset link        | 3 an hour per account; 80 a day in total, or 40 with email verification | the same file                                                                   |
+| mails for a registration       | 3 an hour per email, 40 a day in total                                  | the same file                                                                   |
+| all mails                      | 100 a day on Resend's free plan                                         | your account at Resend                                                          |
+| API requests                   | 10 a second and 300 a minute per client                                 | `deploy/nginx/conf.d/app-00-limits.conf`, `server/src/http/hardening.ts`        |
+| size of a request              | 16 KB                                                                   | `server/src/http/hardening.ts`                                                  |
+| time for a request             | 30 seconds                                                              | `server/src/http/hardening.ts`                                                  |
+| rows in one answer             | 100                                                                     | `server/src/http/paging.ts`                                                     |
+| size of an upload              | 10 MB, on this route only                                               | `server/src/files/file-limits.ts`, `deploy/nginx/snippets/app-files.conf`       |
+| files per user                 | 200 MB and 1,000 files                                                  | `server/src/files/file-limits.ts`                                               |
+| files in total                 | no upload while less than 1 GB would stay free on the disk              | the same file                                                                   |
+| uploads and downloads          | 30 a minute and 5 at a time per client                                  | `deploy/nginx/conf.d/app-05-files.conf`, `deploy/nginx/snippets/app-files.conf` |
+| todos per user, users in total | none; add one when a project needs it                                   |                                                                                 |
 
-**Expensive work.** Hashing a password takes about 20 MB of memory and much more processor time than any other request. It happens at registration, login, a password change and a reset with a link that works, which is why those have the strictest limits. Everything else is a short query with an index. Work that takes longer than a few seconds, such as an export, should not run inside a request.
+**Expensive work.** Hashing a password takes about 20 MB of memory and much more processor time than any other request. It happens at registration, login, a password change and a reset with a link that works, which is why those have the strictest limits. Everything else is a short query with an index, or a file that is read or written in small parts. Work that takes longer than a few seconds, such as an export, should not run inside a request.
 
 ## Login
 
@@ -91,18 +97,37 @@ There are no roles. Everybody who is logged in has the same rights, over their o
 | log out, change the password  | the logged-in user, also with a temporary password                            |
 | own account (`me`)            | the logged-in user                                                            |
 | todos                         | the user they belong to; those of others answer 404, as if they did not exist |
+| files                         | the user they belong to; those of others answer 404, as if they did not exist |
 | set a password, end sessions  | somebody with access to the server                                            |
 | read the mails that were sent | whoever can log in to your account at Resend; so use a second factor there    |
 
-| Field                               | Read     | Write                                          |
-| ----------------------------------- | -------- | ---------------------------------------------- |
-| todo: `title`                       | its user | its user, when adding it                       |
-| todo: `done`                        | its user | its user                                       |
-| todo: `id`, `createdAt`             | its user | nobody; the server sets them                   |
-| todo: the user it belongs to        | nobody   | nobody; it comes from the login                |
-| account: `id`, `email`, `createdAt` | its user | nobody after the registration                  |
-| account: password hash              | nobody   | through a password change or a reset link only |
-| `created_by`, `updated_by`          | nobody   | nobody; the server sets them                   |
+| Field                                   | Read     | Write                                          |
+| --------------------------------------- | -------- | ---------------------------------------------- |
+| todo: `title`                           | its user | its user, when adding it                       |
+| todo: `done`                            | its user | its user                                       |
+| todo: `id`, `createdAt`                 | its user | nobody; the server sets them                   |
+| todo: the user it belongs to            | nobody   | nobody; it comes from the login                |
+| file: `name`, content                   | its user | its user, when uploading it                    |
+| file: `id`, `type`, `size`, `createdAt` | its user | nobody; the server sets them                   |
+| file: its user, its name on the disk    | nobody   | nobody; the server sets them                   |
+| account: `id`, `email`, `createdAt`     | its user | nobody after the registration                  |
+| account: password hash                  | nobody   | through a password change or a reset link only |
+| `created_by`, `updated_by`              | nobody   | nobody; the server sets them                   |
+
+## Files
+
+Users upload files on the page "Files". Only their owner can reach them.
+
+- **The content decides.** The extension and the first bytes must fit each other and one of the types in `server/src/files/file-types.ts`. The type that the browser sends is ignored. This keeps out HTML and SVG, which can hold scripts. It does not prove that a file is harmless or complete. Before you add a type, think about what opens it; office files can hold macros, and archives can unpack to a huge size.
+- **The name on the disk is random.** No path is ever built from something that a user sent. The name of the user is only in the database, and is never logged.
+- **A file is always a download,** with the type from the database, `Content-Disposition: attachment` and `nosniff`, so a browser never runs one under the address of the app. The page fetches it with the access token, which is never in an address.
+- **Nginx never serves the folder.** `UPLOAD_DIR` is outside the page and the releases, and only the API checks who may have a file.
+- **The size limit is in two places.** Nginx takes 11 MB on this route and 64 KB everywhere else, and the API takes 10 MB. Raise both, and keep the one of Nginx higher. The upload goes to the disk while it arrives, not into memory.
+- **Nothing stays behind.** A refused or broken upload is deleted at once. Every hour, the API deletes files that have had no row in the database for at least an hour, such as those of a deleted user. It only touches names that it made itself. So never use one `UPLOAD_DIR` for two apps or two databases: each would delete the files of the other.
+- **There is no virus scan.** Users only get back their own files. Add one, such as ClamAV, before users can share files.
+- **Pictures keep what the camera wrote into them,** such as the place. Remove that before users can share pictures.
+
+Files stay until their user deletes them, and in the backups for 5 more days. The security log has `upload refused` with the user ID and `type`, `size` or `space`. The error `request failed` with status 507 means that the disk is nearly full: nobody can upload until there is space.
 
 ## Keys
 
@@ -144,6 +169,7 @@ The API itself connects to nothing outside the server, and systemd blocks it. It
 | -------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | secret   | passwords, tokens, keys                        | never logged or put in an address; stored only as a hash, or in a file that few can read; `[redacted]` in log objects |
 | personal | emails, todos, the times of the account        | HTTPS and `no-store`; only for its user; not logged; backups encrypted                                                |
+| personal | files and their names                          | the same; on the disk only the user of the API can read them                                                          |
 | internal | client addresses, user IDs, logs, stack traces | only for administrators; deleted after 14 days; never in an answer to another user                                    |
 | public   | the page and its files                         | `nosniff` and fixed names                                                                                             |
 

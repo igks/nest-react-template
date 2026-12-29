@@ -7,7 +7,7 @@ import { AppModule } from '../src/app.module.js';
 import { loginHeaders } from './support/login-headers.js';
 import { startTestApp } from './support/test-app.js';
 import { TodoEntity } from '../src/todos/todo.entity.js';
-import { encodeCursor } from '../src/todos/todo-cursor.js';
+import { encodeCursor } from '../src/http/paging.js';
 import type { Todo } from '../src/todos/todo.js';
 import { UserEntity } from '../src/users/user.entity.js';
 import { UsersService } from '../src/users/users.service.js';

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { TodoStore } from '../../src/todos/todo-store.js';
-import type { TodoCursor } from '../../src/todos/todo-cursor.js';
+import type { ListPosition } from '../../src/http/paging.js';
 import type { Todo } from '../../src/todos/todo.js';
 
 @Injectable()
@@ -11,7 +11,7 @@ export class InMemoryTodoStore extends TodoStore {
   async list(
     userId: number,
     limit: number,
-    after?: TodoCursor,
+    after?: ListPosition,
   ): Promise<Todo[]> {
     return this.todos
       .filter((todo) => todo.userId === userId)

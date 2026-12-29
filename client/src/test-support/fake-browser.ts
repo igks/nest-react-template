@@ -16,6 +16,7 @@ export class FakeBrowser {
   registerAnswers: Promise<void> = Promise.resolve();
   linkRefusal: { status: number; message: string } | null = null;
   registrationMethod: 'link' | 'password' | 'closed' = 'password';
+  readonly answers = new Map<string, (body: RequestInit['body']) => Response>();
   readonly resetLinkEmails: string[] = [];
   readonly registrationLinkEmails: string[] = [];
   readonly passwordResets: { token: string; newPassword: string }[] = [];
@@ -70,7 +71,13 @@ export class FakeBrowser {
     ) {
       return answer(403, { message: 'Request from another site' });
     }
-    const response = this.respond(path, headers, sentCookie, init.body);
+    const response = this.respond(
+      init.method,
+      path,
+      headers,
+      sentCookie,
+      init.body,
+    );
     await pause();
     if (path === '/api/auth/refresh') {
       await this.refreshAnswers;
@@ -82,6 +89,7 @@ export class FakeBrowser {
   };
 
   private respond(
+    method: string | undefined,
     path: string,
     headers: Headers,
     sentCookie: string | null,
@@ -141,7 +149,8 @@ export class FakeBrowser {
     if (this.limitedTokens.has(token)) {
       return answer(403, { message: 'Change your password first' });
     }
-    return answer(200, { items: [], nextCursor: null });
+    const other = this.answers.get(`${method} ${path}`);
+    return other?.(body) ?? answer(200, { items: [], nextCursor: null });
   }
 
   private sendLink(emails: string[], { email }: { email: string }): Response {

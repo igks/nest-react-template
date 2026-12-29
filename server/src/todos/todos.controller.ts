@@ -20,8 +20,8 @@ import {
 } from '@nestjs/swagger';
 import { CurrentUserId } from '../auth/login.guard.js';
 import { ErrorBody } from '../http/error-filter.js';
+import { ListQuery } from '../http/paging.js';
 import { CreateTodoDto } from './dto/create-todo.dto.js';
-import { ListTodosQuery } from './dto/list-todos.query.js';
 import { UpdateTodoDto } from './dto/update-todo.dto.js';
 import { Todo, TodoPage } from './todo.js';
 import { TodosService } from './todos.service.js';
@@ -40,7 +40,7 @@ export class TodosController {
   @ApiOkResponse({ type: TodoPage })
   list(
     @CurrentUserId() userId: number,
-    @Query() query: ListTodosQuery,
+    @Query() query: ListQuery,
   ): Promise<TodoPage> {
     return this.todos.list(userId, query.limit, query.cursor);
   }

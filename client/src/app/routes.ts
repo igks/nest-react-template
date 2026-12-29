@@ -6,6 +6,7 @@ import { LoginPage } from '../features/auth/LoginPage';
 import { RegisterPage } from '../features/auth/RegisterPage';
 import { ResetPasswordPage } from '../features/auth/ResetPasswordPage';
 import { Authenticated, Unauthenticated } from '../features/auth/SessionGate';
+import { FilesPage } from '../features/files/FilesPage';
 import { TodosPage } from '../features/todos/TodosPage';
 import { ErrorPage } from './ErrorPage';
 import { NotFoundPage } from './NotFoundPage';
@@ -18,6 +19,7 @@ export const routes: RouteObject[] = [
         Component: Authenticated,
         children: [
           { path: '/', Component: TodosPage },
+          { path: '/files', Component: FilesPage },
           { path: '/change-password', Component: ChangePasswordPage },
         ],
       },

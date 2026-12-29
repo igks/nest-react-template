@@ -16,7 +16,7 @@ The others, when you need them:
 | ----------------------------------------- | ---------------------------------------------------------------------- |
 | [simple-deploy.md](docs/simple-deploy.md) | for a test or lab server: build, copy, PM2, Nginx                      |
 | [mail.md](docs/mail.md)                   | when users should be able to reset their password by email             |
-| [backups.md](docs/backups.md)             | daily backups, and how to restore one                                  |
+| [backups.md](docs/backups.md)             | daily backups of the database and the files, and how to restore them   |
 | [reference.md](docs/reference.md)         | when you want to know why something is set the way it is, or change it |
 
 **Is the server ready already?** Then you only need [deploy-app.md](docs/deploy-app.md).

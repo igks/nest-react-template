@@ -45,11 +45,14 @@ export class LoginGuard implements CanActivate {
 }
 
 export const CurrentUserId = createParamDecorator(
-  (_data: unknown, context: ExecutionContext): number => {
-    const userId = userIds.get(context.switchToHttp().getRequest<Request>());
-    if (!userId) {
-      throw new Error('A public route has no current user');
-    }
-    return userId;
-  },
+  (_data: unknown, context: ExecutionContext): number =>
+    userIdOf(context.switchToHttp().getRequest<Request>()),
 );
+
+export function userIdOf(request: Request): number {
+  const userId = userIds.get(request);
+  if (!userId) {
+    throw new Error('A public route has no current user');
+  }
+  return userId;
+}

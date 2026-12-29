@@ -131,6 +131,10 @@ export function migrate(env, action = 'run') {
   );
 }
 
+export function makeUploadFolder() {
+  return mkdtempSync(path.join(work, 'uploads-'));
+}
+
 export function startApi(env) {
   const main = path.join(repoRoot, 'server/dist/main.js');
   start('The API', process.execPath, [main], { env });

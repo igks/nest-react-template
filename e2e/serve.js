@@ -6,6 +6,7 @@ import mysql from 'mysql2/promise';
 import {
   createAccounts,
   freePorts,
+  makeUploadFolder,
   migrate,
   needBuild,
   startApi,
@@ -41,6 +42,7 @@ startApi({
   REGISTRATION_ENABLED: 'true',
   MAIL_ENABLED: 'true',
   EMAIL_VERIFICATION_ENABLED: 'true',
+  UPLOAD_DIR: makeUploadFolder(),
   MAIL_FROM: 'no-reply@example.test',
   MAIL_API_URL: `http://127.0.0.1:${mailPort}`,
   MAIL_API_TOKEN: 'not-a-real-token',

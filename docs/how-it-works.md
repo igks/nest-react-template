@@ -38,7 +38,7 @@ Every `POST` under `/api/auth` must come from the page itself: `Origin` has to e
 
 ### Changing the password
 
-The page is `/change-password`, linked from the todos. `POST /api/auth/change-password` needs an access token, the current password and a different new one. It ends all other sessions of the user and keeps the session of the cookie; without that cookie, it ends all of them. It also ends the open reset links of the user. A wrong current password gives 403.
+The page is `/change-password`, linked from the start page. `POST /api/auth/change-password` needs an access token, the current password and a different new one. It ends all other sessions of the user and keeps the session of the cookie; without that cookie, it ends all of them. It also ends the open reset links of the user. A wrong current password gives 403.
 
 ### A reset link by email
 
@@ -104,6 +104,10 @@ The "Log out" button ends the session on the server and tells all other tabs thr
 
 Forms use React Hook Form with a Zod schema. The schema must fit the generated API type (`satisfies z.ZodType<Schemas['LoginDto']>`), so a changed API fails the type check. The browser checks only simple rules; the server decides. `FormField` in `client/src/components/` links a label, hint and error to its input. `showServerError` in `client/src/lib/form-errors.ts` puts server details that start with a field name next to that field, with the name written as words, and all others above the button. `client/src/lib/zod-config.ts` stops Zod from generating code, which the CSP blocks. It must stay the first import in `client/src/main.tsx`, because Zod reads the setting when a schema is made.
 
+### The page for files
+
+`/files`, linked from the start page, lists the files of the user and has the field for a new one. It checks the size and the extension before it sends anything; the server decides. A download goes through `send` too, because a link cannot carry the access token. The page then hands the file to the browser as a `blob:` address, which needs no change of the Content-Security-Policy.
+
 ### Styling
 
 The page uses Tailwind and shadcn/ui, on Base UI. The components in `client/src/components/ui/` are copies that belong to this repo; add one with `npx shadcn@latest add <name>` in `client/`, preview it first with `--dry-run`, and keep only what a page uses. `field.tsx` has no `FieldSeparator`, so `separator` is not needed. The theme is in `client/src/app/global.css`. It is light only, so `dark:` classes do nothing. Its `--ring` is darker than the shadcn/ui default, so the focus is easy to see. Its `data-*` variants are copied from `shadcn/tailwind.css`, so the `shadcn` package is not needed. No component needs `tw-animate-css` yet; one with `animate-in` classes would. In the client, `@/` stands for `client/src/`.
@@ -125,6 +129,19 @@ The client's types in `client/src/lib/api-schema.ts` are generated from the serv
 | any error           | `{ "statusCode", "message" }`, plus `"details"` for invalid fields |
 
 Every response has an `X-Request-Id` header; the log lines of that request carry the same ID.
+
+### Files
+
+| Route                         | What it does                                                              |
+| ----------------------------- | ------------------------------------------------------------------------- |
+| `POST /api/files`             | takes one file as `multipart/form-data`, in the field `file`              |
+| `GET /api/files`              | the own files in pages, the newest first, with `usedBytes` and `maxBytes` |
+| `GET /api/files/{id}/content` | the file, always as a download                                            |
+| `DELETE /api/files/{id}`      | deletes it for good                                                       |
+
+The files are in `UPLOAD_DIR` under random names; the table `files` has their name, type, size and user. In development that is `uploads/`, in tests `uploads-test/`, and git ignores both. An upload is written as `<random name>.part`, then checked, and only then gets its row and its final name. The row of the user is locked meanwhile, so several uploads at once cannot pass the limit together. An upload is refused with 409 when the user has no space left, 413 when it is too large, 415 for another type, and 507 when the disk is nearly full.
+
+The limits are in `server/src/files/file-limits.ts`, the types in `server/src/files/file-types.ts`; the page has its own copy of both in `client/src/features/files/rules.ts`. Why it works this way is in [security/decisions.md](security/decisions.md#files).
 
 ## The database
 

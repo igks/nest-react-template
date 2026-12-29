@@ -4,18 +4,19 @@ This compares the template with the OWASP Application Security Verification Stan
 
 | Result                     | Number  |
 | -------------------------- | ------- |
-| Met                        | 166     |
-| Not applicable             | 77      |
-| Exception, with the reason | 10      |
+| Met                        | 173     |
+| Not applicable             | 69      |
+| Exception, with the reason | 11      |
 | **Total**                  | **253** |
 
-The topics are short names; the full text of each requirement is in the standard. The files prove the claim: a test where there is one, otherwise the code or the document. "Not applicable" means that the template does not have the feature. **Check those rows again when you add one**, such as uploads, mail or a login through another service.
+The topics are short names; the full text of each requirement is in the standard. The files prove the claim: a test where there is one, otherwise the code or the document. "Not applicable" means that the template does not have the feature. **Check those rows again when you add one**, such as mail or a login through another service.
 
 ## Exceptions
 
 Decide for each project if you accept these:
 
 - **V3.3.3 Cookies: \__Host- prefix**
+- **V5.4.3 Virus scan**
 - **V6.3.3 Second factor**
 - **V7.4.1 Logout ends the session**
 - **V7.5.2 Users see and end their sessions**
@@ -44,7 +45,7 @@ Decide for each project if you accept these:
 | V1.3.1  | 1     | Clean HTML from editors            | Not applicable | Users cannot enter HTML; it is shown as text                                                                                             |
 | V1.3.2  | 1     | No eval                            | Met            | Lint forbids it, and the CSP blocks it. `eslint.config.js`, `e2e/csp.spec.js`                                                            |
 | V1.3.3  | 2     | Clean input for dangerous contexts | Met            | Input reaches only SQL parameters and JSON, with a length limit per field. `server/src/todos/dto/create-todo.dto.ts`                     |
-| V1.3.4  | 2     | Clean SVG                          | Not applicable | No uploads                                                                                                                               |
+| V1.3.4  | 2     | Clean SVG                          | Not applicable | SVG files are refused                                                                                                                    |
 | V1.3.5  | 2     | Clean Markdown and style sheets    | Not applicable | Text is shown as it is                                                                                                                   |
 | V1.3.6  | 2     | No SSRF                            | Not applicable | The API makes no HTTP requests                                                                                                           |
 | V1.3.7  | 2     | Template injection                 | Not applicable | No templates on the server                                                                                                               |
@@ -53,7 +54,7 @@ Decide for each project if you accept these:
 | V1.3.10 | 2     | Format strings                     | Met            | Input is never used as a format; log lines are JSON objects. `server/src/logging/logger.ts`                                              |
 | V1.3.11 | 2     | Mail injection                     | Met            | The mail service gets JSON with one recipient. `server/src/mail/resend-api.spec.ts`                                                      |
 | V1.4.1  | 2     | Memory-safe strings                | Met            | JavaScript is memory-safe                                                                                                                |
-| V1.4.2  | 2     | Integer overflow                   | Met            | IDs and limits are checked as whole numbers in a range. `server/src/todos/dto/list-todos.query.ts`                                       |
+| V1.4.2  | 2     | Integer overflow                   | Met            | IDs and limits are checked as whole numbers in a range. `server/src/http/paging.ts`                                                      |
 | V1.4.3  | 2     | Release memory                     | Met            | JavaScript frees memory by itself                                                                                                        |
 | V1.5.1  | 1     | Safe XML parsers                   | Not applicable | No XML                                                                                                                                   |
 | V1.5.2  | 2     | Safe deserialization               | Met            | Only JSON, into classes that list each field. `server/src/app-setup.ts`                                                                  |
@@ -78,7 +79,7 @@ Decide for each project if you accept these:
 
 | ID     | Level | Topic                            | Result         | Why or where                                                                                                                                                                                                                |
 | ------ | ----- | -------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| V3.2.1 | 1     | No content in the wrong context  | Met            | The API sends JSON only, with `nosniff` and a CSP; there are no uploads. `deploy/nginx/check.js`                                                                                                                            |
+| V3.2.1 | 1     | No content in the wrong context  | Met            | The API sends JSON with `nosniff` and a CSP, and files only as a download with a fixed type. `deploy/nginx/check.js`                                                                                                        |
 | V3.2.2 | 1     | Show text as text                | Met            | React text nodes. `e2e/todos.spec.js`                                                                                                                                                                                       |
 | V3.3.1 | 1     | Cookies: Secure and a prefix     | Met            | `__Secure-refresh`. `server/src/auth/refresh-cookie.ts`, `e2e/login.spec.js`                                                                                                                                                |
 | V3.3.2 | 2     | Cookies: SameSite                | Met            | `Strict`. `e2e/login.spec.js`                                                                                                                                                                                               |
@@ -115,17 +116,17 @@ Decide for each project if you accept these:
 
 ## V5 File Handling
 
-| ID     | Level | Topic                   | Result         | Why or where                            |
-| ------ | ----- | ----------------------- | -------------- | --------------------------------------- |
-| V5.1.1 | 2     | Rules for uploads       | Not applicable | No uploads                              |
-| V5.2.1 | 1     | Size of uploads         | Not applicable | No uploads; bodies are limited to 16 KB |
-| V5.2.2 | 1     | Type of uploads         | Not applicable | No uploads                              |
-| V5.2.3 | 2     | Compressed uploads      | Not applicable | No uploads                              |
-| V5.3.1 | 1     | Uploads are not run     | Not applicable | No uploads                              |
-| V5.3.2 | 1     | File paths from input   | Not applicable | No file path comes from input           |
-| V5.4.1 | 2     | File names in downloads | Not applicable | No downloads                            |
-| V5.4.2 | 2     | Encode file names       | Not applicable | No downloads                            |
-| V5.4.3 | 2     | Virus scan              | Not applicable | No uploads                              |
+| ID     | Level | Topic                   | Result         | Why or where                                                                                                                             |
+| ------ | ----- | ----------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| V5.1.1 | 2     | Rules for uploads       | Met            | `docs/security/decisions.md`, part Files                                                                                                 |
+| V5.2.1 | 1     | Size of uploads         | Met            | 10 MB per file and 200 MB per user; other bodies 16 KB. `server/src/files/file-limits.ts`, `server/test/files.e2e-spec.ts`               |
+| V5.2.2 | 1     | Type of uploads         | Met            | The extension and the content must fit each other. `server/src/files/file-types.ts`                                                      |
+| V5.2.3 | 2     | Compressed uploads      | Not applicable | Archives are refused                                                                                                                     |
+| V5.3.1 | 1     | Uploads are not run     | Met            | Nginx never serves the folder; a file is only sent as a download. `server/src/files/files.controller.ts`                                 |
+| V5.3.2 | 1     | File paths from input   | Met            | The server makes the name on the disk. `server/src/files/upload-folder.ts`                                                               |
+| V5.4.1 | 2     | File names in downloads | Met            | The name is cleaned and sent as `attachment`. `server/src/files/file-name.ts`, `server/test/files.e2e-spec.ts`                           |
+| V5.4.2 | 2     | Encode file names       | Met            | Express encodes it. `server/test/files.e2e-spec.ts`                                                                                      |
+| V5.4.3 | 2     | Virus scan              | **Exception**  | No virus scan. Users only get back their own files; add a scan before they can share files, see `docs/security/decisions.md`, part Files |
 
 ## V6 Authentication
 

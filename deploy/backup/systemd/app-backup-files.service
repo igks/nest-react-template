@@ -1,0 +1,15 @@
+[Unit]
+Description=Encrypted backup of the uploaded files
+After=app-backup.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/srv/app/current/deploy/backup/backup-files.sh
+EnvironmentFile=-/etc/app/backup.env
+TimeoutStartSec=4h
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/backups/app

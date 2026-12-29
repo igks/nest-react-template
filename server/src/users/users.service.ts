@@ -25,6 +25,13 @@ export class UsersService {
     return this.users.findOneBy({ id });
   }
 
+  async lock(id: number): Promise<void> {
+    await this.users.findOneOrFail({
+      where: { id },
+      lock: { mode: 'pessimistic_write' },
+    });
+  }
+
   async create(email: string, passwordHash: string): Promise<number> {
     try {
       const { identifiers } = await this.users.insert({
