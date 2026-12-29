@@ -125,7 +125,7 @@ mail link: APP_ORIGIN/complete-registration#token=...&email=...
 |---|-------|--------|------------|-----------|
 | 1 | The link through the API | DONE | none | gate green; Exit line of §4 |
 | 2 | Registration in the browser | DONE | 1 | gate green; Exit line of §5 |
-| 3 | Guides and the real server | NOT STARTED | 2 | gate green; Exit line of §6 |
+| 3 | Guides and the real server | IN PROGRESS | 2 | gate green; Exit line of §6 |
 
 Do not release before P2-3 is done: until then, `register` still accepts an email without a link.
 
@@ -233,7 +233,7 @@ A task may start when its open decisions have an answer. "Take the defaults" is 
 
 ## 6. Phase 3 — Guides and the real server
 
-- [ ] **P3-1 — Guides**
+- [x] **P3-1 — Guides**
   - Do:
     - `deploy/docs/mail.md`: the new setting and the table of §1, how to turn the verification on and off, and in which order: mail first. Turning mail off means turning the verification off too, or the API does not start; the test of step 5 creates an account too; the events in the log; the daily numbers.
     - `deploy-app.md` and `simple-deploy.md`, at `REGISTRATION_ENABLED`: with open registration, turn mail and the verification on, or anybody can use the address of another person. The first account on a new server is made before mail works, so it is not checked; that is fine for your own.
@@ -312,3 +312,4 @@ A task may start when its open decisions have an answer. "Take the defaults" is 
 | 2026-12-29 | 2 | P2-1 | Approved: page `/complete-registration`, which shares the reading of the link with the reset page. Other tabs of somebody else are logged out, and a tab that waits to renew its login no longer sends its request as the new user. 19 page tests added. Unit 262 + 156, e2e 262, browser 6. |
 | 2026-12-29 | 2 | P2-2 | Approved: `GET /api/auth/registration`, and `/register` in the three forms link, password and closed. The page of the password reset and this one share `LinkRequest.tsx`. The browser tests register with a link now. 5 e2e and 9 page tests added. Unit 262 + 165, e2e 267, browser 6 (twice). |
 | 2026-12-29 | 2 | P2-3 | Approved: with the verification on, `register` without a link answers 400 and makes no account. Browser tests for the whole way and for the refusal. 4 e2e and 2 browser tests added. Unit 262 + 165, e2e 271, browser 8 (twice). Phase close: `npm run deploy:check` passed all 6 parts. |
+| 2026-12-29 | 3 | P3-1 | Approved: the guides for the server say how to update, turn the verification on and off, and what the log shows. The command that adds the route to Nginx was tried on the current file and on the one before this plan. No broken link in 88; `project:setup` works in a copy. |

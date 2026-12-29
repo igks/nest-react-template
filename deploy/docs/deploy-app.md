@@ -91,7 +91,9 @@ In `api.env`, fill in the empty values:
 | `DB_USER` and `DB_NAME` | `app`                                                       |
 | `DB_PASSWORD`           | the password of `app`                                       |
 
-Leave the settings for mail as they are for now; [mail.md](mail.md) turns it on later.
+Leave the settings for mail and `EMAIL_VERIFICATION_ENABLED` as they are for now; [mail.md](mail.md) turns them on later.
+
+**May anybody create an account?** Then turn on mail and the check of new accounts before you tell others about the app, or somebody can register with the address of another person. [mail.md](mail.md#6-check-new-accounts) has the steps. Your own first account is made before that and is not checked, which is fine.
 
 `migration.env` gets these lines:
 
@@ -173,7 +175,7 @@ Run each line once only, and the second one only when that file is there. `app-0
 
 ### Afterwards
 
-- Let users reset their password by email: [mail.md](mail.md).
+- Let users reset their password by email, and check the address of new accounts: [mail.md](mail.md).
 - Turn on [daily backups](backups.md#back-up-every-day). Until then, only releases make one.
 - Let the logs rotate: [server-hardening.md, step 7](server-hardening.md#7-log-rotation).
 - Delete the folder `first`.
@@ -191,7 +193,7 @@ scp app.tar.gz your-server:
 sudo /srv/app/current/deploy/release/release.sh app.tar.gz
 ```
 
-**Does `/etc/app/api.env` have no `MAIL_ENABLED` yet?** Add the settings for mail first, as in [mail.md](mail.md#update-a-server-that-runs-already), or the new release does not start.
+**Does `/etc/app/api.env` have no `EMAIL_VERIFICATION_ENABLED` yet?** Add the missing settings first, as in [mail.md](mail.md#update-a-server-that-runs-already), or the new release does not start.
 
 The script installs the packages, makes a backup, migrates, switches `current` and restarts the API. Then it waits until `/api/health/ready` answers from the new folder. If that takes longer than 60 seconds, it switches back to the release before and restarts that one. If anything fails before the switch, the running API is not touched. A failed release is removed.
 

@@ -87,6 +87,8 @@ In production, `HOST`, `PORT`, `APP_ORIGIN` (with `https`), `ACCESS_TOKEN_KEY`, 
 
 With `MAIL_ENABLED=true`, the API sends mail through [Resend](https://resend.com). `npm run mail:catch` takes the place of Resend on your own computer: it shows each mail in the terminal and sends nothing. With `-- --fail` it refuses every mail, to try what happens then. `.env.example` has the settings for both, and [`deploy/docs/mail.md`](deploy/docs/mail.md) the steps for a server.
 
+With `EMAIL_VERIFICATION_ENABLED=true` as well, a new account needs a link by email. It needs `MAIL_ENABLED=true`, or the API does not start. With mail on and this off, only the password reset sends mails.
+
 ## Checks
 
 ```bash
