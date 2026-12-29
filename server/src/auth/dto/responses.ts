@@ -21,3 +21,14 @@ export class Account {
   @ApiProperty()
   createdAt!: Date;
 }
+
+const registrationMethods = ['link', 'password', 'closed'] as const;
+
+export class Registration {
+  @ApiProperty({
+    enum: registrationMethods,
+    description:
+      'link: ask for a link by email first; password: register at once',
+  })
+  method!: (typeof registrationMethods)[number];
+}

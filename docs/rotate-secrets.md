@@ -27,7 +27,7 @@ Only when mail is turned on. Whoever has the key can send mails in the name of y
 2. Put it in `MAIL_API_TOKEN` in `/etc/app/api.env`, and run `app_pm2 restart app-api`.
 3. Ask for a reset link for your own account. When the mail has arrived, delete the old key at Resend.
 
-**After a leak, delete the old key first.** Until the new one is in place, no mails go out. Then look at Resend for mails that you did not send. If somebody got into the account at Resend itself, change its password and end its sessions there, and delete all its keys. The mails there hold reset links, which work for 10 minutes.
+**After a leak, delete the old key first.** Until the new one is in place, no mails go out. Then look at Resend for mails that you did not send. If somebody got into the account at Resend itself, change its password and end its sessions there, and delete all its keys. The mails there hold reset and registration links, which work for 10 minutes.
 
 ## The backup key
 

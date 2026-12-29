@@ -5,45 +5,51 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
 import { showServerError } from '@/lib/form-errors';
-import { requestResetLink } from '@/lib/session';
-import { forgotPasswordSchema } from './schemas';
+import { completeRegistrationSchema } from './schemas';
 
 interface Props {
   email: string;
-  onSent: (email: string) => void;
+  onSubmit: (password: string) => Promise<void>;
 }
 
-export function ForgotPasswordForm({ email, onSent }: Props) {
+export function CompleteRegistrationForm({ email, onSubmit }: Props) {
   const {
     register,
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
   } = useForm({
-    resolver: zodResolver(forgotPasswordSchema),
-    defaultValues: { email },
+    resolver: zodResolver(completeRegistrationSchema),
+    defaultValues: { password: '' },
   });
 
-  const submit = handleSubmit(async (request) => {
+  const submit = handleSubmit(async ({ password }) => {
     try {
-      await requestResetLink(request);
-      onSent(request.email);
+      await onSubmit(password);
     } catch (error) {
-      showServerError(error, ['email'], setError);
+      showServerError(error, ['password'], setError);
     }
   });
 
   return (
     <form className="w-full" noValidate onSubmit={submit}>
       <FieldGroup>
+        <p className="break-words">Create the account for {email}.</p>
         <FormField
           label="Email"
           type="email"
           autoComplete="username"
+          readOnly
+          value={email}
+        />
+        <FormField
+          label="Password"
+          type="password"
+          autoComplete="new-password"
           required
-          hint="We send you a link to choose a new password."
-          error={errors.email?.message}
-          {...register('email')}
+          hint="12 to 128 characters. A few unrelated words work well."
+          error={errors.password?.message}
+          {...register('password')}
         />
         {errors.root?.server?.message && (
           <Alert variant="destructive">
@@ -51,7 +57,7 @@ export function ForgotPasswordForm({ email, onSent }: Props) {
           </Alert>
         )}
         <Button type="submit" disabled={isSubmitting}>
-          Send the link
+          Create account
         </Button>
       </FieldGroup>
     </form>

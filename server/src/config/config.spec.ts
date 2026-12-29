@@ -29,6 +29,7 @@ const production = {
   DB_SOCKET: '/run/some.sock',
   REGISTRATION_ENABLED: 'false',
   MAIL_ENABLED: 'false',
+  EMAIL_VERIFICATION_ENABLED: 'false',
 };
 const mail = {
   MAIL_ENABLED: 'true',
@@ -62,6 +63,7 @@ describe('configuration', () => {
       appOrigin: 'http://127.0.0.1:5000',
       accessTokenKeys: [accessTokenKey],
       registrationEnabled: true,
+      emailVerificationEnabled: false,
       mail: null,
       database: {
         username: 'someone',
@@ -92,6 +94,7 @@ describe('configuration', () => {
       'ACCESS_TOKEN_KEY',
       'REGISTRATION_ENABLED',
       'MAIL_ENABLED',
+      'EMAIL_VERIFICATION_ENABLED',
       'DB_HOST',
       'DB_PORT',
       'DB_USER',
@@ -235,6 +238,80 @@ describe('configuration', () => {
       const message = errorFor({ ...development, ...mail, [name]: value });
       expect(message).toContain(name);
       expect(message).not.toContain(value);
+    });
+  });
+
+  describe('email verification', () => {
+    const localMail = { ...mail, MAIL_API_URL: 'http://127.0.0.1:3011' };
+    const verification = { EMAIL_VERIFICATION_ENABLED: 'true' };
+    const environments = [development, production];
+
+    it.each(environments)('can be on with mail in $NODE_ENV', (env) => {
+      const config = read({ ...env, ...localMail, ...verification });
+      expect(config.emailVerificationEnabled).toBe(true);
+      expect(config.mail).not.toBeNull();
+    });
+
+    it.each(environments)('can be off with mail in $NODE_ENV', (env) => {
+      const off = { EMAIL_VERIFICATION_ENABLED: 'false' };
+      const config = read({ ...env, ...localMail, ...off });
+      expect(config.emailVerificationEnabled).toBe(false);
+      expect(config.mail).not.toBeNull();
+    });
+
+    it.each(environments)('can be off without mail in $NODE_ENV', (env) => {
+      const off = {
+        MAIL_ENABLED: 'false',
+        EMAIL_VERIFICATION_ENABLED: 'false',
+      };
+      const config = read({ ...env, ...off });
+      expect(config.emailVerificationEnabled).toBe(false);
+      expect(config.mail).toBeNull();
+    });
+
+    it.each(environments)('is refused without mail in $NODE_ENV', (env) => {
+      const settings = { ...env, MAIL_ENABLED: 'false', ...verification };
+      expect(errorFor(settings)).toBe(
+        'Invalid configuration: EMAIL_VERIFICATION_ENABLED can only be true when MAIL_ENABLED is true',
+      );
+    });
+
+    it('is refused when MAIL_ENABLED is not set', () => {
+      expect(errorFor({ ...development, ...verification })).toContain(
+        'EMAIL_VERIFICATION_ENABLED can only be true when MAIL_ENABLED is true',
+      );
+    });
+
+    it.each([undefined, ''])('is off in development when it is %j', (value) => {
+      const env = { ...development, EMAIL_VERIFICATION_ENABLED: value };
+      expect(read(env).emailVerificationEnabled).toBe(false);
+    });
+
+    it.each([undefined, ''])('is required in production, not %j', (value) => {
+      const env = { ...production, EMAIL_VERIFICATION_ENABLED: value };
+      expect(errorFor(env)).toBe(
+        'Invalid configuration: EMAIL_VERIFICATION_ENABLED is missing',
+      );
+    });
+
+    it('refuses another value without showing it', () => {
+      const env = { ...development, EMAIL_VERIFICATION_ENABLED: 'yes' };
+      expect(errorFor(env)).toBe(
+        'Invalid configuration: EMAIL_VERIFICATION_ENABLED must be true or false',
+      );
+    });
+
+    it('is listed together with other errors', () => {
+      const message = errorFor({ ...development, ...verification, PORT: '0' });
+      expect(message).toContain('PORT must be');
+      expect(message).toContain('EMAIL_VERIFICATION_ENABLED can only be');
+    });
+
+    it('does not blame the verification for a wrong mail setting', () => {
+      const env = { ...development, ...localMail, ...verification };
+      const message = errorFor({ ...env, MAIL_FROM: 'wrong' });
+      expect(message).toContain('MAIL_FROM');
+      expect(message).not.toContain('EMAIL_VERIFICATION_ENABLED');
     });
   });
 

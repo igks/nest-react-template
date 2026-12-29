@@ -4,7 +4,7 @@ import { expect, test as base } from '@playwright/test';
 
 const expectedRefusal = /^Failed to load resource: .* status of (401|429)/;
 const passwordRoutes =
-  /\/api\/auth\/(login|register|forgot-password|reset-password)$/;
+  /\/api\/auth\/(login|register|registration-link|forgot-password|reset-password)$/;
 
 export const test = base.extend({
   browserErrors: [
@@ -59,10 +59,35 @@ export function behindTheScenes(page, what) {
   return page.request.get(`http://127.0.0.1:${port}/${what}`);
 }
 
+export async function linkMailedTo(page, email, pathname) {
+  const link = new RegExp(`^https:\\S+${pathname}#token=\\S+$`, 'm');
+  let found;
+  await expect(async () => {
+    const mails = await (await behindTheScenes(page, 'mails')).json();
+    found = mails
+      .filter(({ to }) => to.includes(email))
+      .map(({ text }) => link.exec(text)?.[0])
+      .find(Boolean);
+    expect(found).toBeDefined();
+  }).toPass({ timeout: 10_000 });
+  return found;
+}
+
 export async function register(page) {
   const account = newAccount();
   await page.goto('/register');
-  await submit(page, 'Create account', account);
+  await page.getByLabel('Email').fill(account.email);
+  await press(page, 'Send the link');
+  const link = await linkMailedTo(
+    page,
+    account.email,
+    '/complete-registration',
+  );
+  await page.goto(link);
+  await expect(page).toHaveURL('/complete-registration');
+  await page.getByLabel('Password').fill(account.password);
+  await press(page, 'Create account');
   await expect(startPage(page)).toBeVisible();
-  return account;
+  const secrets = new URLSearchParams(new URL(link).hash.slice(1));
+  return { ...account, token: secrets.get('token') };
 }

@@ -31,12 +31,12 @@ A `location` with its own `add_header` loses the headers of the server around it
 
 ### Limits
 
-| Requests                                         | Per client            | At once  |
-| ------------------------------------------------ | --------------------- | -------- |
-| `login`, `register` and the routes for passwords | 10 a minute, together | 5 more   |
-| everything in `/api/`, including those           | 10 a second           | 20 more  |
-| the page and its files                           | 50 a second           | 100 more |
-| open connections; with HTTP/2, open requests     | 50 at a time          | none     |
+| Requests                                                   | Per client            | At once  |
+| ---------------------------------------------------------- | --------------------- | -------- |
+| `login`, `register` and the routes for passwords and links | 10 a minute, together | 5 more   |
+| everything in `/api/`, including those                     | 10 a second           | 20 more  |
+| the page and its files                                     | 50 a second           | 100 more |
+| open connections; with HTTP/2, open requests               | 50 at a time          | none     |
 
 A client is one IPv4 address or one IPv6 /64, so people behind one office or mobile address share these limits. Requests over a limit get 429, from `/api/` as JSON and with `Retry-After`. The rates are in `app-00-limits.conf`, the rest is in `app-20-https.conf`.
 

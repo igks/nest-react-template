@@ -1,5 +1,6 @@
 import type { RouteObject } from 'react-router';
 import { ChangePasswordPage } from '../features/auth/ChangePasswordPage';
+import { CompleteRegistrationPage } from '../features/auth/CompleteRegistrationPage';
 import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage';
 import { LoginPage } from '../features/auth/LoginPage';
 import { RegisterPage } from '../features/auth/RegisterPage';
@@ -28,6 +29,7 @@ export const routes: RouteObject[] = [
           { path: '/forgot-password', Component: ForgotPasswordPage },
         ],
       },
+      { path: '/complete-registration', Component: CompleteRegistrationPage },
       { path: '/reset-password', Component: ResetPasswordPage },
       { path: '*', Component: NotFoundPage },
     ],

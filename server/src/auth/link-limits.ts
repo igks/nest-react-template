@@ -1,5 +1,5 @@
-import { Injectable } from '@nestjs/common';
 import { ipKeyGenerator } from 'express-rate-limit';
+import type { AppConfig } from '../config/app-config.js';
 import { TooManyAttempts } from '../http/too-many-attempts.js';
 import { ExpiringMap } from './expiring-map.js';
 
@@ -8,7 +8,14 @@ const minute = 60 * second;
 const hour = 60 * minute;
 const maxRequestsPerIp = 20;
 const maxMailsPerAccount = 3;
-const maxMailsPerDay = 80;
+
+export const maxRegistrationMailsPerDay = 40;
+
+export function maxResetMailsPerDay({
+  emailVerificationEnabled,
+}: AppConfig): number {
+  return emailVerificationEnabled ? 40 : 80;
+}
 
 export type MailStart =
   | { allowed: true; finished: (sent: boolean) => void }
@@ -20,14 +27,15 @@ export type MailStart =
         | 'daily limit of all accounts';
     };
 
-@Injectable()
-export class ResetLinkLimits {
+export class LinkLimits {
   private readonly requests = new ExpiringMap<{ count: number; end: number }>(
     hour,
   );
   private readonly mailTimes = new ExpiringMap<number[]>(hour);
-  private readonly underWay = new Set<number>();
+  private readonly underWay = new Set<string>();
   private today = { date: '', mails: 0 };
+
+  constructor(private readonly maxMailsPerDay: number) {}
 
   countRequest(ip: string): void {
     const key = ipKeyGenerator(ip, 64);
@@ -44,40 +52,37 @@ export class ResetLinkLimits {
     this.requests.set(key, { count: count + 1, end });
   }
 
-  startMail(userId: number): MailStart {
-    if (this.underWay.has(userId)) {
+  startMail(key: string): MailStart {
+    if (this.underWay.has(key)) {
       return { allowed: false, reason: 'another mail is under way' };
     }
-    if (this.recentMails(userId).length >= maxMailsPerAccount) {
+    if (this.recentMails(key).length >= maxMailsPerAccount) {
       return { allowed: false, reason: 'limit of the account' };
     }
     const date = new Date(Date.now()).toISOString().slice(0, 10);
     if (this.today.date !== date) {
       this.today = { date, mails: 0 };
     }
-    if (this.today.mails >= maxMailsPerDay) {
+    if (this.today.mails >= this.maxMailsPerDay) {
       return { allowed: false, reason: 'daily limit of all accounts' };
     }
 
     this.today.mails++;
-    this.underWay.add(userId);
+    this.underWay.add(key);
     return {
       allowed: true,
       finished: (sent) => {
-        this.underWay.delete(userId);
+        this.underWay.delete(key);
         if (sent) {
-          this.mailTimes.set(String(userId), [
-            ...this.recentMails(userId),
-            Date.now(),
-          ]);
+          this.mailTimes.set(key, [...this.recentMails(key), Date.now()]);
         }
       },
     };
   }
 
-  private recentMails(userId: number): number[] {
+  private recentMails(key: string): number[] {
     const since = Date.now() - hour;
-    const times = this.mailTimes.get(String(userId)) ?? [];
+    const times = this.mailTimes.get(key) ?? [];
     return times.filter((time) => time > since);
   }
 }

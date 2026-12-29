@@ -1,5 +1,11 @@
 import { vi } from 'vitest';
 
+interface Registration {
+  email: string;
+  password: string;
+  token?: string;
+}
+
 export class FakeBrowser {
   cookie: string | null = null;
   online = true;
@@ -7,9 +13,13 @@ export class FakeBrowser {
   acceptAccessTokens = true;
   temporaryPassword = false;
   refreshAnswers: Promise<void> = Promise.resolve();
-  resetLinkRefusal: { status: number; message: string } | null = null;
+  registerAnswers: Promise<void> = Promise.resolve();
+  linkRefusal: { status: number; message: string } | null = null;
+  registrationMethod: 'link' | 'password' | 'closed' = 'password';
   readonly resetLinkEmails: string[] = [];
+  readonly registrationLinkEmails: string[] = [];
   readonly passwordResets: { token: string; newPassword: string }[] = [];
+  readonly registrations: Registration[] = [];
   readonly requests: string[] = [];
   private current: string | null = null;
   private count = 0;
@@ -53,13 +63,20 @@ export class FakeBrowser {
     if (!this.online) {
       throw new TypeError('Failed to fetch');
     }
-    if (path.startsWith('/api/auth/') && headers.get('X-CSRF') !== '1') {
+    if (
+      init.method === 'POST' &&
+      isAuth(path) &&
+      headers.get('X-CSRF') !== '1'
+    ) {
       return answer(403, { message: 'Request from another site' });
     }
     const response = this.respond(path, headers, sentCookie, init.body);
     await pause();
     if (path === '/api/auth/refresh') {
       await this.refreshAnswers;
+    }
+    if (path === '/api/auth/register') {
+      await this.registerAnswers;
     }
     return response;
   };
@@ -78,21 +95,16 @@ export class FakeBrowser {
         this.logIn();
         return this.newAccessToken();
       case '/api/auth/register':
-        if (String(body).includes('123456789012')) {
-          return answer(400, {
-            message: 'Validation failed',
-            details: ['password is too common'],
-          });
-        }
-        this.logIn();
-        return this.newAccessToken();
+        return this.register(JSON.parse(String(body)));
       case '/api/auth/forgot-password':
-        if (this.resetLinkRefusal) {
-          const { status, message } = this.resetLinkRefusal;
-          return answer(status, { message });
-        }
-        this.resetLinkEmails.push(JSON.parse(String(body)).email);
-        return new Response(null, { status: 202 });
+        return this.sendLink(this.resetLinkEmails, JSON.parse(String(body)));
+      case '/api/auth/registration':
+        return answer(200, { method: this.registrationMethod });
+      case '/api/auth/registration-link':
+        return this.sendLink(
+          this.registrationLinkEmails,
+          JSON.parse(String(body)),
+        );
       case '/api/auth/reset-password':
         return this.resetPassword(JSON.parse(String(body)));
       case '/api/auth/refresh':
@@ -132,6 +144,35 @@ export class FakeBrowser {
     return answer(200, { items: [], nextCursor: null });
   }
 
+  private sendLink(emails: string[], { email }: { email: string }): Response {
+    if (this.linkRefusal) {
+      const { status, message } = this.linkRefusal;
+      return answer(status, { message });
+    }
+    emails.push(email);
+    return new Response(null, { status: 202 });
+  }
+
+  private register(registration: Registration): Response {
+    if (registration.password === '123456789012') {
+      return answer(400, {
+        message: 'Validation failed',
+        details: ['password is too common'],
+      });
+    }
+    if (registration.token === 'used') {
+      return answer(400, {
+        message: 'This link no longer works. Ask for a new one.',
+      });
+    }
+    if (registration.email.startsWith('taken')) {
+      return answer(409, { message: 'This email already has an account' });
+    }
+    this.registrations.push(registration);
+    this.logIn();
+    return this.newAccessToken();
+  }
+
   private resetPassword(reset: {
     token: string;
     newPassword: string;
@@ -162,6 +203,10 @@ export class FakeBrowser {
     }
     return answer(200, { accessToken, mustChangePassword });
   }
+}
+
+function isAuth(path: string): boolean {
+  return path.startsWith('/api/auth/');
 }
 
 function pause(): Promise<void> {
@@ -199,7 +244,7 @@ function fakeLocks() {
   return {
     request<T>(_name: string, action: () => Promise<T>): Promise<T> {
       const result = last.then(action);
-      last = result.catch(() => {});
+      last = result.catch(() => {}).then(pause);
       return result;
     },
   };

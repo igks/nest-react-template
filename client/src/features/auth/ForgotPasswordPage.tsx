@@ -1,27 +1,19 @@
-import { useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { PageCard } from '@/components/PageCard';
-import { useBoolean } from '@/hooks/useBoolean';
-import { ForgotPasswordForm } from './ForgotPasswordForm';
-import { ResetLinkSent } from './ResetLinkSent';
+import { requestResetLink } from '@/lib/session';
+import { LinkRequest } from './LinkRequest';
+
+const texts = {
+  hint: 'We send you a link to choose a new password.',
+  sent: 'If this email has an account, a link is on its way. It works for 10 minutes. Check your spam folder too.',
+  sentAgain: 'If there is an account, another link is coming.',
+};
 
 export function ForgotPasswordPage() {
   const { state } = useLocation();
-  const [email, setEmail] = useState('');
-  const sent = useBoolean();
-
-  function showSent(sentTo: string) {
-    setEmail(sentTo);
-    sent.setTrue();
-  }
-
   return (
     <PageCard title="Forgot your password?">
-      {sent.value ? (
-        <ResetLinkSent email={email} onOtherEmail={sent.setFalse} />
-      ) : (
-        <ForgotPasswordForm email={email} onSent={showSent} />
-      )}
+      <LinkRequest texts={texts} onRequest={requestResetLink} />
       <Link to="/login" state={state} className="underline underline-offset-4">
         Back to the login
       </Link>

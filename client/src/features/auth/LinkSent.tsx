@@ -4,17 +4,19 @@ import { Button } from '@/components/ui/button';
 import { useBoolean } from '@/hooks/useBoolean';
 import { useCountdown } from '@/hooks/useCountdown';
 import { serverErrorMessage } from '@/lib/form-errors';
-import { requestResetLink } from '@/lib/session';
+import type { LinkTexts } from './LinkRequest';
 
 const maxRequests = 3;
 const secondsBetweenRequests = 60;
 
 interface Props {
   email: string;
+  texts: LinkTexts;
+  onRequest: (request: { email: string }) => Promise<void>;
   onOtherEmail: () => void;
 }
 
-export function ResetLinkSent({ email, onOtherEmail }: Props) {
+export function LinkSent({ email, texts, onRequest, onOtherEmail }: Props) {
   const [requests, setRequests] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const sending = useBoolean();
@@ -24,7 +26,7 @@ export function ResetLinkSent({ email, onOtherEmail }: Props) {
   async function sendAgain() {
     sending.setTrue();
     try {
-      await requestResetLink({ email });
+      await onRequest({ email });
       setError(null);
       setRequests(requests + 1);
       restart();
@@ -37,17 +39,14 @@ export function ResetLinkSent({ email, onOtherEmail }: Props) {
   return (
     <>
       <Alert role="status">
-        <AlertDescription>
-          If this email has an account, a link is on its way. It works for 10
-          minutes. Check your spam folder too.
-        </AlertDescription>
+        <AlertDescription>{texts.sent}</AlertDescription>
       </Alert>
       {error && (
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
-      <p role="status">{progress(requests, secondsLeft)}</p>
+      <p role="status">{progress(requests, secondsLeft, texts.sentAgain)}</p>
       <div className="flex flex-wrap items-center gap-2">
         {canSendAgain && (
           <Button
@@ -72,12 +71,16 @@ export function ResetLinkSent({ email, onOtherEmail }: Props) {
   );
 }
 
-function progress(requests: number, secondsLeft: number): string {
+function progress(
+  requests: number,
+  secondsLeft: number,
+  sentAgain: string,
+): string {
   if (requests >= maxRequests) {
     return 'No mail? Check your spam folder and the address, or try again in an hour.';
   }
   if (secondsLeft === 0) {
     return 'You can send it again now.';
   }
-  return requests > 1 ? 'If there is an account, another link is coming.' : '';
+  return requests > 1 ? sentAgain : '';
 }

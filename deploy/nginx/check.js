@@ -473,6 +473,7 @@ async function checkLimits() {
     ['change-password', '/api/auth/change-password'],
     ['forgot-password', '/api/auth/forgot-password'],
     ['reset-password', '/api/auth/reset-password'],
+    ['registration-link', '/api/auth/registration-link'],
   ]) {
     await check(`${name} does not avoid that limit`, async () => {
       isLimited(await post('127.0.0.2', url, headers));
@@ -611,5 +612,6 @@ function readApiEnv() {
     APP_ORIGIN: `https://${domain}:${ports.https}`,
     REGISTRATION_ENABLED: 'true',
     MAIL_ENABLED: 'false',
+    EMAIL_VERIFICATION_ENABLED: 'false',
   };
 }

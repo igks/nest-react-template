@@ -8,6 +8,14 @@ What the parts of this template do, and where to change them. The security rules
 
 Anyone can create an account unless `REGISTRATION_ENABLED` is `false`; `POST /api/auth/register` then answers 403. Passwords have 12 to 128 characters and may not be on the list of common passwords in `server/src/auth/common-passwords.txt`, or consist mostly of the words in `server/src/auth/context-words.ts`, such as the name of the app.
 
+With `EMAIL_VERIFICATION_ENABLED=true`, `POST /api/auth/registration-link` with an email sends a link to that address and always answers 202. The link works for 10 minutes, and the database has only the hash of its token. If the email has an account already, the mail says so and has no link to register. `POST /api/auth/register` then takes the `token` of the link next to the email and the password, creates the account and logs in. A link works once, and only for the email it was sent to; using it ends the other links of that email. A missing, used, expired or unknown link, or one for another email, gives 400, always with the same message. A refused password does not use up the link.
+
+`/register` first asks `GET /api/auth/registration`, which answers `link`, `password` or `closed`. With `link` the page has only a field for the email, and then says the same for every email, with "Send again" as on the page of the password reset. With `password` it asks for the email and the password at once, and nobody checks the address.
+
+The link opens `/complete-registration`. Like the page of a [reset link](#a-reset-link-by-email), it takes the token and the email out of the address and the history at once, and sends nothing until the user submits. Afterwards the user is logged in. If somebody else was logged in in this browser, their other tabs show the login page, so no tab mixes two accounts.
+
+The setting needs `MAIL_ENABLED=true`; without it, the API does not start. With it off, `POST /api/auth/register` ignores a `token`, and answers 409 for an email that has an account. Turning it on later does not check the accounts that exist already.
+
 ### Login limits
 
 After 5 failed logins for one account, or 20 from one IP (an IPv6 /64 counts as one), every further failure adds a delay: 1 second, then 2, 4 and so on, up to 1 minute per account and 15 minutes per IP. During a delay, `POST /api/auth/login` answers 429 with the seconds to wait in `Retry-After`, also for the right password and for an unknown email. A login resets the count of the account; an hour without attempts resets both. An IP that logged in to the account in the last 30 days has its own count, so failures from elsewhere cannot keep its owner out. The counts are in memory: they work for one API process, and a restart clears them.
@@ -22,7 +30,7 @@ A login ends after 7 days without use, and after 30 days at most. The API delete
 
 ### Login by default
 
-Every API route needs an access token unless it is marked with `@Public()` from `server/src/auth/public.ts`. The public routes are `register`, `login`, `refresh`, `forgot-password`, `reset-password` and the health checks; an e2e test fails when another route answers without a login. `refresh` checks the session cookie instead.
+Every API route needs an access token unless it is marked with `@Public()` from `server/src/auth/public.ts`. The public routes are `register`, `login`, `refresh`, `forgot-password`, `reset-password`, `registration`, `registration-link` and the health checks; an e2e test fails when another route answers without a login. `refresh` checks the session cookie instead.
 
 ### Requests from other sites
 
@@ -36,7 +44,9 @@ The page is `/change-password`, linked from the todos. `POST /api/auth/change-pa
 
 With `MAIL_ENABLED=true`, `POST /api/auth/forgot-password` with an email always answers 202, before the API looks for an account. If there is one, it gets a mail with a link right away. The link works for 10 minutes. Its token comes after `#`, so the browser never sends it to a server as part of an address; the database has only its SHA-256 hash. With mail turned off, the answer is 403.
 
-When the mail service fails, the API tries again after 2, 4, 8 and 16 seconds and stops within a minute. The answer cannot say so, because that would show that the account exists; the log has `mail given up`. The limits are in `server/src/auth/reset-link-limits.ts`: 3 mails an hour per account and 80 a day for the whole app, both without telling the user, and 20 requests an hour per IP, then 429. They are in memory, like the login limits. The 80 fit the free plan of Resend, which sends 100 mails a day; raise the number together with your plan.
+When the mail service fails, the API tries again after 2, 4, 8 and 16 seconds and stops within a minute. The answer cannot say so, because that would show that the account exists; the log has `mail given up`. The limits are in `server/src/auth/link-limits.ts`: 3 mails an hour per account and 80 a day for the whole app, both without telling the user, and 20 requests an hour per IP, then 429. They are in memory, like the login limits. With email verification on, the 80 become 40, and registration has 40 of its own. That fits the free plan of Resend, which sends 100 mails a day; raise the numbers together with your plan.
+
+Both kinds of link share `server/src/auth/link-requests.ts`: it answers first, then counts, sends and logs.
 
 The page is `/forgot-password`, linked from the login page. After a request it says the same for every email. "Send again" can be used after 60 seconds, when the API has stopped trying, and at most twice, because an account gets 3 mails an hour. With mail turned off the link is still there, and the page shows the message of the 403.
 

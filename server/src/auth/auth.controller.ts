@@ -27,13 +27,15 @@ import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { ForgotPasswordDto } from './dto/forgot-password.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
+import { RegistrationLinkDto } from './dto/registration-link.dto.js';
 import { ResetPasswordDto } from './dto/reset-password.dto.js';
-import { AccessTokenBody, Account } from './dto/responses.js';
+import { AccessTokenBody, Account, Registration } from './dto/responses.js';
 import { ForgotPasswordService } from './forgot-password.service.js';
 import { CurrentUserId } from './login.guard.js';
 import { Public } from './public.js';
 import { RefreshGuard, RefreshToken } from './refresh.guard.js';
 import { RefreshCookie } from './refresh-cookie.js';
+import { RegistrationLinkService } from './registration-link.service.js';
 import { ResetPasswordService } from './reset-password.service.js';
 import { SameOrigin } from './same-origin.js';
 import { AllowTemporaryPassword } from './temporary-password.js';
@@ -43,11 +45,36 @@ import { AllowTemporaryPassword } from './temporary-password.js';
 export class AuthController {
   constructor(
     private readonly auth: AuthService,
+    private readonly registrationLinks: RegistrationLinkService,
     private readonly forgotPasswords: ForgotPasswordService,
     private readonly resetPasswords: ResetPasswordService,
     private readonly accessTokens: AccessTokens,
     private readonly cookie: RefreshCookie,
   ) {}
+
+  @Get('registration')
+  @Public()
+  @Header('Cache-Control', 'no-store')
+  @ApiOkResponse({ type: Registration })
+  registration(): Registration {
+    return this.auth.registration();
+  }
+
+  @Post('registration-link')
+  @Public()
+  @SameOrigin()
+  @HttpCode(HttpStatus.ACCEPTED)
+  @Header('Cache-Control', 'no-store')
+  @ApiAcceptedResponse({
+    description:
+      'A mail is on its way: a link to register, or a note that this email has an account',
+  })
+  sendRegistrationLink(
+    @Body() { email }: RegistrationLinkDto,
+    @Ip() ip: string,
+  ): void {
+    this.registrationLinks.request(email, ip);
+  }
 
   @Post('register')
   @Public()
@@ -55,13 +82,14 @@ export class AuthController {
   @Header('Cache-Control', 'no-store')
   @ApiCreatedResponse({ type: AccessTokenBody })
   async register(
-    @Body() { email, password }: RegisterDto,
+    @Body() { email, password, token }: RegisterDto,
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<AccessTokenBody> {
     const session = await this.auth.register(
       email,
       password,
+      token,
       this.cookie.read(request),
     );
     return this.answer(response, session);

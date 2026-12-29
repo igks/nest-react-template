@@ -57,6 +57,7 @@ describe('CSRF protection with MySQL', () => {
     'logout-all',
     'refresh',
     'register',
+    'registration-link',
     'reset-password',
   ];
 
@@ -84,6 +85,7 @@ describe('CSRF protection with MySQL', () => {
         'forgot-password': { email },
         'reset-password': { token: 'unknown', newPassword: randomUUID() },
         register: { email: newcomer, password },
+        'registration-link': { email: newcomer },
         'change-password': {
           currentPassword: password,
           newPassword: randomUUID(),

@@ -188,6 +188,7 @@ function apiSettings() {
     APP_ORIGIN: 'https://app.localhost',
     REGISTRATION_ENABLED: 'true',
     MAIL_ENABLED: 'false',
+    EMAIL_VERIFICATION_ENABLED: 'false',
     MAIL_API_TOKEN: randomBytes(16).toString('hex'),
     ACCESS_TOKEN_KEY: randomBytes(32).toString('base64'),
   };

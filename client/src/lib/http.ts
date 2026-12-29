@@ -42,3 +42,11 @@ export async function request(
   }
   return response;
 }
+
+export function isLinkRefused(error: unknown): error is HttpError {
+  return (
+    error instanceof HttpError &&
+    error.status === 400 &&
+    error.details.length === 0
+  );
+}

@@ -6,6 +6,8 @@ import { SessionStatus } from './session-status';
 
 type Schemas = components['schemas'];
 
+export type RegistrationMethod = Schemas['Registration']['method'];
+
 const loggedOutMessage = 'logged-out';
 
 let status: SessionStatus = SessionStatus.Loading;
@@ -33,8 +35,30 @@ export function logIn(credentials: Schemas['LoginDto']): Promise<void> {
   return startSession('login', credentials);
 }
 
+export async function loadRegistrationMethod(): Promise<RegistrationMethod> {
+  const response = await send('/auth/registration');
+  const { method } = (await response.json()) as Schemas['Registration'];
+  return method;
+}
+
+export async function requestRegistrationLink(
+  request: Schemas['RegistrationLinkDto'],
+): Promise<void> {
+  await postAuth('registration-link', request);
+}
+
 export function register(account: Schemas['RegisterDto']): Promise<void> {
   return startSession('register', account);
+}
+
+export function completeRegistration(
+  account: Required<Schemas['RegisterDto']>,
+): Promise<void> {
+  return oneTabAtATime(async () => {
+    const login = await readLogin(await postAuth('register', account));
+    endSessionInAllTabs();
+    startLogin(login);
+  });
 }
 
 export function logOut(): Promise<void> {
@@ -105,14 +129,16 @@ function sendWith(
 }
 
 function refresh(): Promise<void> {
-  refreshing ??= oneTabAtATime(renewAccessToken).finally(() => {
-    refreshing = undefined;
-  });
+  const logoutsBefore = logouts;
+  refreshing ??= oneTabAtATime(() => renewAccessToken(logoutsBefore)).finally(
+    () => {
+      refreshing = undefined;
+    },
+  );
   return refreshing;
 }
 
-async function renewAccessToken(): Promise<void> {
-  const logoutsBefore = logouts;
+async function renewAccessToken(logoutsBefore: number): Promise<void> {
   try {
     const login = await readLogin(await postAuth('refresh'));
     if (logouts !== logoutsBefore) {
@@ -144,7 +170,7 @@ async function postAsUser(path: string, body?: unknown): Promise<Response> {
       throw error;
     }
   }
-  await renewAccessToken();
+  await renewAccessToken(logouts);
   return post();
 }
 
