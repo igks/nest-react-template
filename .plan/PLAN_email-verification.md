@@ -123,7 +123,7 @@ mail link: APP_ORIGIN/complete-registration#token=...&email=...
 
 | # | Phase | Status | Depends on | Exit gate |
 |---|-------|--------|------------|-----------|
-| 1 | The link through the API | IN PROGRESS | none | gate green; Exit line of §4 |
+| 1 | The link through the API | DONE | none | gate green; Exit line of §4 |
 | 2 | Registration in the browser | NOT STARTED | 1 | gate green; Exit line of §5 |
 | 3 | Guides and the real server | NOT STARTED | 2 | gate green; Exit line of §6 |
 
@@ -178,7 +178,7 @@ A task may start when its open decisions have an answer. "Take the defaults" is 
   - Test: run `npm run mail:catch` in one terminal and `npm run dev` in another, with the mail settings and `EMAIL_VERIFICATION_ENABLED=true` in your own `.env`. In the API documentation at the address of the page, ask for a link for a new email: 202, and the mail has a link. Ask for one for your own account: 202 as well, and the mail says that you have an account. The link leads to the not-found page until P2-1
   - Verify: e2e tests for the same status, headers and body with and without an account; the answer comes while Resend has not answered yet; only the hash is in the table; no token in the mail for an existing account; an email in other letter case counts as the same; a `+` and a non-ASCII letter in an address survive the link; a forged `Host` does not change the link; no fourth mail in an hour; the daily numbers of registration and reset do not touch each other; resets keep 80 a day when the verification is off; 429 for one client and not for another; 403 when closed, when the verification is off with mail on and off, and from another origin; the cleanup deletes only expired rows. All tests of the password reset still pass. The new case in `deploy/nginx/check.js` runs when the phase closes
 
-- [ ] **P1-3 — Create the account with the link** (needs D-5)
+- [x] **P1-3 — Create the account with the link** (needs D-5)
   - Do:
     - `RegisterDto` gets an optional `token` (text of at most 128 characters).
     - With a token and the verification on: look the token up by hash, end and email first, and refuse it before hashing, so a wrong one costs no expensive work. Then hash the password. Then in one `UnitOfWork`: delete the row and continue only if exactly one was deleted, delete the other links of the email, create the account, start the session.
@@ -308,3 +308,4 @@ A task may start when its open decisions have an answer. "Take the defaults" is 
 | 2026-12-29 | 1 | P1-1 | Approved: the setting `EMAIL_VERIFICATION_ENABLED`, required in production and `false` elsewhere, and refused at the start without mail. 16 config tests added. Unit 262 + 137, e2e 218, browser 6, and the checks of nginx, pm2, mysql and release pass. |
 | 2026-12-29 | none | none | By the owner's wish, the deployment checks run only when a phase closes, not in every task. |
 | 2026-12-29 | 1 | P1-2 | Approved: `POST /api/auth/registration-link`, the table `registration_links` with its cleanup, and the two mails. The password reset and the registration share `link-requests.ts` and `link-limits.ts`; resets have 40 mails a day with the verification on and 80 without. 29 e2e tests added. Unit 262 + 137, e2e 247, browser 6. |
+| 2026-12-29 | 1 | P1-3 | Approved: `register` takes the token of a link, creates the account and uses up all links of the email. The links of the email are locked first, so two of them used at once cannot end in a deadlock. 15 e2e tests added. Unit 262 + 137, e2e 262, browser 6. Phase close: `npm run deploy:check` passed all 6 parts. |

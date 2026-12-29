@@ -250,6 +250,8 @@ export interface components {
             /** Format: email */
             email: string;
             password: string;
+            /** @description From the link in the mail, when emails are verified */
+            token?: string;
         };
         AccessTokenBody: {
             /** @description Valid for 10 minutes */

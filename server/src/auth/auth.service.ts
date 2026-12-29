@@ -8,6 +8,7 @@ import {
 import { AppConfig } from '../config/app-config.js';
 import { UnitOfWork } from '../database/unit-of-work.js';
 import { PasswordResetsService } from '../password-resets/password-resets.service.js';
+import { RegistrationLinksService } from '../registration-links/registration-links.service.js';
 import { type Session, SessionsService } from '../sessions/sessions.service.js';
 import type { UserEntity } from '../users/user.entity.js';
 import { UsersService } from '../users/users.service.js';
@@ -25,6 +26,7 @@ export class AuthService {
     private readonly config: AppConfig,
     private readonly users: UsersService,
     private readonly passwordResets: PasswordResetsService,
+    private readonly registrationLinks: RegistrationLinksService,
     private readonly sessions: SessionsService,
     private readonly unitOfWork: UnitOfWork,
     private readonly loginLimits: LoginLimits,
@@ -33,13 +35,27 @@ export class AuthService {
   async register(
     email: string,
     password: string,
+    linkToken?: string,
     previousToken?: string,
   ): Promise<Login> {
     if (!this.config.registrationEnabled) {
       throw new ForbiddenException('Registration is closed');
     }
+    const link = this.config.emailVerificationEnabled ? linkToken : undefined;
+    if (
+      link !== undefined &&
+      !(await this.registrationLinks.works(link, email))
+    ) {
+      throw this.linkRefusal();
+    }
     const passwordHash = await hashPassword(password);
     const { userId, session } = await this.unitOfWork.run(async () => {
+      if (
+        link !== undefined &&
+        !(await this.registrationLinks.use(link, email))
+      ) {
+        throw this.linkRefusal();
+      }
       const userId = await this.users.create(email, passwordHash);
       const session = await this.sessions.start(userId);
       return { userId, session };
@@ -139,6 +155,13 @@ export class AuthService {
   async account(userId: number): Promise<Account> {
     const { id, email, createdAt } = await this.userOrFail(userId);
     return { id, email, createdAt };
+  }
+
+  private linkRefusal(): BadRequestException {
+    this.securityLog.warn({ event: 'registration failed' });
+    return new BadRequestException(
+      'This link no longer works. Ask for a new one.',
+    );
   }
 
   private startLogin(email: string, ip: string): LoginAttempt {

@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { jest } from '@jest/globals';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { Test } from '@nestjs/testing';
@@ -8,6 +9,7 @@ import { AppModule } from '../src/app.module.js';
 import { AppConfig } from '../src/config/app-config.js';
 import { loadAppConfig } from '../src/config/load-config.js';
 import { RegistrationLinkEntity } from '../src/registration-links/registration-link.entity.js';
+import { SessionsService } from '../src/sessions/sessions.service.js';
 import { UserEntity } from '../src/users/user.entity.js';
 import { MailServer, until } from './support/mail-server.js';
 import { pageHeaders } from './support/page-headers.js';
@@ -346,6 +348,189 @@ describe('registration by email', () => {
         async () => (await links.countBy({ email: expired.email })) === 0,
       );
       expect(await links.countBy({ email: open.email })).toBe(1);
+    });
+  });
+
+  describe('register with a link', () => {
+    const refused = {
+      statusCode: 400,
+      message: 'This link no longer works. Ask for a new one.',
+    };
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    const register = (
+      email: string,
+      token: unknown,
+      password: unknown = randomUUID(),
+    ) => post('register').send({ email, password, token });
+
+    async function newLink(email: string): Promise<string> {
+      const before = events('registration link mail sent').length;
+      await askForLink(email).expect(202);
+      await until(() => events('registration link mail sent').length > before);
+      return linkIn(mailServer.sentTo(email).at(-1)!.text).token;
+    }
+
+    it('creates the account, logs in and uses up the link', async () => {
+      const email = newEmail();
+      const password = randomUUID();
+      const token = await newLink(email);
+
+      const response = await register(
+        email.toUpperCase(),
+        token,
+        password,
+      ).expect(201);
+
+      expect(response.body.accessToken).toEqual(expect.any(String));
+      expect(response.get('Set-Cookie')).toHaveLength(1);
+      expect(await links.countBy({ email })).toBe(0);
+      await post('login').send({ email, password }).expect(200);
+      await register(email, token).expect(400, refused);
+    });
+
+    it('gives the same answer for every link that does not work', async () => {
+      const email = newEmail();
+      const other = newEmail();
+      const expired = await newLink(email);
+      await links.update({ email }, { expiresAt: new Date(Date.now() - 1) });
+      const others = await newLink(other);
+
+      for (const token of [expired, others, 'A'.repeat(43), '']) {
+        await register(email, token).expect(400, refused);
+      }
+      expect(await users.countBy({ email })).toBe(0);
+      expect(events('registration failed')).toHaveLength(4);
+      await register(other, others).expect(201);
+    });
+
+    it('lets one of two requests at once use a link', async () => {
+      const email = newEmail();
+      const token = await newLink(email);
+      const answers = await Promise.all([
+        register(email, token),
+        register(email, token),
+      ]);
+      expect(answers.map(({ status }) => status).toSorted()).toEqual([
+        201, 400,
+      ]);
+      expect(await users.countBy({ email })).toBe(1);
+    });
+
+    it('makes one account when two links are used at once', async () => {
+      for (let round = 1; round <= 5; round++) {
+        const email = newEmail();
+        const tokens = [await newLink(email), await newLink(email)];
+        const answers = await Promise.all(
+          tokens.map((token) => register(email, token)),
+        );
+        expect(answers.map(({ status }) => status).toSorted()).toEqual([
+          201, 400,
+        ]);
+        expect(await users.countBy({ email })).toBe(1);
+      }
+    });
+
+    it('ends the other links of the email and no others', async () => {
+      const email = newEmail();
+      const other = newEmail();
+      const first = await newLink(email);
+      const second = await newLink(email);
+      const others = await newLink(other);
+      await register(email, first).expect(201);
+      await register(email, second).expect(400, refused);
+      await register(other, others).expect(201);
+    });
+
+    it('says so when the account was made in the meantime', async () => {
+      const email = newEmail();
+      const token = await newLink(email);
+      await users.save({ email, passwordHash: 'not a hash' });
+      const { body } = await register(email, token).expect(409);
+      expect(body.message).toBe('This email already has an account');
+      expect(await users.findOneByOrFail({ email })).toMatchObject({
+        passwordHash: 'not a hash',
+      });
+    });
+
+    it.each([
+      ['too short', 'short'],
+      ['too common', 'password1234'],
+    ])(
+      'refuses a password that is %s, and keeps the link',
+      async (_case, bad) => {
+        const email = newEmail();
+        const token = await newLink(email);
+        const { body } = await register(email, token, bad).expect(400);
+        expect(body.details.join()).toContain('password');
+        await register(email, token).expect(201);
+      },
+    );
+
+    it.each([
+      ['null', null],
+      ['a list', ['A']],
+      ['a long text', 'A'.repeat(129)],
+    ])('refuses %s as a token', async (_case, token) => {
+      const { body } = await register(newEmail(), token).expect(400);
+      expect(body.details.join()).toContain('token');
+    });
+
+    it('stores nothing when the session cannot be started', async () => {
+      const email = newEmail();
+      const token = await newLink(email);
+      const startSession = jest
+        .spyOn(app.get(SessionsService), 'start')
+        .mockRejectedValueOnce(new Error('MySQL is down'));
+      await register(email, token).expect(500);
+      expect(startSession).toHaveBeenCalledTimes(1);
+      expect(await users.countBy({ email })).toBe(0);
+      await register(email, token).expect(201);
+    });
+
+    it('is refused when registration is closed', async () => {
+      const email = newEmail();
+      const token = await newLink(email);
+      const open = app;
+      ({ app } = await start({ registrationEnabled: false }));
+      try {
+        const { body } = await register(email, token).expect(403);
+        expect(body.message).toBe('Registration is closed');
+      } finally {
+        await app.close();
+        app = open;
+      }
+      expect(await users.countBy({ email })).toBe(0);
+    });
+
+    it('ignores the token when the verification is off', async () => {
+      await app.close();
+      ({ app, logs } = await start({ emailVerificationEnabled: false }));
+      users = app.get(DataSource).getRepository(UserEntity);
+      links = app.get(DataSource).getRepository(RegistrationLinkEntity);
+      await register(newEmail(), 'unknown').expect(201);
+    });
+
+    it('logs the registration and the failure, without secrets', async () => {
+      const email = newEmail();
+      const password = randomUUID();
+      const token = await newLink(email);
+      await register(email, token, password).expect(201);
+      await register(email, token, password).expect(400);
+      const { id } = await users.findOneByOrFail({ email });
+      expect(events('registered')).toEqual([
+        { event: 'registered', userId: id },
+      ]);
+      expect(events('registration failed')).toEqual([
+        { event: 'registration failed' },
+      ]);
+      const text = JSON.stringify(logs);
+      for (const secret of [token, password, email]) {
+        expect(text).not.toContain(secret);
+      }
     });
   });
 });

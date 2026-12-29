@@ -74,13 +74,14 @@ export class AuthController {
   @Header('Cache-Control', 'no-store')
   @ApiCreatedResponse({ type: AccessTokenBody })
   async register(
-    @Body() { email, password }: RegisterDto,
+    @Body() { email, password, token }: RegisterDto,
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<AccessTokenBody> {
     const session = await this.auth.register(
       email,
       password,
+      token,
       this.cookie.read(request),
     );
     return this.answer(response, session);
