@@ -6,11 +6,11 @@ Build, copy, set the env, start PM2, configure Nginx. It uses your own user and 
 
 **Before the first time and before every update, run the [deployment checks](deploy-app.md#before-every-deployment)** on your computer, and go on only when all of them pass.
 
-You need Node.js 22.22.2 or newer, PM2, MySQL and Nginx on the server. The app uses the folder `/srv/app`, the port 3010, and the name `app` in MySQL and Nginx. These commands must find nothing:
+You need Node.js 22.22.2 or newer, PM2, MySQL and Nginx on the server. The app uses the folder `/srv/app`, the ports 3010 and 3011, and the name `app` in MySQL and Nginx. These commands must find nothing:
 
 ```bash
 ls -d /srv/app
-sudo ss -ltnp | grep 3010
+sudo ss -ltnp | grep -E '3010|3011'
 sudo mysql -e "SHOW DATABASES LIKE 'app'"
 ```
 
@@ -63,6 +63,8 @@ nano api.env
 | `ACCESS_TOKEN_KEY`      | the output of `openssl rand -base64 32`                        |
 | `DB_USER` and `DB_NAME` | `app`                                                          |
 | `DB_PASSWORD`           | the password from step 2, between single quotes                |
+
+Leave the settings for mail as they are; see step 6.
 
 ### 4. Tables and PM2
 
@@ -125,6 +127,17 @@ With a made-up name, tell your own computer where it is: add the line `<IP of th
 
 **Check:** open `https://your-domain.com` and create an account.
 
+### 6. Mail, if you want it
+
+Users can then reset their password by email. This server needs Nginx for it too, because in production the API accepts no other way to the mail service:
+
+```bash
+sudo cp /srv/app/deploy/nginx/conf.d/app-30-mail.conf /etc/nginx/conf.d/
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+[mail.md](mail.md#turn-it-on) has the rest: the domain, the key and the settings.
+
 ## Every update
 
 On your computer, after the [deployment checks](deploy-app.md#before-every-deployment):
@@ -146,7 +159,7 @@ npm ci --omit=dev --workspace server --ignore-scripts
 pm2 restart app-api
 ```
 
-`api.env` and `ecosystem.config.cjs` stay as they are.
+`api.env` and `ecosystem.config.cjs` stay as they are. If `api.env` has no `MAIL_ENABLED` yet, add the settings for mail **before** the update, as in [mail.md](mail.md#update-a-server-that-runs-already).
 
 **Do you build on the server?** Keep a clone of the repository there, outside `/srv/app`. Run `git pull` and `deploy/release/package.sh` in it, and use its `app.tar.gz` in the steps above.
 

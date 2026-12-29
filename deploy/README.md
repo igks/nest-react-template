@@ -8,6 +8,7 @@ Run the app on one Ubuntu 24.04 server with Nginx, PM2 and MySQL. Nginx is the o
 | [prepare-server.md](prepare-server.md)     | once, for each server: Node.js, MySQL, Nginx and PM2                   |
 | **[deploy-app.md](deploy-app.md)**         | **to put the app on a prepared server, and for every new release**     |
 | [simple-deploy.md](simple-deploy.md)       | for a test or lab server: build, copy, PM2, Nginx                      |
+| [mail.md](mail.md)                         | when users should be able to reset their password by email             |
 | [backups.md](backups.md)                   | daily backups, and how to restore one                                  |
 | [reference.md](reference.md)               | when you want to know why something is set the way it is, or change it |
 

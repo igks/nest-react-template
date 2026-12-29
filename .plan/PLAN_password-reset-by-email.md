@@ -244,7 +244,7 @@ Do not set `MAIL_ENABLED=true` on a server before phase 4 is done.
   - Test: `node deploy/nginx/check.js`, then send a `GET`, and a `POST` to another path, to the port of the mail server: both are refused
   - Verify: the check runs against a server of its own in place of Resend and covers a mail that is passed on, another path, another method, a certificate for another name and one from an unknown CA (both refused), and that the port listens on loopback only. `config.spec.ts` covers both addresses in both environments.
 
-- [ ] **P4-3 — Guides and records**
+- [x] **P4-3 — Guides and records**
   - Do:
     - New `deploy/mail.md`: the account, key and domain at Resend, SPF, DKIM and DMARC, the settings, a test mail, what to look for in the logs, the daily limits, turning it off again, and changing to another provider. Link it from the deployment guides.
     - Existing servers: add the four settings to `api.env` **before** the release, or the new API does not start and `release.sh` switches back. The new Nginx file goes in place before `MAIL_ENABLED=true`.
@@ -328,3 +328,4 @@ Do not set `MAIL_ENABLED=true` on a server before phase 4 is done.
 | 2026-12-28 | 3 | P3-3 | Approved: a browser test of the whole way, from the login page through the mail to the new password, behind Nginx and with mail turned on. It also finds no token or email in the logs of Nginx and the API; the Nginx of the tests now writes an access log. The tests wait when the 10 password requests a minute are used up. 1 browser test added. Unit 242 + 137, e2e 218, browser 6, twice in a row. |
 | 2026-12-29 | 4 | P4-1 | Done by the owner, who confirmed that it passed. |
 | 2026-12-29 | 4 | P4-2 | Approved: `app-30-mail.conf` passes `POST /emails` from this server on to Resend with a checked certificate, and production accepts only a `MAIL_API_URL` on this machine. 4 config tests and 13 Nginx checks added. Unit 246 + 137, e2e 218, browser 6, and the check of nginx passes. |
+| 2026-12-29 | 4 | P4-3 | Approved: the new guide `deploy/mail.md`, linked from the deployment guides, with the update of existing servers, the log messages, the limits, turning it off and changing the provider. The key of Resend is in `rotate-secrets.md`, and what Resend stores is in `decisions.md` and `asvs.md`. No tests added; all links, anchors and files in the changed rows exist, and `project:setup` works in a copy. Unit 246 + 137, e2e 218, browser 6. |

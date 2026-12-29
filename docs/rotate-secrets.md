@@ -1,6 +1,6 @@
 # Replace secrets
 
-Replace a secret **at once when it may have leaked**: it was in a commit, a chat, a log or a screenshot, or somebody who knew it has left. Otherwise replace the first three once a year. Never commit a secret; the secret scan in CI finds many of them, but only after the push.
+Replace a secret **at once when it may have leaked**: it was in a commit, a chat, a log or a screenshot, or somebody who knew it has left. Otherwise replace the access token key, the MySQL passwords and the mail key once a year. Never commit a secret; the secret scan in CI finds many of them, but only after the push.
 
 `app_pm2` is the function from [`deploy/deploy-app.md`](../deploy/deploy-app.md#daily-use), part "Daily use".
 
@@ -18,6 +18,16 @@ sudo mysql -e "ALTER USER app@localhost IDENTIFIED BY RANDOM PASSWORD"
 ```
 
 This shows the new password once. Put it in `/etc/app/api.env` and run `app_pm2 restart app-api` right away: until then, the API cannot open new connections. For the migrations, do the same with `app_migration@localhost` and `/etc/app/migration.env`; nothing needs a restart.
+
+## The API key of Resend
+
+Only when mail is turned on. Whoever has the key can send mails in the name of your domain, but cannot read the ones that were sent.
+
+1. At Resend, make a new key that may only send, and only for your domain.
+2. Put it in `MAIL_API_TOKEN` in `/etc/app/api.env`, and run `app_pm2 restart app-api`.
+3. Ask for a reset link for your own account. When the mail has arrived, delete the old key at Resend.
+
+**After a leak, delete the old key first.** Until the new one is in place, no mails go out. Then look at Resend for mails that you did not send. If somebody got into the account at Resend itself, change its password and end its sessions there, and delete all its keys. The mails there hold reset links, which work for 10 minutes.
 
 ## The backup key
 

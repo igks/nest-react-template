@@ -46,12 +46,12 @@ All other steps are on the server, in the unpacked files:
 mkdir -p first && tar -xzf app.tar.gz -C first && cd first
 ```
 
-**Other apps on this server?** These commands must find nothing, or the names or the port are taken; then see [reference.md](reference.md#a-second-app-on-one-server):
+**Other apps on this server?** These commands must find nothing, or the names or the ports are taken; then see [reference.md](reference.md#a-second-app-on-one-server):
 
 ```bash
 id app
 ls -d /srv/app /etc/app
-sudo ss -ltnp | grep 3010
+sudo ss -ltnp | grep -E '3010|3011'
 ```
 
 ### 2. Users and folders
@@ -93,6 +93,8 @@ In `api.env`, fill in the empty values:
 | `ACCESS_TOKEN_KEY`      | the output of `openssl rand -base64 32`                     |
 | `DB_USER` and `DB_NAME` | `app`                                                       |
 | `DB_PASSWORD`           | the password of `app`                                       |
+
+Leave the settings for mail as they are for now; [mail.md](mail.md) turns it on later.
 
 `migration.env` gets these lines:
 
@@ -174,6 +176,7 @@ Run each line once only, and the second one only when that file is there. `app-0
 
 ### Afterwards
 
+- Let users reset their password by email: [mail.md](mail.md).
 - Turn on [daily backups](backups.md#back-up-every-day). Until then, only releases make one.
 - Let the logs rotate: [server-hardening.md, step 7](server-hardening.md#7-log-rotation).
 - Delete the folder `first`.
@@ -190,6 +193,8 @@ scp app.tar.gz your-server:
 ```bash
 sudo /srv/app/current/deploy/release/release.sh app.tar.gz
 ```
+
+**Does `/etc/app/api.env` have no `MAIL_ENABLED` yet?** Add the settings for mail first, as in [mail.md](mail.md#update-a-server-that-runs-already), or the new release does not start.
 
 The script installs the packages, makes a backup, migrates, switches `current` and restarts the API. Then it waits until `/api/health/ready` answers from the new folder. If that takes longer than 60 seconds, it switches back to the release before and restarts that one. If anything fails before the switch, the running API is not touched. A failed release is removed.
 

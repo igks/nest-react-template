@@ -23,7 +23,7 @@ A `location` with its own `add_header` loses the headers of the server around it
 
 ### Mail
 
-systemd keeps the API away from the internet, so Nginx passes its mails on. `app-30-mail.conf` accepts only `POST /emails` from this server, sends it only to `https://api.resend.com`, and checks the certificate and its name.
+[mail.md](mail.md) says how to turn mail on. systemd keeps the API away from the internet, so Nginx passes its mails on. `app-30-mail.conf` accepts only `POST /emails` from this server, sends it only to `https://api.resend.com`, and checks the certificate and its name.
 
 - **`MAIL_API_URL`** of the API is `http://127.0.0.1:3011`. In production the API does not start with an address outside the server.
 - **Finding Resend:** Nginx asks `127.0.0.53`, the resolver of Ubuntu, so it notices a new address without a restart. If `resolvectl status` does not work on your server, use an address from `/etc/resolv.conf` after `resolver`.
@@ -72,7 +72,7 @@ PM2 starts the API, starts it again after a crash, and systemd starts PM2 when t
 - **Restarts.** After a crash PM2 waits 0.1 seconds, then longer each time, up to 15 seconds, and keeps trying. It also restarts the API when it uses more than 512 MB.
 - **Stopping.** The API gets 35 seconds to finish open requests, a little more than the 30 seconds that a request may take.
 - **No contact with pm2.io.** `PM2_DISABLE_VERSION_CHECK` stops PM2's daily update check, so look for new versions yourself. `pmx: false` keeps PM2's own code for measurements out of the API.
-- **The API reaches this server only.** systemd blocks every other address for PM2 and the API, so someone who takes over the API cannot send data out with it. When the API needs another server, such as a mail service or MySQL elsewhere, add `IPAddressAllow=<its address>` to `hardening.conf`. It takes addresses, not names; for a service whose addresses change, remove both `IPAddress` lines.
+- **The API reaches this server only.** systemd blocks every other address for PM2 and the API, so someone who takes over the API cannot send data out with it. When the API needs another server with a fixed address, such as MySQL elsewhere, add `IPAddressAllow=<its address>` to `hardening.conf`. It takes addresses, not names. For a service on the internet, whose addresses change, keep the block and let Nginx pass the requests on, as `app-30-mail.conf` does for [mail](#mail).
 - **Do not add `MemoryDenyWriteExecute`** to the systemd limits. Node cannot run with it.
 
 ## Backups
@@ -98,9 +98,10 @@ Each release has its own folder in `/srv/app/releases`, and `/srv/app/current` p
 
 ## A second app on one server
 
-The names `app` and the port 3010 can be used once per server. For another app made from this template, choose a name such as `shop` and another port, and replace them in your copy of `deploy/`:
+The names `app` and the ports 3010 and 3011 can be used once per server. For another app made from this template, choose a name such as `shop` and two other ports, and replace them in your copy of `deploy/`:
 
-- the port, in `snippets/app-api-proxy.conf`, `api.env.example` and `release/common.sh`
+- the port of the API, 3010, in `snippets/app-api-proxy.conf`, `api.env.example` and `release/common.sh`
+- the port for mails, 3011, in `conf.d/app-30-mail.conf` and `api.env.example`, and in `nginx/start.js` for the checks
 - in Nginx, the `app-` in the file names and `include` lines, `app_tls`, and the names in `app-00-limits.conf`; also leave out the two `default_server` blocks, because a server has one of each
 - the folders `/srv/app`, `/etc/app`, `/var/lib/app` and `/var/backups/app`, the users `app` and `app-migration`, the service `pm2-app`, the PM2 process `app-api`, and the database and its two accounts
 
