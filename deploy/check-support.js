@@ -199,11 +199,11 @@ export function gpg(home, ...args) {
 
 export function installPm2() {
   const guide = readFileSync(
-    path.join(repoRoot, 'deploy/prepare-server.md'),
+    path.join(repoRoot, 'deploy/docs/prepare-server.md'),
     'utf8',
   );
   const version = guide.match(/pm2@(\d+\.\d+\.\d+)/)?.[1];
-  assert.ok(version, 'deploy/prepare-server.md names no PM2 version');
+  assert.ok(version, 'deploy/docs/prepare-server.md names no PM2 version');
   const cache = path.join(repoRoot, `node_modules/.cache/pm2-${version}`);
   const folder = path.join(cache, 'node_modules/pm2');
   if (!existsSync(folder)) {

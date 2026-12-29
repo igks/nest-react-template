@@ -85,7 +85,7 @@ Settings come from environment variables. `NODE_ENV` decides which file is read 
 
 In production, `HOST`, `PORT`, `APP_ORIGIN` (with `https`), `ACCESS_TOKEN_KEY`, `REGISTRATION_ENABLED`, `MAIL_ENABLED` and the database settings are all required.
 
-With `MAIL_ENABLED=true`, the API sends mail through [Resend](https://resend.com). `npm run mail:catch` takes the place of Resend on your own computer: it shows each mail in the terminal and sends nothing. With `-- --fail` it refuses every mail, to try what happens then. `.env.example` has the settings for both, and [`deploy/mail.md`](deploy/mail.md) the steps for a server.
+With `MAIL_ENABLED=true`, the API sends mail through [Resend](https://resend.com). `npm run mail:catch` takes the place of Resend on your own computer: it shows each mail in the terminal and sends nothing. With `-- --fail` it refuses every mail, to try what happens then. `.env.example` has the settings for both, and [`deploy/docs/mail.md`](deploy/docs/mail.md) the steps for a server.
 
 ## Checks
 
@@ -140,4 +140,4 @@ To report a security problem, see [SECURITY.md](SECURITY.md). In a new project, 
 
 ## Deployment
 
-[`deploy/README.md`](deploy/README.md) is the start for running the app on one Ubuntu server, with Nginx, PM2 and MySQL. If the server is ready, [`deploy/deploy-app.md`](deploy/deploy-app.md) is all you need. After `npm run build`, each part can be tried on this machine, without a server and without changing anything on it: `node deploy/<part>/check.js`, for example `node deploy/nginx/check.js`. These scripts use the database of `.env.test` or a MySQL of their own.
+[`deploy/README.md`](deploy/README.md) is the start for running the app on one Ubuntu server, with Nginx, PM2 and MySQL. If the server is ready, [`deploy/docs/deploy-app.md`](deploy/docs/deploy-app.md) is all you need. After `npm run build`, each part can be tried on this machine, without a server and without changing anything on it: `node deploy/<part>/check.js`, for example `node deploy/nginx/check.js`. `npm run deploy:check` builds the app and runs them all. These scripts use the database of `.env.test` or a MySQL of their own.

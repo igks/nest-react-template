@@ -25,6 +25,7 @@
     "project:setup": "node scripts/set-up-project.js",
     "user:set-password": "npm run user:set-password --workspace server --",
     "user:end-sessions": "npm run user:end-sessions --workspace server --",
+    "deploy:check": "npm run build && node deploy/check-all.js",
     "mail:catch": "node e2e/fake-mail-provider.js",
     "test:e2e": "npm run test:e2e --workspace server",
     "test:browser": "playwright test --config e2e/playwright.config.js"

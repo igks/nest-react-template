@@ -1,6 +1,6 @@
 # Server hardening
 
-For a new Ubuntu 24.04 server, before the app is on it. Do the steps in order. Each one has a check and a way back.
+For a new Ubuntu 24.04 server, after [prepare-server.md](prepare-server.md) and before the app is on it. Do the steps in order. Each one has a check and a way back.
 
 **Do not lock yourself out.** Keep one SSH session open until the end of step 2, and test every change in a second one. Make sure that you can reach the server through your provider's web console, which works without SSH.
 

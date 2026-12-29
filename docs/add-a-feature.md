@@ -45,5 +45,5 @@ Tests: `TodosPage.test.tsx` for the page, and `e2e/todos.spec.js` for the way th
 ## 4. Before you commit
 
 1. Add the input, the access rules and the kind of data to [security/decisions.md](security/decisions.md).
-2. Does the feature bring something new, such as uploads, mail or calls to another service? Read the rows marked "Not applicable" in [security/asvs.md](security/asvs.md) again. The server blocks outgoing connections of the API; see "The API under PM2" in [`deploy/reference.md`](../deploy/reference.md#the-api-under-pm2).
+2. Does the feature bring something new, such as uploads, mail or calls to another service? Read the rows marked "Not applicable" in [security/asvs.md](security/asvs.md) again. The server blocks outgoing connections of the API; see "The API under PM2" in [`deploy/docs/reference.md`](../deploy/docs/reference.md#the-api-under-pm2).
 3. Run the checks in [`README.md`](../README.md#checks).
