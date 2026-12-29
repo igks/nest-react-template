@@ -102,7 +102,7 @@ mail link: APP_ORIGIN/reset-password#token=...
 | 1 | OWNER: preparation | DONE | none | Exit line of §4 |
 | 2 | Reset through the API | DONE | 1 | gate green; Exit line of §5 |
 | 3 | Reset in the browser | DONE | 2 | gate green; Exit line of §6 |
-| 4 | Mail on the server | IN PROGRESS | 3 | gate green; Exit line of §7 |
+| 4 | Mail on the server | DONE | 3 | gate green; Exit line of §7 |
 
 Do not set `MAIL_ENABLED=true` on a server before phase 4 is done.
 
@@ -255,13 +255,13 @@ Do not set `MAIL_ENABLED=true` on a server before phase 4 is done.
   - Test: read `deploy/mail.md` as if you had never set up mail
   - Verify: `npm run format:check` passes; each changed ASVS row names a file that exists; `git grep "sends no mail"` finds nothing; `npm run project:setup` still works in a copy of the repo
 
-- [ ] **P4-4 — OWNER: send real mail from a server**
+- [x] **P4-4 — OWNER: send real mail from a server**
   - Do: after P4-1, run all deployment checks as `deploy/deploy-app.md` shows, and continue only when they pass. Then follow `deploy/mail.md` on a server, then set `MAIL_ENABLED=true` and restart
   - Files: none in the repo, except corrections to `deploy/mail.md`
   - Test: reset the password of an account at two different mail services. The mail arrives within a minute, outside spam. Put a wrong token in `api.env` and restart, and ask for a link: the log has `mail given up` with the status. Repair the token, restart, and press "Send again": the mail arrives
   - Verify: from another computer, port 3011 of the server does not answer; `systemctl show pm2-app -p IPAddressDeny -p IPAddressAllow` still allows only localhost
 
-- [ ] **P4-5 — Update the TODO list**
+- [x] **P4-5 — Update the TODO list**
   - Do: in `.plan/TODO_list.md`, set "Password reset by email" to `Done` with the date. Look through the other rows for text that is no longer true, such as "Email about security events", which can now use the mail code. Add backlog items of this plan (§10) that the owner wants to keep as rows with `Pending`
   - Files: 1; `.plan/TODO_list.md`
   - Test: read the list
@@ -329,3 +329,5 @@ Do not set `MAIL_ENABLED=true` on a server before phase 4 is done.
 | 2026-12-29 | 4 | P4-1 | Done by the owner, who confirmed that it passed. |
 | 2026-12-29 | 4 | P4-2 | Approved: `app-30-mail.conf` passes `POST /emails` from this server on to Resend with a checked certificate, and production accepts only a `MAIL_API_URL` on this machine. 4 config tests and 13 Nginx checks added. Unit 246 + 137, e2e 218, browser 6, and the check of nginx passes. |
 | 2026-12-29 | 4 | P4-3 | Approved: the new guide `deploy/mail.md`, linked from the deployment guides, with the update of existing servers, the log messages, the limits, turning it off and changing the provider. The key of Resend is in `rotate-secrets.md`, and what Resend stores is in `decisions.md` and `asvs.md`. No tests added; all links, anchors and files in the changed rows exist, and `project:setup` works in a copy. Unit 246 + 137, e2e 218, browser 6. |
+| 2026-12-29 | 4 | P4-4 | Done by the owner, who confirmed that it passed. |
+| 2026-12-29 | 4 | P4-5 | Approved: "Password reset by email" is `Done` in the TODO list, three other rows say what the mail code now offers, and three backlog items chosen by the owner are new rows. No tests; only the list and the plan changed. |
