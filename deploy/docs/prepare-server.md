@@ -1,6 +1,6 @@
 # Prepare the server
 
-Once for each server. **Skip every step whose program is already there and works.** For a new server, do [server-hardening.md](server-hardening.md) first. Everything about the app itself is in [deploy-app.md](deploy-app.md).
+Once for each server. **Skip every step whose program is already there and works.** For a new server, do [server-hardening.md](server-hardening.md) right after this, on the same day: until then, SSH may still accept passwords and there is no firewall. Everything about the app itself is in [deploy-app.md](deploy-app.md).
 
 Run commands with `deploy/…` in a copy of this repository on the server, or copy the files over first with `scp`.
 
@@ -25,7 +25,7 @@ sudo apt-get install -y nodejs
 
 **Check:** `sudo node -v` shows 26. A version from `nvm` is not enough, because it belongs to one user, and PM2 and the release script run as others.
 
-**Other apps on this server that use Node.js?** This changes the version for them too, unless they bring their own. Check first that they work with it. [versions.md](../docs/versions.md) says how long each version is supported and how to go back.
+**Other apps on this server that use Node.js?** This changes the version for them too, unless they bring their own. Check first that they work with it. [versions.md](../../docs/versions.md) says how long each version is supported and how to go back.
 
 ## 2. MySQL
 

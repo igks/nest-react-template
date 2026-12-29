@@ -129,7 +129,9 @@ await check('logrotate keeps 14 days of the logs of PM2', () => {
   assert.equal(readdirSync(path.join(home, '.pm2')).length, 16);
 });
 
-finish('There is nothing to open here; the guide is server-hardening.md.');
+finish(
+  'There is nothing to open here; the guide is deploy/docs/server-hardening.md.',
+);
 
 function run(command, args, env = process.env) {
   const { status, stdout, stderr, error } = spawnSync(command, args, {

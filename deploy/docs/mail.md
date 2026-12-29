@@ -1,6 +1,6 @@
 # Mail
 
-With mail turned on, users who lost their password get a link by email. Without it, the app works too, and you set passwords [from the server](../docs/how-it-works.md#a-lost-password). The mails go out through [Resend](https://resend.com).
+With mail turned on, users who lost their password get a link by email. Without it, the app works too, and you set passwords [from the server](../../docs/how-it-works.md#a-lost-password). The mails go out through [Resend](https://resend.com).
 
 The API cannot reach the internet itself. It gives each mail to Nginx on the same server, and Nginx passes it on to Resend; [reference.md](reference.md#mail) says why.
 
@@ -39,7 +39,7 @@ Then install the release as always. The app works as before, with mail turned of
 
 Make an account at Resend, and turn on its second login factor if you can: whoever gets into the account can read the reset links in the mails.
 
-Add your domain there. Resend advises a subdomain that only sends mail, such as `notifications.example.com`. The sender's address must then be at that subdomain. Any region works; it does not change where Resend stores the data, see [decisions.md](../docs/security/decisions.md#data).
+Add your domain there. Resend advises a subdomain that only sends mail, such as `notifications.example.com`. The sender's address must then be at that subdomain. Any region works; it does not change where Resend stores the data, see [decisions.md](../../docs/security/decisions.md#data).
 
 Resend shows a few DNS records. Copy them exactly to the place where you manage your domain:
 
@@ -155,7 +155,7 @@ After a change in the settings, restart the API, and ask for a new link. A mail 
 | links for all accounts      | 80 a day                    | the same file                          |
 | mails on Resend's free plan | 100 a day and 3,000 a month | your account at Resend                 |
 
-The days are UTC days. The 80 leave room for the mails that say "Your password was changed". When they are used up, nobody gets a link until the next day; the log then has an error with `daily limit of all accounts`. You can still [set a password from the server](../docs/how-it-works.md#a-lost-password). With a paid plan, raise `maxMailsPerDay` in that file. The API counts in memory, so a restart starts the count again.
+The days are UTC days. The 80 leave room for the mails that say "Your password was changed". When they are used up, nobody gets a link until the next day; the log then has an error with `daily limit of all accounts`. You can still [set a password from the server](../../docs/how-it-works.md#a-lost-password). With a paid plan, raise `maxMailsPerDay` in that file. The API counts in memory, so a restart starts the count again.
 
 ## Turn it off
 
@@ -170,4 +170,4 @@ sudo nginx -t && sudo systemctl reload nginx
 
 ## Use another mail service
 
-In the code, change `server/src/mail/resend-api.ts`, its test and `e2e/fake-mail-provider.js`. In `conf.d/app-30-mail.conf`, change the host `api.resend.com` and the path `/emails`, and both in `nginx/check.js` too. The new service must take mails over HTTPS, and must not rewrite links. Then run the [deployment checks](deploy-app.md#before-every-deployment), do steps 1 to 5 with the new service, and update the parts about Resend in [decisions.md](../docs/security/decisions.md).
+In the code, change `server/src/mail/resend-api.ts`, its test and `e2e/fake-mail-provider.js`. In `conf.d/app-30-mail.conf`, change the host `api.resend.com` and the path `/emails`, and both in `nginx/check.js` too. The new service must take mails over HTTPS, and must not rewrite links. Then run the [deployment checks](deploy-app.md#before-every-deployment), do steps 1 to 5 with the new service, and update the parts about Resend in [decisions.md](../../docs/security/decisions.md).

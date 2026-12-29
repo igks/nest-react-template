@@ -1,6 +1,6 @@
 # Deploy the app
 
-For a server that is ready: Node.js, MySQL, Nginx, certbot and PM2 work, and the domain points to it. If not, start with [prepare-server.md](prepare-server.md).
+For a server that is ready: Node.js, MySQL, Nginx, certbot and PM2 work, and the domain points to it. If not, start with [prepare-server.md](prepare-server.md), and then secure it with [server-hardening.md](server-hardening.md).
 
 - **[Before every deployment](#before-every-deployment): the deployment checks**
 - [First deployment](#first-deployment): steps 1 to 6, once
@@ -16,13 +16,10 @@ On your computer, with your changes committed and `.env.test` in place:
 
 ```bash
 npm ci
-npm run build
-for part in nginx mysql pm2 backup release server; do
-  node "deploy/$part/check.js" --once || { echo "FAILED: $part. Do not deploy."; break; }
-done
+npm run deploy:check
 ```
 
-This takes a few minutes. Every part has to end with "All checks passed". What each one does is in [reference.md](reference.md#the-check-scripts).
+This builds the app and takes a few minutes. It stops at the first part that fails and names it; at the end it has to say "All 6 parts passed". What each one does is in [reference.md](reference.md#the-check-scripts).
 
 ## First deployment
 
