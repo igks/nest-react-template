@@ -1,6 +1,6 @@
 # nest-react-template
 
-A starting point for web apps on one server: a NestJS API, a React page and MySQL in one repository, with accounts, hardened settings, tests and scripts for deployment. A small todo app shows how a feature is built. Every user sees only their own todos.
+A starting point for web apps on one server: a NestJS API, a React page and MySQL in one repository, with accounts, hardened settings, tests and scripts for deployment. A small todo app shows how a feature is built. Users can also upload files and get them back. Every user sees only their own data.
 
 | Folder    | What is in it                                       |
 | --------- | --------------------------------------------------- |
@@ -14,7 +14,7 @@ A starting point for web apps on one server: a NestJS API, a React page and MySQ
 | ------------------------------------------------ | --------------------------------------------- |
 | [How it works](docs/how-it-works.md)             | login, sessions, forms, styling, the database |
 | [Add a feature](docs/add-a-feature.md)           | your first own table, route and page          |
-| [Remove the example](docs/remove-todos.md)       | when you no longer need `todos`               |
+| [Remove a feature](docs/remove-a-feature.md)     | to take out a part that you do not need       |
 | [Deployment](deploy/README.md)                   | a server, releases, backups                   |
 | [Replace secrets](docs/rotate-secrets.md)        | once a year, and after a leak                 |
 | [Versions and upgrades](docs/versions.md)        | Node.js and MySQL                             |
@@ -30,6 +30,8 @@ npm run project:setup -- --name my-shop --api-port 3020 --page-port 5020
 ```
 
 This sets the name of the app, the database (`my_shop`) and its user (`my_shop_app`), and the two ports; without a port option the port stays the same. It checks the values first and changes nothing when one is wrong. It works once, and then removes itself and this section. The names in `deploy/` stay `app`; [`deploy/README.md`](deploy/README.md) says what to fill in on the server.
+
+Do you not need every feature? One command [takes one out](docs/remove-a-feature.md).
 
 ## Requirements
 
@@ -83,7 +85,7 @@ Settings come from environment variables. `NODE_ENV` decides which file is read 
 | `test`        | `.env.test` | the test runner                                                  |
 | `production`  | none        | you                                                              |
 
-In production, `HOST`, `PORT`, `APP_ORIGIN` (with `https`), `ACCESS_TOKEN_KEY`, `REGISTRATION_ENABLED`, `MAIL_ENABLED`, `EMAIL_VERIFICATION_ENABLED` and the database settings are all required.
+In production, `HOST`, `PORT`, `APP_ORIGIN` (with `https`), `ACCESS_TOKEN_KEY`, `REGISTRATION_ENABLED`, `MAIL_ENABLED`, `EMAIL_VERIFICATION_ENABLED`, `UPLOAD_DIR` and the database settings are all required.
 
 With `MAIL_ENABLED=true`, the API sends mail through [Resend](https://resend.com). `npm run mail:catch` takes the place of Resend on your own computer: it shows each mail in the terminal and sends nothing. With `-- --fail` it refuses every mail, to try what happens then. `.env.example` has the settings for both, and [`deploy/docs/mail.md`](deploy/docs/mail.md) the steps for a server.
 
@@ -108,7 +110,7 @@ To test the API against MySQL, create `.env.test` in the same way as `.env`. Its
 npm run test:e2e
 ```
 
-It applies any pending migration and deletes only the todos and accounts it creates, plus any expired sessions.
+It applies any pending migration and deletes only what it creates, plus any expired sessions.
 
 The browser tests use the built app the way a server runs it: behind Nginx with HTTPS and the strict security headers. They start a MySQL of their own, so they need no `.env.test`, and a stand-in for Resend, so no mail leaves this computer:
 

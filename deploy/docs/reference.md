@@ -9,7 +9,9 @@ What the files do, and why they are set this way. You do not need this to deploy
 | `snippets/app-hardening.conf`        | time limits, size limits and TLS settings                                      |
 | `snippets/app-security-headers.conf` | the security headers, including the Content-Security-Policy                    |
 | `snippets/app-api-proxy.conf`        | passes requests on to the API                                                  |
+| `snippets/app-files.conf`            | uploads and downloads of files; the HTTPS file includes it                     |
 | `conf.d/app-00-limits.conf`          | how requests are counted for the limits                                        |
+| `conf.d/app-05-files.conf`           | how uploads and downloads are counted                                          |
 | `conf.d/app-10-http.conf`            | port 80: certbot's check, 403 for `/api`, and a redirect to HTTPS for the rest |
 | `conf.d/app-20-https.conf`           | port 443: the page, its files and `/api`                                       |
 | `conf.d/app-30-mail.conf`            | port 3011, for this server only: passes mails of the API on to Resend          |
@@ -35,10 +37,14 @@ A `location` with its own `add_header` loses the headers of the server around it
 | ---------------------------------------------------------- | --------------------- | -------- |
 | `login`, `register` and the routes for passwords and links | 10 a minute, together | 5 more   |
 | everything in `/api/`, including those                     | 10 a second           | 20 more  |
+| uploads and downloads of files, together                   | 30 a minute           | 10 more  |
+| open uploads and downloads                                 | 5 at a time           | none     |
 | the page and its files                                     | 50 a second           | 100 more |
 | open connections; with HTTP/2, open requests               | 50 at a time          | none     |
 
-A client is one IPv4 address or one IPv6 /64, so people behind one office or mobile address share these limits. Requests over a limit get 429, from `/api/` as JSON and with `Retry-After`. The rates are in `app-00-limits.conf`, the rest is in `app-20-https.conf`.
+A client is one IPv4 address or one IPv6 /64, so people behind one office or mobile address share these limits. Requests over a limit get 429, from `/api/` as JSON and with `Retry-After`. The rates are in `app-00-limits.conf`, the rest is in `app-20-https.conf`; those for files are in `app-05-files.conf` and `app-files.conf`.
+
+A body may have 64 KB, and 11 MB in `POST /api/files` only. That must stay above `maxFileBytes` in `server/src/files/file-limits.ts`, so that the API can give the answer. Nginx keeps the whole upload on the disk before it passes it on, so a slow client does not keep the API busy.
 
 Nginx cannot see which account is being attacked; the API's own login limits do that. Neither stops a large DDoS attack.
 
@@ -77,13 +83,17 @@ PM2 starts the API, starts it again after a crash, and systemd starts PM2 when t
 
 ## Backups
 
-| File                | What it does                              |
-| ------------------- | ----------------------------------------- |
-| `backup/backup.sh`  | saves the database into an encrypted file |
-| `backup/restore.sh` | puts a backup into a new database         |
-| `backup/systemd/`   | a service and a timer for daily backups   |
+| File                      | What it does                                    |
+| ------------------------- | ----------------------------------------------- |
+| `backup/backup.sh`        | saves the database into an encrypted file       |
+| `backup/restore.sh`       | puts a backup into a new database               |
+| `backup/backup-files.sh`  | saves the uploaded files into an encrypted file |
+| `backup/restore-files.sh` | puts them into a new folder                     |
+| `backup/systemd/`         | a service and a timer for daily backups         |
 
 [backups.md](backups.md) says how to use them.
+
+A backup of the files is a script of its own, so a release saves only the database: releases do not change files. `app-backup.service` starts `app-backup-files.service`, which waits for it and runs also when the database backup or its copy failed.
 
 ## Releases
 
@@ -103,6 +113,7 @@ The names `app` and the ports 3010 and 3011 can be used once per server. For ano
 - the port of the API, 3010, in `snippets/app-api-proxy.conf`, `api.env.example` and `release/common.sh`
 - the port for mails, 3011, in `conf.d/app-30-mail.conf` and `api.env.example`, and in `nginx/start.js` for the checks
 - in Nginx, the `app-` in the file names and `include` lines, `app_tls`, and the names in `app-00-limits.conf`; also leave out the two `default_server` blocks, because a server has one of each
+- `UPLOAD_DIR` in `api.env.example` and in `backup/backup-files.sh`; two apps in one folder would delete each other's files
 - the folders `/srv/app`, `/etc/app`, `/var/lib/app` and `/var/backups/app`, the users `app` and `app-migration`, the service `pm2-app`, the PM2 process `app-api`, and the database and its two accounts
 
 Then run the check scripts, which find most mistakes. Two servers, or two virtual machines, are less work.

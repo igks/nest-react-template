@@ -97,7 +97,7 @@ test('leaves no other place with an old port', () => {
 
 test('removes itself, because it works once', () => {
   run('--name', 'my-shop');
-  assert.equal(existsSync(path.join(project, 'scripts')), false);
+  assert.deepEqual(filesWith(/project:setup|set-up-project/), []);
   const { scripts } = JSON.parse(read('package.json'));
   assert.equal(scripts['project:setup'], undefined);
   assert.equal(scripts.test, 'npm run test --workspaces');

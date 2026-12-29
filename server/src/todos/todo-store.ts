@@ -1,4 +1,4 @@
-import type { TodoCursor } from './todo-cursor.js';
+import type { ListPosition } from '../http/paging.js';
 import type { Todo } from './todo.js';
 
 export abstract class TodoStore {
@@ -6,7 +6,7 @@ export abstract class TodoStore {
   abstract list(
     userId: number,
     limit: number,
-    after?: TodoCursor,
+    after?: ListPosition,
   ): Promise<Todo[]>;
   abstract create(userId: number, title: string): Promise<Todo>;
   abstract setDone(

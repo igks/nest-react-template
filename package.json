@@ -23,6 +23,7 @@
     "db:migrate": "npm run db:migrate --workspace server",
     "db:revert": "npm run db:revert --workspace server",
     "project:setup": "node scripts/set-up-project.js",
+    "feature:remove": "node scripts/remove-feature.js",
     "user:set-password": "npm run user:set-password --workspace server --",
     "user:end-sessions": "npm run user:end-sessions --workspace server --",
     "deploy:check": "npm run build && node deploy/check-all.js",

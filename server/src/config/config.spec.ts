@@ -30,6 +30,7 @@ const production = {
   REGISTRATION_ENABLED: 'false',
   MAIL_ENABLED: 'false',
   EMAIL_VERIFICATION_ENABLED: 'false',
+  UPLOAD_DIR: '/var/lib/app/uploads',
 };
 const mail = {
   MAIL_ENABLED: 'true',
@@ -65,6 +66,7 @@ describe('configuration', () => {
       registrationEnabled: true,
       emailVerificationEnabled: false,
       mail: null,
+      uploadDir: expect.any(String),
       database: {
         username: 'someone',
         password: 'not-a-real-password',

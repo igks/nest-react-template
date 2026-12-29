@@ -59,6 +59,7 @@ sudo ss -ltnp | grep -E '3010|3011'
 sudo useradd --system --create-home --home-dir /var/lib/app --shell /usr/sbin/nologin app
 sudo useradd --system --no-create-home --shell /usr/sbin/nologin app-migration
 sudo chmod 750 /var/lib/app
+sudo install -d -m 700 -o app -g app /var/lib/app/uploads
 sudo install -d -m 755 /srv/app
 sudo install -d -m 750 -o root -g app /etc/app
 sudo install -m 644 ~/backup-key.asc /etc/app/backup-key.asc
@@ -92,6 +93,8 @@ In `api.env`, fill in the empty values:
 | `DB_PASSWORD`           | the password of `app`                                       |
 
 Leave the settings for mail and `EMAIL_VERIFICATION_ENABLED` as they are for now; [mail.md](mail.md) turns them on later.
+
+`UPLOAD_DIR` is the folder `uploads` from step 2. A user can store 200 MB there, and the backups need up to six times as much. The API refuses uploads when less than 1 GB would stay free.
 
 **May anybody create an account?** Then turn on mail and the check of new accounts before you tell others about the app, or somebody can register with the address of another person. [mail.md](mail.md#6-check-new-accounts) has the steps. Your own first account is made before that and is not checked, which is fine.
 
@@ -137,7 +140,7 @@ Without IPv6 on the server, remove the `listen [::]` lines. Always run `nginx -t
    ```bash
    cd deploy/nginx
    fill() { sed -e 's/example\.com/your-domain.com/g' "$1" | sudo tee "/etc/nginx/$1" > /dev/null; }
-   for file in snippets/*.conf conf.d/app-00-limits.conf conf.d/app-10-http.conf; do fill "$file"; done
+   for file in snippets/*.conf conf.d/app-0*.conf conf.d/app-10-http.conf; do fill "$file"; done
    sudo nginx -t && sudo systemctl reload nginx
    ```
 
@@ -195,9 +198,50 @@ sudo /srv/app/current/deploy/release/release.sh app.tar.gz
 
 **Does `/etc/app/api.env` have no `EMAIL_VERIFICATION_ENABLED` yet?** Add the missing settings first, as in [mail.md](mail.md#update-a-server-that-runs-already), or the new release does not start.
 
+**Does it have no `UPLOAD_DIR` yet?** The same is true for files: [do these steps first](#add-files-to-a-server-that-runs-already).
+
 The script installs the packages, makes a backup, migrates, switches `current` and restarts the API. Then it waits until `/api/health/ready` answers from the new folder. If that takes longer than 60 seconds, it switches back to the release before and restarts that one. If anything fails before the switch, the running API is not touched. A failed release is removed.
 
 **Migrations are not undone** when a release is switched back. So write each migration so that the release before still works with it. Add a column first, and remove the old one a release later. If the data itself is damaged, restore the backup that the release made.
+
+## Add files to a server that runs already
+
+A server from before the page "Files" needs a folder, a setting and a few lines in Nginx. Keep to this order: without the first two, the new release does not start, and `release.sh` switches back.
+
+1. Make the folder and add the setting:
+
+   ```bash
+   sudo install -d -m 700 -o app -g app /var/lib/app/uploads
+   echo 'UPLOAD_DIR=/var/lib/app/uploads' | sudo tee -a /etc/app/api.env > /dev/null
+   ```
+
+2. Install the new release as above.
+
+3. Tell Nginx about the uploads. Until then, it refuses files over 64 KB. This adds two files and one line, and changes nothing else:
+
+   ```bash
+   cd /srv/app/current/deploy/nginx
+   sudo cp snippets/app-files.conf /etc/nginx/snippets/
+   sudo cp conf.d/app-05-files.conf /etc/nginx/conf.d/
+   grep -q app-files.conf /etc/nginx/conf.d/app-20-https.conf ||
+     sudo sed -i 's#^    location /api/ {#    include snippets/app-files.conf;\n\n&#' /etc/nginx/conf.d/app-20-https.conf
+   grep app-files.conf /etc/nginx/conf.d/app-20-https.conf
+   sudo nginx -t && sudo systemctl reload nginx
+   ```
+
+   The last `grep` must show one line.
+
+4. Do you have the daily backup? Then add the one for the files:
+
+   ```bash
+   sudo install -m 644 /srv/app/current/deploy/backup/systemd/* /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl start app-backup.service
+   systemctl --failed
+   sudo ls -l /var/backups/app
+   ```
+
+**Check:** upload a photo on the page "Files", and download it again. `sudo -u www-data ls /var/lib/app/uploads` must be refused.
 
 ## Go back to an earlier release
 
@@ -225,4 +269,8 @@ app_pm2() { (cd / && sudo -u app env HOME=/var/lib/app PM2_HOME=/var/lib/app/.pm
 
 Run `app_pm2` only while the service runs. Otherwise it starts a PM2 of its own, without the limits.
 
-`sudo grep limiting /var/log/nginx/error.log` shows whose requests were limited.
+`sudo grep limiting /var/log/nginx/error.log` shows whose requests were limited. `sudo du -sh /var/lib/app/uploads` shows the space of all files, and this who uses the most:
+
+```bash
+sudo mysql app -e 'SELECT user_id, COUNT(*) AS files, ROUND(SUM(size) / 1024 / 1024) AS mb FROM files GROUP BY user_id ORDER BY mb DESC LIMIT 10'
+```

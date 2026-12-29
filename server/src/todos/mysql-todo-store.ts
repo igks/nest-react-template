@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { TodoStore } from './todo-store.js';
 import { TodoEntity } from './todo.entity.js';
-import type { TodoCursor } from './todo-cursor.js';
+import type { ListPosition } from '../http/paging.js';
 import type { Todo } from './todo.js';
 
 @Injectable()
@@ -18,7 +18,7 @@ export class MysqlTodoStore extends TodoStore {
   async list(
     userId: number,
     limit: number,
-    after?: TodoCursor,
+    after?: ListPosition,
   ): Promise<Todo[]> {
     const query = this.todos
       .createQueryBuilder('todo')

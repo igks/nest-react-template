@@ -53,6 +53,7 @@ GRANT ALL PRIVILEGES ON app.* TO app@localhost;
 cd /srv/app
 cp deploy/pm2/api.env.example api.env
 chmod 600 api.env
+mkdir -m 700 uploads
 nano api.env
 ```
 
@@ -63,6 +64,7 @@ nano api.env
 | `ACCESS_TOKEN_KEY`      | the output of `openssl rand -base64 32`                        |
 | `DB_USER` and `DB_NAME` | `app`                                                          |
 | `DB_PASSWORD`           | the password from step 2, between single quotes                |
+| `UPLOAD_DIR`            | `/srv/app/uploads`                                             |
 
 Leave the settings for mail and `EMAIL_VERIFICATION_ENABLED` as they are; see step 6.
 
@@ -91,7 +93,7 @@ Put your domain in the first line. Without a domain, make up a name such as `app
 domain=your-domain.com
 cd /srv/app/deploy/nginx
 sudo cp snippets/app-*.conf /etc/nginx/snippets/
-sudo cp conf.d/app-00-limits.conf conf.d/app-10-http.conf /etc/nginx/conf.d/
+sudo cp conf.d/app-0*.conf conf.d/app-10-http.conf /etc/nginx/conf.d/
 sudo sed -i -e '1,/^}/d' -e "s/example\.com/$domain/g" /etc/nginx/conf.d/app-10-http.conf
 sudo nginx -t && sudo systemctl reload nginx
 ```
@@ -163,6 +165,17 @@ pm2 restart app-api
 
 `api.env` and `ecosystem.config.cjs` stay as they are. If `api.env` has no `EMAIL_VERIFICATION_ENABLED` yet, add the missing settings **before** the update, as in [mail.md](mail.md#update-a-server-that-runs-already).
 
+If it has no `UPLOAD_DIR` yet, make the folder and add the setting before the update too:
+
+```bash
+mkdir -m 700 /srv/app/uploads
+echo 'UPLOAD_DIR=/srv/app/uploads' >> /srv/app/api.env
+```
+
+After the update, do [step 3 for Nginx](deploy-app.md#add-files-to-a-server-that-runs-already), with `/srv/app` in place of `/srv/app/current`.
+
+The uploaded files are in no backup here; copy `/srv/app/uploads` yourself.
+
 **Do you build on the server?** Keep a clone of the repository there, outside `/srv/app`. Run `git pull` and `deploy/release/package.sh` in it, and use its `app.tar.gz` in the steps above.
 
 ## Remove it again
@@ -173,4 +186,4 @@ sudo rm /etc/nginx/conf.d/app-*.conf /etc/nginx/snippets/app-*.conf
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-What is left is the folder `/srv/app`, the database `app` and its user. **Deleting those also deletes the accounts and todos:** `rm -r /srv/app`, and in `sudo mysql`: `DROP DATABASE app; DROP USER app@localhost;`
+What is left is the folder `/srv/app`, the database `app` and its user. **Deleting those also deletes the accounts and everything that users stored:** `rm -r /srv/app`, and in `sudo mysql`: `DROP DATABASE app; DROP USER app@localhost;`

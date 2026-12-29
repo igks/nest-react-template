@@ -2,6 +2,7 @@
 Description=Encrypted backup of the app database
 After=mysql.service network-online.target
 Wants=network-online.target
+Wants=app-backup-files.service
 
 [Service]
 Type=oneshot

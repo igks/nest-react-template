@@ -36,7 +36,7 @@ sudo install -m 644 deploy/backup/systemd/* /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now app-backup.timer
 sudo systemctl start app-backup.service
-journalctl -u app-backup.service
+journalctl -u app-backup.service -u app-backup-files.service
 systemctl list-timers app-backup.timer
 ```
 
@@ -56,7 +56,49 @@ Use a storage key that can add files but not delete them, so that someone who ta
 
 **Notice failures.** A failed backup or copy makes the service fail. `systemctl --failed` lists it, and `journalctl -u app-backup.service` says why. Look at this regularly, together with a test restore.
 
-## Restore
+## Uploaded files
+
+The daily timer also saves the folder `UPLOAD_DIR` with all uploaded files, as `app-files-<time>.tar.gpg`, with the same key and the same copy to another place. Releases do not: they never change files. By hand it is:
+
+```bash
+sudo deploy/backup/backup-files.sh
+```
+
+- **Every backup has all files,** and those older than 5 days are removed, so the backups need up to six times the space of the uploads. `KEEP_FILES_DAYS` in `/etc/app/backup.env` sets another number; `KEEP_DAYS` is only for the database.
+- **It never fills the disk.** When less than 1 GB would stay free, it fails, saves nothing and keeps the old ones. Then get a larger disk, or lower `KEEP_FILES_DAYS`.
+- **Another `UPLOAD_DIR`** than `/var/lib/app/uploads` must be in `/etc/app/backup.env` too.
+- **A database older than 5 days** has no files that fit it. Files that are gone then stay in the list of the user, and a download says that the file is missing.
+
+`systemctl --failed` lists `app-backup-files.service` when it fails.
+
+### Restore the files
+
+On your own computer, into a folder that does not exist yet:
+
+```bash
+deploy/backup/restore-files.sh app-files-20261228T031500Z.tar.gpg restored-uploads
+```
+
+It reads the whole backup first, and refuses one that is damaged or has anything else than uploaded files. The names are random; the table `files` knows which is which.
+
+**On the server,** send the readable archive, as for the database:
+
+```bash
+gpg --decrypt app-files-20261228T031500Z.tar.gpg | ssh your-server 'umask 077; cat > files.tar'
+```
+
+**Always stop the API first, and restore the files together with the database of the same night.** The API deletes files that its database does not know, so with an older database it would delete the newer files within an hour or two. That is why the folder in use is moved aside and not deleted:
+
+```bash
+app_pm2 stop app-api
+sudo mv /var/lib/app/uploads /var/lib/app/uploads-before
+sudo deploy/backup/restore-files.sh files.tar /var/lib/app/uploads
+sudo chown -R app:app /var/lib/app/uploads
+```
+
+Now restore the database as described below, start the API and download a file on the page. When everything is there, delete the rest: `shred -u files.tar` and `sudo rm -r /var/lib/app/uploads-before`.
+
+## Restore the database
 
 Restoring needs the private key, so do it on your own computer with a MySQL there. Try this regularly; a backup that was never restored is only a hope:
 

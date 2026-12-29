@@ -23,6 +23,7 @@ import {
   gpg,
   installPm2,
   makeKeys,
+  makeUploadFolder,
   needBuild,
   onExit,
   repoRoot,
@@ -271,6 +272,7 @@ function prepareServer() {
     REGISTRATION_ENABLED: 'true',
     MAIL_ENABLED: 'false',
     EMAIL_VERIFICATION_ENABLED: 'false',
+    UPLOAD_DIR: makeUploadFolder(),
     ACCESS_TOKEN_KEY: randomBytes(32).toString('base64'),
   });
   writeEnv('migration.env', databaseSettings('app_migration'));

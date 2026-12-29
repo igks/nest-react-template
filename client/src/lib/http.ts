@@ -25,13 +25,15 @@ export async function request(
   path: string,
   { method = 'GET', headers, body, keepalive }: RequestOptions = {},
 ): Promise<Response> {
+  const isForm = body instanceof FormData;
   const response = await fetch(`/api${path}`, {
     method,
     headers: {
       ...headers,
-      ...(body !== undefined && { 'Content-Type': 'application/json' }),
+      ...(body !== undefined &&
+        !isForm && { 'Content-Type': 'application/json' }),
     },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: isForm || body === undefined ? body : JSON.stringify(body),
     keepalive,
   });
   if (!response.ok) {
